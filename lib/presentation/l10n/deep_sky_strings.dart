@@ -477,7 +477,7 @@ class DeepSkyStrings {
       ? 'Questo codice è incompleto: incolla l\'intero link d\'invito o il codice completo ricevuto dal partner, oppure scansiona il QR.'
       : 'This invite code is incomplete: paste the full invite link or full pairing code from your partner, or scan the QR.';
 
-  // S3-2 Home, Dual-State Thinking of You, Welcome Back & Content Packs (`S2-D05`, `S2-D07`, `S2-D09`)
+  // S3-2 Home, Dual-State Thinking of You & Content Packs (`S2-D05`, `S2-D09`)
   String get partnerFallbackName => isIt ? 'Il tuo partner' : 'Your partner';
 
   String partnerThoughtOfYouTitle(String partnerName) =>
@@ -705,16 +705,6 @@ class DeepSkyStrings {
         : '$month ${localDate.day}';
     return localDate.year == nowLocal.year ? base : '$base ${localDate.year}';
   }
-
-  String get welcomeBackTitle => isIt
-      ? 'Che bello rivederti, la casa ti aspettava.'
-      : 'Welcome back, home was waiting for you.';
-
-  String get welcomeBackSubtitle => isIt
-      ? 'Tutto è rimasto com\'era, senza fretta.'
-      : 'Everything stayed just as you left it, no rush.';
-
-  String get dismissWelcomeBackTooltip => isIt ? 'Chiudi' : 'Dismiss';
 
   String get skyPreferenceLabel =>
       isIt ? 'Cielo e luce della casa' : 'Home sky & atmosphere';

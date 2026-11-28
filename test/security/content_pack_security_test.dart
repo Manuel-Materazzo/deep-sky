@@ -532,7 +532,7 @@ void main() {
     await svc.markHomeBootSucceeded();
   });
 
-  test('P-07 / S-05: LocalSceneViewState (lastSeenEventSeq, lastOpenedAtLocal) never leaks into CoupleRoomSnapshot or server HTTP requests', () async {
+  test('P-07 / S-05: LocalSceneViewState (lastSeenEventSeq, skyPreference) never leaks into CoupleRoomSnapshot or server HTTP requests', () async {
     final DateTime now = DateTime.utc(2026, 11, 21, 18, 0);
     final CachedEventEntry partnerThought = CachedEventEntry(
       envelopeId: 'env-partner-1',
@@ -555,9 +555,8 @@ void main() {
       events: <CachedEventEntry>[partnerThought],
       localDeviceId: 'dev-me',
       coupleId: 'couple-1',
-      localViewState: LocalSceneViewState(
+      localViewState: const LocalSceneViewState(
         lastSeenEventSeq: 3,
-        lastOpenedAtLocal: now.subtract(const Duration(days: 4)),
         skyPreference: SkyTimePreference.auto,
       ),
       nowUtc: now,
@@ -567,7 +566,6 @@ void main() {
     // Shared snapshot JSON must NEVER contain any device-local read/open/presence keys
     final Map<String, Object?> sharedJson = snap.sharedSnapshot!.toJson();
     expect(sharedJson.keys, isNot(contains('lastSeenEventSeq')));
-    expect(sharedJson.keys, isNot(contains('lastOpenedAtLocal')));
     expect(sharedJson.keys, isNot(contains('skyPreference')));
     expect(sharedJson.keys, isNot(contains('seenByDeviceId')));
     expect(CoupleRoomSnapshot.fromJson(sharedJson).lastEventSeq, 7);
@@ -1295,13 +1293,12 @@ void main() {
     );
   });
 
-  test('Review section 5 / P-07 / S-05: initialize -> replyToPartnerThought / sendThinkingOfYou never put lastSeenEventSeq, lastSeenThoughtEnvelopeId or lastOpenedAtLocal on the wire', () async {
+  test('Review section 5 / P-07 / S-05: initialize -> replyToPartnerThought / sendThinkingOfYou never put lastSeenEventSeq or lastSeenThoughtEnvelopeId on the wire', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     const int sentinelSeq = 424242; // seeded lastSeenEventSeq
     const String sentinelEnvelopeId = 'env-SENTINEL-previously-seen-0042';
     const int newThoughtSeq = 424250;
     const String newThoughtEnvelopeId = 'env-SENTINEL-partner-new-0050';
-    final DateTime seededOpened = DateTime.utc(2026, 1, 2, 3, 4, 5);
     final DateTime nowUtc = DateTime.utc(2026, 11, 21, 18, 0, 17);
 
     final DeepSkyCrypto crypto = DeepSkyCrypto();
@@ -1331,10 +1328,9 @@ void main() {
     );
     await store.write('deep_sky.device_identity.v1', jsonEncode(id.toJson()));
     await LocalSceneViewStateStore(store).save(
-      LocalSceneViewState(
+      const LocalSceneViewState(
         lastSeenEventSeq: sentinelSeq,
         lastSeenThoughtEnvelopeId: sentinelEnvelopeId,
-        lastOpenedAtLocal: seededOpened,
       ),
     );
 
@@ -1410,10 +1406,7 @@ void main() {
     );
     addTearDown(controller.dispose);
 
-    await controller
-        .initialize(); // writes lastOpenedAtLocal (new value = clock)
-    expect(controller.localSceneViewState.lastOpenedAtLocal, isNotNull);
-    expect(controller.localSceneViewState.lastOpenedAtLocal!.toUtc(), nowUtc);
+    await controller.initialize();
 
     final CachedEventEntry partnerThought = CachedEventEntry(
       envelopeId: newThoughtEnvelopeId,
@@ -1454,18 +1447,13 @@ void main() {
     );
 
     // Everything the local view state ever held (seeded + current) must be absent from the wire.
-    final LocalSceneViewState lv = controller.localSceneViewState;
     final List<String> forbiddenKeys = <String>[
       'lastSeenEventSeq',
       'lastSeenThoughtEnvelopeId',
-      'lastOpenedAtLocal',
     ];
     final List<String> forbiddenValues = <String>[
       sentinelEnvelopeId,
       newThoughtEnvelopeId,
-      seededOpened.toIso8601String(),
-      lv.lastOpenedAtLocal!.toIso8601String(),
-      lv.lastOpenedAtLocal!.toUtc().toIso8601String(),
     ];
     final List<String> seqStrings = <String>[
       sentinelSeq.toString(),

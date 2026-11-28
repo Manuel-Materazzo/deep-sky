@@ -169,7 +169,6 @@ class DeepSkyController extends ChangeNotifier {
   String? contentPackFeedback;
   String? contentPackRolledBackFrom;
   LocalSceneViewState localSceneViewState = const LocalSceneViewState();
-  bool showWelcomeBackBanner = false;
   bool showThoughtSentBanner = false;
   String? lastSentThoughtNote;
   int thoughtSentBannerSequence = 0;
@@ -297,7 +296,6 @@ class DeepSkyController extends ChangeNotifier {
     }
 
     await _resolveStartupContentPack();
-    await _recordLocalHomeOpen();
 
     phase = AppBootPhase.paired;
     await _refreshPairedState();
@@ -366,15 +364,6 @@ class DeepSkyController extends ChangeNotifier {
     } catch (_) {
       // Fall back safely to bundled manifest.
     }
-  }
-
-  Future<void> _recordLocalHomeOpen() async {
-    final DateTime nowUtc = _clockUtc();
-    showWelcomeBackBanner = localSceneViewState.shouldShowWelcomeBack(nowUtc);
-    localSceneViewState = localSceneViewState.copyWith(
-      lastOpenedAtLocal: nowUtc,
-    );
-    await _localSceneStore.save(localSceneViewState);
   }
 
   static String resolveSupportedLanguageCode(Locale? locale) {
@@ -617,14 +606,6 @@ class DeepSkyController extends ChangeNotifier {
       isNight = true;
     }
     _recomputeSceneState();
-    notifyListeners();
-  }
-
-  void dismissWelcomeBackBanner() {
-    if (!showWelcomeBackBanner) {
-      return;
-    }
-    showWelcomeBackBanner = false;
     notifyListeners();
   }
 

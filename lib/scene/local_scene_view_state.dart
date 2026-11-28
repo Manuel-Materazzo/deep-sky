@@ -88,7 +88,6 @@ class LocalSceneViewState {
   const LocalSceneViewState({
     this.lastSeenEventSeq = 0,
     this.lastSeenThoughtEnvelopeId,
-    this.lastOpenedAtLocal,
     this.skyPreference = SkyTimePreference.auto,
     this.quietHoursEnabled = false,
     this.quietHoursStartMinutes = defaultQuietStartMinutes,
@@ -97,29 +96,17 @@ class LocalSceneViewState {
     this.dismissedUpdateVersionCode,
   });
 
-  /// Minimum elapsed local gap before showing the warm welcome-back note (`S2-D07`).
-  static const Duration welcomeBackAbsenceThreshold = Duration(days: 3);
   static const int defaultQuietStartMinutes = 22 * 60 + 30;
   static const int defaultQuietEndMinutes = 7 * 60 + 30;
 
   final int lastSeenEventSeq;
   final String? lastSeenThoughtEnvelopeId;
-  final DateTime? lastOpenedAtLocal;
   final SkyTimePreference skyPreference;
   final bool quietHoursEnabled;
   final int quietHoursStartMinutes;
   final int quietHoursEndMinutes;
   final String? languageCode;
   final int? dismissedUpdateVersionCode;
-
-  bool shouldShowWelcomeBack(DateTime nowUtc) {
-    final DateTime? prev = lastOpenedAtLocal;
-    if (prev == null) {
-      return false;
-    }
-    return nowUtc.toUtc().difference(prev.toUtc()) >=
-        welcomeBackAbsenceThreshold;
-  }
 
   /// Evaluates whether [localTime] falls inside the device-local quiet hours window (`S2-D10`).
   bool isQuietHoursActiveAt(DateTime localTime) {
@@ -141,7 +128,6 @@ class LocalSceneViewState {
   LocalSceneViewState copyWith({
     int? lastSeenEventSeq,
     String? lastSeenThoughtEnvelopeId,
-    DateTime? lastOpenedAtLocal,
     SkyTimePreference? skyPreference,
     bool? quietHoursEnabled,
     int? quietHoursStartMinutes,
@@ -153,7 +139,6 @@ class LocalSceneViewState {
       lastSeenEventSeq: lastSeenEventSeq ?? this.lastSeenEventSeq,
       lastSeenThoughtEnvelopeId:
           lastSeenThoughtEnvelopeId ?? this.lastSeenThoughtEnvelopeId,
-      lastOpenedAtLocal: lastOpenedAtLocal ?? this.lastOpenedAtLocal,
       skyPreference: skyPreference ?? this.skyPreference,
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietHoursStartMinutes:
@@ -168,7 +153,6 @@ class LocalSceneViewState {
   Map<String, Object?> toJson() => <String, Object?>{
     'lastSeenEventSeq': lastSeenEventSeq,
     'lastSeenThoughtEnvelopeId': lastSeenThoughtEnvelopeId,
-    'lastOpenedAtLocal': lastOpenedAtLocal?.toUtc().toIso8601String(),
     'skyPreference': skyPreference.storageValue,
     'quietHoursEnabled': quietHoursEnabled,
     'quietHoursStartMinutes': quietHoursStartMinutes,
@@ -179,7 +163,6 @@ class LocalSceneViewState {
   };
 
   factory LocalSceneViewState.fromJson(Map<String, Object?> json) {
-    final String? rawOpened = json['lastOpenedAtLocal'] as String?;
     final String? rawLang = json['languageCode'] as String?;
     final String? normalizedLang = (rawLang == 'it' || rawLang == 'en')
         ? rawLang
@@ -187,9 +170,6 @@ class LocalSceneViewState {
     return LocalSceneViewState(
       lastSeenEventSeq: json['lastSeenEventSeq'] as int? ?? 0,
       lastSeenThoughtEnvelopeId: json['lastSeenThoughtEnvelopeId'] as String?,
-      lastOpenedAtLocal: rawOpened == null || rawOpened.isEmpty
-          ? null
-          : DateTime.tryParse(rawOpened)?.toUtc(),
       skyPreference: SkyTimePreference.fromStorage(
         json['skyPreference'] as String?,
       ),

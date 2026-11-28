@@ -1,8 +1,8 @@
 /// Shared, E2EE-syncable couple room snapshot (`schemaVersion = 1`, `S2-CTR-02`, `AR-03`).
 ///
 /// By contract (`P-02`, `P-07`, `S-05`), this model contains **only** objective shared
-/// couple artifacts and NEVER includes read receipts (`lastSeenEventSeq`), open timestamps
-/// (`lastOpenedAtLocal`), online presence, or inactivity counters.
+/// couple artifacts and NEVER includes read receipts (`lastSeenEventSeq`),
+/// online presence, or inactivity counters.
 class SharedThoughtArtifact {
   const SharedThoughtArtifact({
     required this.envelopeId,

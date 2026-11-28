@@ -425,8 +425,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         children: <Widget>[
                           if (c.shouldShowPushOptInPrompt)
                             _buildPushOptInCard(context, c, s, tokens),
-                          if (c.showWelcomeBackBanner)
-                            _buildWelcomeBackCard(context, c, s, tokens),
                           if (c.shouldShowHomeUpdateBanner)
                             _buildHomeUpdateBanner(context, c, s, tokens),
                           Semantics(
@@ -645,54 +643,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   icon: const Icon(Icons.download_outlined, size: 18),
                   label: Text(s.homeUpdateBannerAction),
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWelcomeBackCard(
-    BuildContext context,
-    DeepSkyController c,
-    DeepSkyStrings s,
-    DeepSkyTokens tokens,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        key: const Key('welcome-back-card'),
-        color: tokens.cardSurface.withValues(alpha: 0.92),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          child: Row(
-            children: <Widget>[
-              Icon(Icons.wb_twilight_rounded, color: tokens.warmGlow, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      s.welcomeBackTitle,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.welcomeBackSubtitle,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: tokens.mutedInk),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: const Key('dismiss-welcome-back-button'),
-                tooltip: s.dismissWelcomeBackTooltip,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: c.dismissWelcomeBackBanner,
-                icon: Icon(Icons.close_rounded, color: tokens.mutedInk),
               ),
             ],
           ),
