@@ -255,7 +255,7 @@ Ref.: AR-11
 code
 
 - [x] Authentication filter, encryption, key store, recovery, enrollment, and revocation
-  examined *(`docs/code-audit-2026-11-16.md`)*
+  examined *(`audits/audit-2026-11-16.md`)*
 - [x] Written report with findings and decisions; high findings (`CA-01`, `CA-02`, `CA-03`) are
   implemented and verified in unit/widget/WebMvc tests *(DB integration tests on Docker and
   final field verification for G-3a remain)*
@@ -263,7 +263,7 @@ code
 - [x] Verified that key rotation after revocation (S1-SEC-02, CA-02, ADR-0012) is covered by the report
 - [x] List of items to pass to the independent review (G-5), including G5-09 (pure Dart cryptographic
   library vs native backend): **intentionally deferred** to G-5, dependency does not
-  change in M3 (`ADR-0010`, `docs/architecture.md` ch. 5 `G5-01`..`G5-09`, `docs/code-audit-2026-11-16.md` §8)
+  change in M3 (`ADR-0010`, `docs/architecture.md` ch. 5 `G5-01`..`G5-09`, `audits/audit-2026-11-16.md` §8)
 
 **S1-SEC-02 · Key rotation after revocation** — Role: architect, client and backend
 developer, security reviewer · Ref.: S-06, AD-01, G5-05, ADR-0005, ADR-0012 · Depends on: S1-APP-05
@@ -490,8 +490,8 @@ For each item: screens or artifacts, **all states** (day/twilight/night, calm ho
 
 - [x] Verified in code and with automated tests (`test/security/content_pack_security_test.dart`, `ContentPackStoreAndControllerTest`) that the Ed25519 signature (with `keyId` selection) on `pack-checksums.json` is checked on raw bytes before any JSON parsing
 - [x] Automated rejection tests for: unknown `keyId`, invalid signature, tampered `pack-checksums.json`, single PNG with mismatched SHA-256, path traversal (`../`), downgrade below `max(bundled, localMaxSeen, serverMin)`, and unsupported `minAppProtocol`, plus test of automatic rollback on `>= 2` failed launches *(`test/security/content_pack_security_test.dart`)*
-- [x] Verified that neither `lastSeenEventSeq` nor `lastOpenedAtLocal` ever leave the device toward the server (`P-07`, `S-05`, `test/security/content_pack_security_test.dart`) *(independent non-author review passed on 2026-11-22: `docs/s3-2-independent-review-2026-11-22.md`; the server operator can still infer app-open times from sync timing, documented as `IR-07` in `docs/wiki/server-operations.md`)*
-- [x] Review findings handled (`docs/s3-2-independent-review-2026-11-22.md`): `IR-01`, `IR-03`, `IR-04` (server min version), `IR-05`, `IR-06`, and nits `IR-N1`..`IR-N3` fixed with regression tests (full client and server suites green on 2026-11-22); `IR-04` (optional server signature check) excluded in `docs/audit-exclusions.md`; `IR-09` (total thought counter) accepted by the sponsor; `IR-02` deferred to `S3-3` design
+- [x] Verified that neither `lastSeenEventSeq` nor `lastOpenedAtLocal` ever leave the device toward the server (`P-07`, `S-05`, `test/security/content_pack_security_test.dart`) *(independent non-author review passed on 2026-11-22: `audits/s3-2-independent-review-2026-11-22.md`; the server operator can still infer app-open times from sync timing, documented as `IR-07` in `docs/wiki/server-operations.md`)*
+- [x] Review findings handled (`audits/s3-2-independent-review-2026-11-22.md`): `IR-01`, `IR-03`, `IR-04` (server min version), `IR-05`, `IR-06`, and nits `IR-N1`..`IR-N3` fixed with regression tests (full client and server suites green on 2026-11-22); `IR-04` (optional server signature check) excluded in `audits/audit-exclusions.md`; `IR-09` (total thought counter) accepted by the sponsor; `IR-02` deferred to `S3-3` design
 
 **S2-QA-01 · Tests on two real phones, accessibility, and `ADR-0007` thresholds** — Role: QA · Ref.: `ADR-0007`, `AD-09`, `V-07`, `PD-19`
 
