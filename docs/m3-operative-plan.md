@@ -1,6 +1,6 @@
 # M3 Operative Plan: Deep Sky
 
-**Version:** 0.4 (S3-3 implemented, pending physical QA & non-author review) · **Date:** November 28, 2026 · **Depends on:** Development Plan
+**Version:** 0.5 (S3-3 pending physical QA & non-author review; S3-4 planned) · **Date:** November 28, 2026 · **Depends on:** Development Plan
 (ch. 6.4 and 6.5), M2 Operative Plan, Architecture Document v0.2
 
 **Audience:** sponsor (who oversees everything, PD-11) and executing agents.
@@ -539,7 +539,7 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 | **S3-D02** | **Thinking of you history** | Chronological history modal bottom sheet (`ThoughtHistorySheet`), date groups, combined total (`IR-09`), silent badge, consecutive silent-thought collapsing (`>= 2`), empty state | Mockup (`docs/design/S3-3/thinking of you history/`) + Flutter widget | Implemented | Designer-updated summary cards (`docs/design/S3-3/thinking of you history/`: `"<N> pensieri silenziosi scambiati"`, `"tra le HH:mm e le HH:mm · tocchi di lampada"`, `"<N> tocchi di luce ✨"`, `"Luce accesa senza parole"`) + `memberSlot` attribution (`ADR-0013`) implemented in `ThoughtHistorySheet` (`P-02`, `V-07` non-truncating at 200% text scale) |
 | **S3-D03** | **Per-partner identity flows (`IR-02`)** | *"Whose phone is this?"* selector in *"Add another phone"* enrollment invite + post-recovery-key *"Which one of you is this phone?"* step (and one-time fallback for unassigned legacy devices) | Screens and states; IT/EN copy; light/dark | Implemented | Implemented in `HomeShellPage` (`Us` tab enrollment selector + unassigned fallback card) and `SpaceSetupPage` (post-recovery `memberSlot` chooser) using `Intimate Sanctuary` tokens |
 | **S3-D04** | **Quiet hours & notification settings** | *"Ore di quiete"* / *"Quiet hours"* toggle + start/end time pickers (default off, `22:30 – 07:30`) in `SettingsPage`, device-local only (`P-07`, `S-05`) | Settings card states; IT/EN copy; light/dark | Implemented | Implemented in `SettingsPage` + `LocalSceneViewState`, mirrored locally to Android `SharedPreferences` for `setSilent(true)` |
-| **S3-D05** | **Design ahead for `S3-4` (*Mood of the day*)** | Mood selection, optional note (*"today I could use..."*), shared mood history, and mood slot placement/micro-pack spec (`F-04`, `SL-03`) | Screens, states, slot spec, IT/EN copy | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
+| **S3-D05** | **Design ahead for `S3-4` (*Mood of the day*)** | Mood selection (6 gender-neutral presets + 12-char custom mood with emoji, no note field per `P-01`), Home Mood Bar, and Flutter-only room ambient accent (`F-04`, `SL-03`) | Mockup (`docs/design/S3-4/code.html`), IT/EN copy, light/dark | Approved | Approved by sponsor on 2026-11-28 (note field removed to avoid friction; gender-neutral IT/EN labels; mood history UI deferred while events remain recorded) |
 | **S3-D06** | **Home update banner / toast (`F-19`, anticipated from `S3-8`)** | Calm dismissible card directly above the top *Thinking of you* card when a newer signed release is available on the active channel: version label, **`Aggiorna` / `Update`** button, inline download progress, calm `"Install unknown apps"` prompt, zero red/urgent badges (`V-08`) | Home card states; IT/EN copy; light/dark | Implemented | Implemented in `HomeShellPage` (`home-update-banner`) with explicit user confirmation (`N-10`), inline progress, and strictly local `dismissedUpdateVersionCode` |
 
 **Closed decisions for `S3-3` (sponsor-confirmed 2026-11-28):**
@@ -621,13 +621,89 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 - [ ] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
 - [x] Design for `S3-4` (*Mood of the day*, `S3-DES-02`) approved and ready to start
 
-## 8. Sprints S3-4 … S3-8
+## 8. Sprint S3-4: Mood of the day
 
-In summary; details are written at each sprint with the same structure as chapters 5–7 (`PD-20`).
+### 8.1 Objective and output
+
+Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`, `SL-03`, `P-01`) via **6 gender-neutral presets** or a **custom mood** (emoji + max 12 characters) — with **no note/messaging field** so the gesture stays light and frictionless — leaving a calm trace in the Home Mood Bar and room atmosphere (`P-04`, `V-08`), delivering **one** discreet lock-screen-safe push (`wakeup.new_moment`, `S-02`, `F-16`, `ADR-0013`), and recording encrypted mood events in the shared log for a potential future calendar view (`PD-03`).
+
+**Zero backend changes required:** `ADR-0013` (`S3-3`) already provides `memberSlot` authorship, `memberSlot`-scoped push targeting, and `wakeupHint: "wakeup.new_moment"` (localized in Android `strings.xml` as *"Something new appeared under your sky."* / *"Qualcosa di nuovo è apparso sotto il vostro cielo."*).
+
+### 8.2 Design deliverables and closed decisions
+
+| Code | Area | Content | Delivery format | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **S4-D01** | **Mood composer sheet (`MoodComposerSheet`)** | 2×3 grid of 6 gender-neutral presets, Custom mood card (emoji picker + 12-char input), note-free partner echo card (partner name, emoji + label, relative time), calm save confirmation, always-optional skip (*"Non oggi, voglio solo stare insieme"* / *"Not today, just being here"*), offline read-only state (`N-03`) | Mockup (`docs/design/S3-4/code.html`), IT/EN copy, light/dark | Approved | Sponsor-approved 2026-11-28: no note / *"today I could use..."* field (`P-01`), gender-neutral IT/EN labels (`V-12`) |
+| **S4-D02** | **Home Mood Bar & room ambient accent** | Compact pill bar directly below the top *Thinking of you* card (matching `docs/design/S3-2/screen.png`, covering all 4 states: neither set, only partner, only me, both set) + Flutter-only ambient accent in `HybridSceneCanvas` (soft mood aura behind the couch + gentle drifting large semi-transparent mood emojis rising from behind `couple_on_couch.png` and fading out as they travel, static low-opacity fallback under `reduceMotion` `V-07`) | Screen states, IT/EN copy, light/dark | Approved | Zero new PNG assets / content packs needed (`V-09`); bottom navigation stays at 2 tabs (`Home`, `Us`, `DD-04`) |
+| **S4-D03** | **Brief & contract alignment (`F-04`)** | Update `F-04` in `docs/project-brief.md`, `docs/design-brief.md`, and `docs/scene-state-contract.md` (`v1.2`) to reflect presets + 12-char custom mood, no note field, and recorded-but-deferred history UI | Updated docs | Done | Completed 2026-11-28 |
+| **S4-D04** | **Design ahead for `S3-5` (*Countdown*)** | Countdown card resting on the continuous floor (`F-06`, `SL-04`), list & detail screens (description, todo, images, comments), local notification copy, and calendar micro-pack spec if needed | Screens, states, IT/EN copy, light/dark | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
+
+**Closed decisions for `S3-4` (sponsor-confirmed 2026-11-28):**
+
+- **\[Decided\] Discreet generic push (`F-16`, `S-02`, `ADR-0013`):** Sending or updating a mood uploads an encrypted `mood_of_the_day` envelope with `wakeupHint: "wakeup.new_moment"` — dispatching one lock-screen-safe notification on `deep_sky_gentle_gestures` (filtered by `memberSlot`, silent during quiet hours, never exposing the mood).
+- **\[Decided\] No note / *"today I could use..."* field (`F-04`, `P-01`):** Intentionally removed to keep Mood frictionless and avoid turning it into another pseudo-messaging surface. Mood consists strictly of the **6 gender-neutral presets** or a **Custom mood** (emoji + max 12 characters). The partner echo card inside `MoodComposerSheet` shows only partner name, emoji + label, and relative time.
+- **\[Decided\] Gender-neutral IT/EN presets (`V-12`, Design Brief §8.2):**
+  - `peaceful` (🌸): **In pace** (*Cuore leggero e tranquillo*) / **Peaceful** (*Light and quiet heart*)
+  - `cuddly` (🧸): **Voglia di coccole** (*Abbracci e vicinanza*) / **Cuddly** (*Craving hugs and closeness*)
+  - `low_energy` (☁️): **Senza energie** (*Giornata faticosa*) / **Low energy** (*A draining day*)
+  - `reflective` (🌙): **Tra i pensieri** (*Pensieri intimi tra le stelle*) / **Reflective** (*Quiet thoughts under the stars*)
+  - `radiant` (✨): **Luce dentro** (*Un sorriso da condividere*) / **Radiant** (*A smile to share*)
+  - `fragile` (🍃): **Un po' fragile** (*Serve un tocco delicato*) / **A bit fragile** (*Needing a gentle touch*)
+- **\[Decided\] Local calendar day semantics & updates (`P-02`, `S-05`):** "Today's mood" is evaluated against the device's local calendar day (`YYYY-MM-DD`). Either partner can update their mood again during the day (Home shows the latest mood of today per partner). When unset, the Home Mood Bar stays calm and inviting with zero missed-day counters or streaks (`P-02`). Bottom navigation stays at 2 tabs (`Home`, `Us`, `DD-04`).
+- **\[Decided\] Flutter-only room ambient accent (`P-04`, `V-07`, `V-09`):** No new PNG content pack is added in `S3-4`. When a mood is active today (preferring the partner's mood, or own mood if only the local user has set one), `HybridSceneCanvas` renders a **soft mood-tinted aura behind `couple_on_couch.png`** plus **gentle drifting large semi-transparent mood emojis** rising from behind the couch and fading out as they travel upward. Under `reduceMotion` / `disableAnimations`, drifting particles are disabled and only a calm static low-opacity aura is shown (`V-07`). `floor_lamp` remains dedicated to *Thinking of you* (`F-03`).
+- **\[Decided\] History persisted, UI deferred (`PD-03`):** All `mood_of_the_day` encrypted envelopes remain persisted in the event log (attributed via `memberSlot`), while the dedicated mood history UI is **skipped in `S3-4`** so it can later grow into a calendar page if both partners want it.
+
+### 8.3 Tasks
+
+**S4-CTR-01 · `mood_of_the_day` E2EE event & snapshot contract** — Role: architect · Ref.: `F-04`, `S-01`, `S-02`, `P-02`, `P-07`, `PD-19`, `ADR-0013`
+
+- [x] Updated `docs/scene-state-contract.md` (`v1.2`) with `eventType: "mood_of_the_day"` E2EE payload (`presetKey` | `"custom"`, `emoji`, optional `customLabel` max 12 chars, `authorMemberSlot`), additive `todayMoods` in `CoupleRoomSnapshot` (`schemaVersion = 1` backward-compatible), local calendar day rollover rule, and `wakeupHint: "wakeup.new_moment"`
+- [x] Updated `F-04` in `docs/project-brief.md` and `docs/design-brief.md` to match the note-free preset + custom mood design
+- [ ] Verify in `pd19_compatibility_test.dart` that `n-1` / unknown event decoding stays forward- and backward-compatible without breaking existing snapshots
+
+**S4-APP-01 · Mood domain models, E2EE send, and `SceneStateMapper` derivation** — Role: client developer · Ref.: `F-04`, `S-01`, `IR-02`, `N-03`, `PD-19`, `ADR-0013` · Depends on: `S4-CTR-01`
+
+- [ ] Add `MoodPreset` (6 gender-neutral IT/EN presets + color tints) and `SharedMoodArtifact` (`lib/scene/couple_room_snapshot.dart` / `lib/domain/models/`)
+- [ ] Add `DeepSkyController.setMoodOfTheDay(...)` (validates preset or custom emoji + `<= 12` char trimmed label, sends E2EE `mood_of_the_day` event with `authorMemberSlot` and `wakeupHint: 'wakeup.new_moment'`, offline-gated per `N-03`)
+- [ ] Extend `SceneStateMapper.derive` to compute today's latest mood per partner (`myTodayMood`, `partnerTodayMood`, `activeRoomMood`) for the device's local calendar day using `memberSlot` attribution + `n-1` fallback, automatically rolling over at midnight via the existing 60s / `resumed` timer
+
+**S4-APP-02 · Home Mood Bar, `MoodComposerSheet`, and couch emoji-aura accent** — Role: client developer · Ref.: `F-04`, `P-01`, `P-02`, `P-04`, `V-06`, `V-07`, `V-08`, `DD-04` · Depends on: `S4-APP-01`
+
+- [ ] Add the compact **Home Mood Bar** directly below the top *Thinking of you* card in `HomeShellPage` (all 4 states: neither set, only partner, only me, both set; `OrdinalSortKey` semantics `V-07`, `>= 48×48` touch target, zero streaks/badges `V-08`)
+- [ ] Implement **`MoodComposerSheet`** (`docs/design/S3-4/code.html` adapted to `S4-D01`): 2×3 gender-neutral preset grid, Custom mood card with emoji selector & live `N/12` character counter, note-free partner echo card (shown when partner has set today's mood), calm save feedback + soft haptic, always-optional skip button, light & dark themes, IT/EN, and offline disabled state (`N-03`)
+- [ ] Implement the **Flutter-only room ambient accent** in `HybridSceneCanvas`: soft mood-tinted radial aura behind `couple_on_couch.png` + 2–3 large semi-transparent mood emojis gently drifting upward from behind the couch and fading out as they travel, respecting `reduceMotion` / `disableAnimations` (`V-07`) and `ADR-0007` frame/memory budgets
+
+**S4-DES-01 · Design ahead for `S3-5` (*Countdown*)** — Role: designer · Ref.: `F-06`, `SL-04`, `V-09`
+
+- [ ] Deliver `S4-D04`: Countdown card on the continuous floor, list & detail screens (description, todo, images, comments), local notification copy, IT/EN, light/dark, and calendar micro-pack spec if needed
+
+**S4-SEC-01 · Security & privacy verification on `S3-4`** — Role: security reviewer (not the author of `S4-APP-01` / `S4-APP-02`) · Ref.: `S-01`, `S-02`, `P-02`, `P-07`, `PD-19` · Depends on: `S4-APP-01`, `S4-APP-02`
+
+- [ ] Verify mood preset, emoji, and custom label exist strictly inside AEAD ciphertext (`S-01`), `wakeup.new_moment` exposes zero mood content on the lock screen (`S-02`), no read receipts or streak/absence counters are introduced (`P-02`, `P-07`), and `n-1` compatibility holds (`PD-19`)
+
+**S4-QA-01 · Automated tests, goldens, and two-phone verification** — Role: QA · Ref.: `F-04`, `V-07`, `PD-19`, `ADR-0007` · Depends on: `S4-APP-01`, `S4-APP-02`
+
+- [ ] Unit, widget, and golden tests (`test/presentation/s3_4_mood_of_the_day_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/golden/deep_sky_golden_test.dart`): preset selection, custom mood emoji + 12-char cap, same-day update, local midnight rollover, `memberSlot` attribution across phone replacement, Home Mood Bar (4 states), drifting emoji accent + `reduceMotion` static fallback, offline read-only gating, IT/EN, light/dark, and 200% text scale
+- [ ] Two-phone physical test: setting and updating a mood syncs E2EE, delivers 1 discreet `wakeup.new_moment` push (silent during quiet hours), updates Home Mood Bar and couch emoji aura smoothly within `ADR-0007` frame budget, and resets cleanly the next local day
+
+**S4-REL-01 · `S3-4` signed release and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S4-SEC-01`, `S4-QA-01`
+
+- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
+- [ ] Field observation notes in ch. 11 answering: *"Do you use it? Is it always optional, really? Would a mood calendar view be useful later?"*
+
+### 8.4 Exit from S3-4
+
+- [ ] All `S4-*` tasks closed with green CI, passing tests/goldens, and sponsor review (`PD-11`)
+- [ ] Non-author security & privacy review (`S4-SEC-01`) passed
+- [ ] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
+- [ ] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
+
+## 9. Sprints S3-5 … S3-8
+
+In summary; details are written at each sprint with the same structure as chapters 5–8 (`PD-20`).
 
 | Sprint                               | Design (one slice ahead)                                                    | Contract and server                              | App                                                                       | Questions to ask in the field                                                |
 |:-------------------------------------|:----------------------------------------------------------------------------|:-------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------|
-| **S3-4 Mood**                        | Selection, optional note, history + mood slot micro-pack *(delivered in `S3-DES-02`; a new `packId` requires the client `packId` pinning of `IR-01`)* | Event, push hint per event type (`CA-15`), and derived state | Choice, display, and appearance of the slot in the room | Do you use it? Is it always optional, really?                                |
 | **S3-5 Countdown**                   | List, detail, todo, images, comments + calendar micro-pack                  | Encrypted events and blobs                       | Countdown, local notifications, and appearance of the calendar in the room | Does it help closeness? What is missing?                                     |
 | **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack                     | Blobs and turn state                             | Canvas, send, over-drawing, and appearance of the drawing in the room     | Does even someone who can't draw use it?                                     |
 | **S3-7 Time capsule**                | Creation, seal, waiting, ceremony + sealed box micro-pack                   | Events, date in the encrypted envelope           | Seal applied by the app, local notification, and appearance in the room   | Is opening it a special moment?                                              |
@@ -636,7 +712,7 @@ In summary; details are written at each sprint with the same structure as chapte
 **Heavy sprints.** S3-6 (drawing) is the most demanding of the core and should be split if it exceeds the
 size of a normal slice.
 
-## 9. How we work in each sprint
+## 10. How we work in each sprint
 
 1. **Ready to start:** screens and states approved by the designer, contract approved, acceptance
    criteria.
@@ -647,9 +723,9 @@ size of a normal slice.
    deems it ready for the partner.
 6. **Field test:** real use for a few days; the slice is declared **closed** after this
    test, but the next sprint does not wait: surfaced defects enter the backlog.
-7. **Usage notes** in the observation log (chapter 10).
+7. **Usage notes** in the observation log (chapter 11).
 
-## 10. Real use in parallel (continuous M4)
+## 11. Real use in parallel (continuous M4)
 
 **Observation log.** For each day or test, a short entry with: date, feature, what
 was done, what annoyed, what pleased, what is missing, defects. Entries are not
@@ -666,7 +742,7 @@ user metrics: they remain a private diary (P-02).
 sprint order is updated. The admission rule remains PD-03: a new feature enters if
 both miss it.
 
-## 11. Compatibility with real data (PD-19)
+## 12. Compatibility with real data (PD-19)
 
 - **Server:** migrations are immutable and forward-only; every migration is tested on a copy
   of realistic data.
@@ -677,7 +753,7 @@ both miss it.
 - **Compatibility tests** *n − 1* / *n* in CI.
 - **Backup** before every server update with real data.
 
-## 12. Risks
+## 13. Risks
 
 | Risk                                           | Impact                                | Mitigation                                                                            |
 |:-----------------------------------------------|:--------------------------------------|:--------------------------------------------------------------------------------------|
@@ -692,7 +768,7 @@ both miss it.
 | Partner test experienced as a test             | Discomfort                            | Consent, light tone, no help but no judgment, short test                              |
 | AI asset bottleneck or RAM spikes on scene changes | Stalled development or exceeding 180 MB RSS (`ADR-0007`) | 1–2 graphic micro-packs (`v1.0.0`, `v1.1.0`), only one backdrop variant decoded with `.evict()` on change / forced reload, and automatic rollback to last known good pack |
 
-## 13. Open decisions
+## 14. Open decisions
 
 - **DD-12** Viewing the recovery key again after the first time: yes or no, and with what check.
 - **D-11 / DD-06 \[Decided for license, tool to be noted per asset\]** Asset license set to **`CC-BY-4.0`** in `content/LICENSE-ASSETS` with explicit exclusion of `Deep Sky` name, logo, and icon; masters archived in `content/masters/**` via Git LFS (`lfs: false` in CI) and derivatives in `content/packs/**`.
@@ -705,7 +781,7 @@ both miss it.
   by the sponsor?
 - App language for the partner (Italian and English are planned, N-07).
 
-## 14. Traceability
+## 15. Traceability
 
 Every task cites the IDs of the documents from which it derives. A task that cannot be closed without
 violating a **\[Decided\]** decision is reported to the sponsor.

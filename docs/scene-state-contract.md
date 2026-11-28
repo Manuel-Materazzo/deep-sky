@@ -1,6 +1,6 @@
-# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`)
+# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`, `S4-CTR-01`)
 
-**Version:** 1.1 · **Date:** November 28, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-02`, `P-03`, `P-07`, `S-05`, `N-07`, `F-02`, `F-03`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`
+**Version:** 1.2 · **Date:** November 28, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-01`, `P-02`, `P-03`, `P-04`, `P-07`, `S-01`, `S-02`, `S-05`, `N-07`, `F-02`, `F-03`, `F-04`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`
 
 This document formalizes the boundary between what belongs to the couple's shared state (synchronized over E2EE) and what must remain **exclusively local to the individual device**.
 
@@ -24,11 +24,38 @@ Contains exclusively shared objective artifacts and states of the couple, determ
     "authorMemberSlot": "A",
     "createdAtUtc": "2026-11-21T17:30:00Z",
     "note": "Un caffè insieme?"
+  },
+  "todayMoods": {
+    "A": {
+      "envelopeId": "<uuid>",
+      "seq": 43,
+      "authorDeviceId": "<uuid>",
+      "authorMemberSlot": "A",
+      "createdAtUtc": "2026-11-28T18:10:00Z",
+      "presetKey": "peaceful",
+      "emoji": "🌸"
+    }
   }
 }
 ```
 
-Per `ADR-0013` (`IR-02`), decrypted event payloads and derived `latestThought` artifacts carry the optional `authorMemberSlot` (`"A"` or `"B"`) alongside `authorDeviceId` so authorship survives phone replacement (`F-20`).
+Per `ADR-0013` (`IR-02`), decrypted event payloads and derived artifacts (`latestThought`, `todayMoods`) carry the optional `authorMemberSlot` (`"A"` or `"B"`) alongside `authorDeviceId` so authorship survives phone replacement (`F-20`).
+
+### `mood_of_the_day` E2EE Event Payload (`S4-CTR-01`, `F-04`)
+
+Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`, `eventType = "mood_of_the_day"`), uploaded with `wakeupHint: "wakeup.new_moment"` (`ADR-0013`, `S-02`, `F-16`):
+
+```json
+{
+  "presetKey": "peaceful | cuddly | low_energy | reflective | radiant | fragile | custom",
+  "emoji": "🌸",
+  "customLabel": "Sognante"
+}
+```
+
+- `customLabel` is present **only** when `presetKey == "custom"` and is trimmed to **at most 12 characters** (no note / free-form message field per `P-01`).
+- **Local calendar day rule (`P-02`, `S-05`):** `todayMoods` contains at most the latest `mood_of_the_day` event per partner (`memberSlot`, with `n-1` `deviceId` fallback) whose `createdAtClient.toLocal()` falls on the device's current local calendar date (`YYYY-MM-DD`). Older mood events stay preserved in the encrypted event log for potential future views (e.g., a mood calendar), while Home quietly resets at local midnight via the existing 60-second / `AppLifecycleState.resumed` refresh.
+- **Backward compatibility (`PD-19`):** `todayMoods` is additive within `schemaVersion = 1`, and `n-1` clients safely ignore unknown `eventType` values.
 
 **Explicitly forbidden fields (`P-02`, `P-07`, `S-05`):**
 - No `lastSeenEventSeq`, `readAt`, `seenByDeviceId`, or read receipt.
