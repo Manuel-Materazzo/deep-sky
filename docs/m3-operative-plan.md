@@ -1,6 +1,6 @@
 # M3 Operative Plan: Deep Sky
 
-**Version:** 0.2 (draft for review) · **Date:** November 16, 2026 · **Depends on:** Development Plan
+**Version:** 0.4 (S3-3 implemented, pending physical QA & non-author review) · **Date:** November 28, 2026 · **Depends on:** Development Plan
 (ch. 6.4 and 6.5), M2 Operative Plan, Architecture Document v0.2
 
 **Audience:** sponsor (who oversees everything, PD-11) and executing agents.
@@ -74,7 +74,7 @@ signed APK and a field-testing period.
 |:---------|:-----------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------|:--------------|
 | **S3-1** | **Enrollment and field entry**: pairing, recovery key, new phone, revocation, installation guide, in-app updates, and channels                       | F-01, F-20, F-19 (base) | SL-07 (part)  |
 | **S3-2** | Real Home and scene, complete design system, content pack v1                                                                                         | F-02                    | SL-01         |
-| **S3-3** | Refined Thinking of you and notifications                                                                                                            | F-03, F-16              | SL-02         |
+| **S3-3** | Refined Thinking of you and notifications, plus automatic Home update check & banner                                                                | F-03, F-16, F-19 (auto-check & Home banner) | SL-02         |
 | **S3-4** | Mood of the day                                                                                                                                      | F-04                    | SL-03         |
 | **S3-5** | Countdown, with local notifications                                                                                                                  | F-06                    | SL-04         |
 | **S3-6** | Turn-based drawing (probably in two stages: 6a canvas and send, 6b over-drawing and messages)                                                        | F-05, F-15 (part)       | SL-05         |
@@ -365,7 +365,7 @@ For each item: screens or artifacts, **all states** (day/twilight/night, calm ho
 | **S2-D07** | **Sparse home and welcome back after days of absence**     | Appearance and copy of Home at the start of use and upon **return after days of absence** computed only on the device's local last open (`P-02`, `P-03`, `P-07`, Design Brief ch. 7)                                                                       | Screens and states; IT/EN copy                                          | Implemented   | Dismissible card `welcome-back-card` (`>= 3 days` since `lastOpenedAtLocal`), calm IT/EN copy, zero absence counters, and zero server sync (`S-05`) |
 | **S2-D08** | **`v1` asset catalog and Style Bible (`DS-5`)**            | Updated Style Bible (`A-03`), incremental asset catalog for micro-packs `v1.0`–`v1.2` (`A-07`: ID, slot, master dimensions, SHA-256 hash, prompt, AI tool, and `A-08` terms), transparency check on light/twilight/night wall (`A-04`)                    | Catalog document + Style Bible; master spec (`content/masters/`)        | Partial (`v1.0.0`–`v1.2.0` complete except prompt/AI tool/terms) | `content/LICENSE-ASSETS` (`CC-BY-4.0` excluding name/logo/icon) and `docs/design/S3-2/asset-catalog-v1.md` updated with `v1.0.0`–`v1.2.0` SHA-256 of masters and derivatives (plus registered PNG8 exceptions); prompt, AI tool, and terms (`A-08`) **to be provided by designer/sponsor** |
 | **S2-D09** | **Content pack update (auto + forced button)**             | In Settings: active graphics pack version and **explicit "Update graphics" button** that downloads immediately (even on metered networks) and hot-reloads the UI; offline read-only banner (`N-03`, `TC-07`, `V-08`)                                       | Screens and states; IT/EN copy                                          | Implemented   | `settings-graphics-card` in `SettingsPage` with active version, `Update graphics` button (immediate download + cache eviction + hot reload), and offline banner `N-03` |
-| **S2-D10** | **Design ahead for S3-3 (*Thinking of you*)**              | Refined "thinking of you" gesture (`F-03`), optional short note, "heartbeat vibration" / haptic effect, floor lamp reaction, generic notification copy (`F-16`, `S-02`), Android channel, and quiet settings                                                | Screens and states; mockup web code; IT/EN copy                         | Delivered (history sheet anticipated in `S3-2`; rest awaiting sponsor approval) | Complete spec written in `docs/design/S3-3/thinking-of-you-spec.md` (flows, haptics, generic IT/EN notifications, Android channel, and quiet hours); *Thinking of you* history mockup (`docs/design/S3-3/thinking of you histoty/`) implemented in `ThoughtHistorySheet` with a small history button on the Home *Thinking of you* card |
+| **S2-D10** | **Design ahead for S3-3 (*Thinking of you*)**              | Refined "thinking of you" gesture (`F-03`), optional short note, "heartbeat vibration" / haptic effect, floor lamp reaction, generic notification copy (`F-16`, `S-02`), Android channel, and quiet settings                                                | Screens and states; mockup web code; IT/EN copy                         | Approved (history sheet anticipated in `S3-2`; spec `v1.0` approved 2026-11-28) | Complete spec approved in `docs/design/S3-3/thinking-of-you-spec.md` (`v1.0`: lamp always opens sheet, 3-phase "sending the light" animation, silent quiet hours via `setSilent(true)`, in-app language mirroring); *Thinking of you* history mockup (`docs/design/S3-3/thinking of you history/`) implemented in `ThoughtHistorySheet` |
 
 **Closed decisions starting from mockup `docs/design/S3-2/`:**
 
@@ -480,7 +480,7 @@ For each item: screens or artifacts, **all states** (day/twilight/night, calm ho
 - [x] Restructured `HomeShellPage` (+ `SettingsPage`) according to the `docs/design/S3-2/` mockup adapted to `S3-2`:
   - **top header:** `Home` title on the left and **a single icon button on the right for `Settings`** (no second dot and no green online presence indicator `P-07`, `S-05`);
   - **2-tab bottom navigation bar:** `Home` and `Us` (couple profile and devices);
-  - **dual-state top *Thinking of you* card:** shows *"\<Partner\> thought of you"* + `♥ Send back` button if there is a received thought **not yet seen locally (`lastSeenEventSeq`) and more recent than 6 hours**; otherwise shows the button/field to send a *Thinking of you* with an optional message (without the `"Accende una luce gentile nella vostra casa."` sub-header) and a small history button opening the *Thinking of you* chronological modal sheet (`docs/design/S3-3/thinking of you histoty/`, `ThoughtHistorySheet`, anticipated from `S3-3`);
+  - **dual-state top *Thinking of you* card:** shows *"\<Partner\> thought of you"* + `♥ Send back` button if there is a received thought **not yet seen locally (`lastSeenEventSeq`) and more recent than 6 hours**; otherwise shows the button/field to send a *Thinking of you* with an optional message (without the `"Accende una luce gentile nella vostra casa."` sub-header) and a small history button opening the *Thinking of you* chronological modal sheet (`docs/design/S3-3/thinking of you history/`, `ThoughtHistorySheet`, anticipated from `S3-3`);
   - **wall = app background + continuous floor to bottom of page:** room objects (`floor.png`, `window_*` in `v1.0.0`, plus `rug.png`, `couch.png`, `floor_lamp_calm.png`/`floor_lamp_lit.png` in `v1.1.0`, with `HybridSceneCanvas` ready for `v1.2.0`) are transparent PNGs placed on the wall-background (which changes tint with `day`/`twilight`/`night`) and on the floor that continues all the way down (ready to accommodate the Countdown resting on the floor in `S3-5`);
   - **window vs floor lamp:** the window shows the sky of the local time band (`day`, `twilight`, `night`, without weather); the floor lamp shows the `lit` state (with warm amber `RadialGradient` glow) when there is an active/unseen thought, and tapping it allows sending or reciprocating *Thinking of you* (`F-03`)
 - [x] Separated `LocalSceneViewState` from `CoupleRoomSnapshot`: `lastSeenEventSeq` and `lastOpenedAtLocal` remain strictly local (`P-07`, `S-05`); recalculation of the local time band with a lightweight periodic timer (60s) and on `AppLifecycleState.resumed` (midnight and time zone change while app is open)
@@ -503,24 +503,131 @@ For each item: screens or artifacts, **all states** (day/twilight/night, calm ho
 
 - [x] Verified backup before server update (`PD-19`)
 - [x] Publication of the initial signed micro-pack `v1.0.0` and release of the locally signed APK first on the *preview* channel (sponsor's phone) and, after verification, on the *stable* channel (partner's phone), followed by graphic micro-updates `v1.1.0` and `v1.2.0` distributed by the server
-- [x] Collection of usage observations in the following days in the log (ch. 9), answering the field questions of `S3-2`: *"Does the home feel like a place you want to come back to? Are there unnecessary elements?"*
+- [x] Collection of usage observations in the following days in the log (ch. 10), answering the field questions of `S3-2`: *"Does the home feel like a place you want to come back to? Are there unnecessary elements?"*
 
 ### 6.5 Exit from S3-2
 
 - [x] All `S2-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
 - [ ] Performance and memory thresholds (`ADR-0007`: ≥ 95% frames ≤ 16.7 ms, RSS ≤ 180 MB) confirmed on the oldest phone even during forced hot graphics update
 - [x] Micro-pack progression (`v1.0.0 -> v1.1.0 -> v1.2.0`) succeeded on both real phones without updating the APK *(`v1.0.0 -> v1.1.0` live-verified from dev server; `v1.2.0` integrated in repo and ready to sign & roll out on two real phones)*
-- [ ] Design for `S3-3` (*Thinking of you and notifications*, `S2-D10`) approved and ready to start
+- [x] Design for `S3-3` (*Thinking of you and notifications*, `S2-D10`) approved and ready to start
 - [x] Field notes from partner and sponsor recorded to guide `S3-3`
 
-## 7. Sprints S3-3 … S3-8
+## 7. Sprint S3-3: Refined Thinking of you, per-partner authorship, and discreet notifications
 
-In summary; details are written at each sprint with the same structure as chapters 5 and 6 (`PD-20`).
+### 7.1 Objective and output
+
+Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3 seconds` (`P-01`), stays accurate across phone replacements (`IR-02`, `F-20`), delivers **exactly one** discreet lock-screen-safe notification (`S-02`, `CA-15`) on a badge-free Android channel (`V-08`), respects device-local quiet hours (`P-08`), and opens directly to `Home`.
+
+**Already anticipated during `S3-2`:**
+- Dual-state top *Thinking of you* card (quick send with optional 140-char note, `< 6h` unseen partner banner with `♥ Send back`, 8-second *"Thought sent"* confirmation banner, offline read-only gating `N-03`, and strictly local `lastSeenEventSeq`);
+- Chronological *Thinking of you* modal history sheet (`ThoughtHistorySheet`) with date grouping, combined total (`IR-09` accepted), and silent-thought badge;
+- Painterly `floor_lamp_calm.png` / `floor_lamp_lit.png` states and ambient amber radial glow.
+
+**Delivered in `S3-3`:**
+- **Single-push sync + explicit `wakeupHint` (`CA-15`):** eliminate the duplicate wakeup call in `DeepSkyController.sendThinkingOfYou` and replace the hardcoded `SyncService` `"wakeup.thinking_of_you"` with a validated client-selected `wakeupHint` (`CLIENT_TRIGGERABLE_KEYS` or `"none"`), keeping `n-1` compatibility (`ADR-0013`);
+- **Per-partner authorship (`IR-02`, `F-20`, `ADR-0013`):** stable `'A'`/`'B'` `memberSlot` across `devices`, `LocalDeviceIdentity`, and encrypted payloads (`authorMemberSlot`), explicit *"Whose phone is this?"* choice on enrollment invites and post-recovery setup, and `memberSlot`-scoped push targeting for gestures (while still waking all other devices for `wakeup.pairing_request`);
+- **Lamp bottom sheet, 3-phase "sending the light" animation, heartbeat haptic, and silent-thought collapsing (`F-03`, `S2-D10`):** tapping `floor_lamp` always opens `ThoughtComposerSheet`; sending plays `lamp glow expand -> condense into a small glowing orb -> curved flight toward the window and fade out` (respecting `reduceMotion` / `disableAnimations`, `V-07`) plus heartbeat haptic (`lightImpact` + `120 ms` + `selectionClick`); `ThoughtHistorySheet` collapses consecutive silent thoughts (`>= 2` within a date group) into a single combined-count card (`P-02`);
+- **Discreet Android notification channel, quiet hours, in-app language mirroring, and tap routing (`F-16`, `S-02`, `N-07`, `V-08`):** `deep_sky_gentle_gestures` (`IMPORTANCE_DEFAULT`, `setShowBadge(false)`, soft vibration `[0, 70, 90, 50]`), `S2-D10` IT/EN notification copy using the in-app language (defaulting to phone OS language and mirrored to Android `SharedPreferences`), silent quiet hours via `setSilent(true)`, and tapping a notification routes directly to `Home` + refreshes sync;
+- **Automatic update check & calm Home update banner (`F-19`, `N-10`, `PD-18`, `V-08`, anticipated from `S3-8`):** silent cooldown-throttled manifest check on paired startup and resume for the active channel (`stable`/`preview`), surfacing a calm, dismissible update banner directly above the top *Thinking of you* card (explicit user tap required before downloading/installing, inline progress, and per-`versionCode` local dismissal).
+
+### 7.2 Design deliverables and closed decisions
+
+| Code | Area | Content | Delivery format | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **S3-D01** | **Thinking of you spec (`S2-D10`)** | Lamp bottom sheet (`ThoughtComposerSheet`), 3 optional one-tap prompts, 3-phase *"sending the light"* animation (`expand -> orb -> flight to window`), heartbeat haptic, `S2-D10` IT/EN copy, Android channel, and quiet hours | Spec doc (`docs/design/S3-3/thinking-of-you-spec.md` `v1.0`), IT/EN copy, light/dark | Approved | Approved by sponsor on 2026-11-28 with lamp-always-opens-sheet and 3-phase light-to-window animation |
+| **S3-D02** | **Thinking of you history** | Chronological history modal bottom sheet (`ThoughtHistorySheet`), date groups, combined total (`IR-09`), silent badge, consecutive silent-thought collapsing (`>= 2`), empty state | Mockup (`docs/design/S3-3/thinking of you history/`) + Flutter widget | Implemented | Designer-updated summary cards (`docs/design/S3-3/thinking of you history/`: `"<N> pensieri silenziosi scambiati"`, `"tra le HH:mm e le HH:mm · tocchi di lampada"`, `"<N> tocchi di luce ✨"`, `"Luce accesa senza parole"`) + `memberSlot` attribution (`ADR-0013`) implemented in `ThoughtHistorySheet` (`P-02`, `V-07` non-truncating at 200% text scale) |
+| **S3-D03** | **Per-partner identity flows (`IR-02`)** | *"Whose phone is this?"* selector in *"Add another phone"* enrollment invite + post-recovery-key *"Which one of you is this phone?"* step (and one-time fallback for unassigned legacy devices) | Screens and states; IT/EN copy; light/dark | Implemented | Implemented in `HomeShellPage` (`Us` tab enrollment selector + unassigned fallback card) and `SpaceSetupPage` (post-recovery `memberSlot` chooser) using `Intimate Sanctuary` tokens |
+| **S3-D04** | **Quiet hours & notification settings** | *"Ore di quiete"* / *"Quiet hours"* toggle + start/end time pickers (default off, `22:30 – 07:30`) in `SettingsPage`, device-local only (`P-07`, `S-05`) | Settings card states; IT/EN copy; light/dark | Implemented | Implemented in `SettingsPage` + `LocalSceneViewState`, mirrored locally to Android `SharedPreferences` for `setSilent(true)` |
+| **S3-D05** | **Design ahead for `S3-4` (*Mood of the day*)** | Mood selection, optional note (*"today I could use..."*), shared mood history, and mood slot placement/micro-pack spec (`F-04`, `SL-03`) | Screens, states, slot spec, IT/EN copy | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
+| **S3-D06** | **Home update banner / toast (`F-19`, anticipated from `S3-8`)** | Calm dismissible card directly above the top *Thinking of you* card when a newer signed release is available on the active channel: version label, **`Aggiorna` / `Update`** button, inline download progress, calm `"Install unknown apps"` prompt, zero red/urgent badges (`V-08`) | Home card states; IT/EN copy; light/dark | Implemented | Implemented in `HomeShellPage` (`home-update-banner`) with explicit user confirmation (`N-10`), inline progress, and strictly local `dismissedUpdateVersionCode` |
+
+**Closed decisions for `S3-3` (sponsor-confirmed 2026-11-28):**
+
+- **\[Decided\] Lamp tap behavior:** Tapping `floor_lamp` always opens the soft bottom sheet (`ThoughtComposerSheet`), pre-contexted as *"Leave a gentle light on"* when calm or *"Send a light back to \<Partner\>"* when an unseen `< 6h` thought is active (avoiding accidental 1-tap replies).
+- **\[Decided\] "Sending the light" animation:** On send, the scene plays a 3-phase animation (`lamp glow expands -> condenses into a small glowing orb -> orb flies in a curved arc toward the arched window and disappears`), skipped when `reduceMotion` / `disableAnimations` is active (`V-07`).
+- **\[Decided\] Consecutive silent thoughts in history (`P-02`):** Within each local date group in `ThoughtHistorySheet`, **2 or more consecutive silent thoughts** (regardless of author) merge into a single compact card showing the combined count (e.g., `"12 pensieri silenziosi"` / `"12 silent thoughts"`) and time range (`HH:mm – HH:mm`), with no per-partner breakdown; isolated single silent thoughts remain individual cards.
+- **\[Decided\] Quiet hours notification delivery:** During local quiet hours, notifications are still posted to the Android shade silently via `NotificationCompat.Builder.setSilent(true)` (no sound, vibration, or heads-up interruption).
+- **\[Decided\] Enrollment & recovery `memberSlot` assignment (`IR-02`):** *"Add another phone"* asks *"Whose phone is this?"* (*My phone* vs *Partner's phone*) so a partner who lost their phone can also be re-enrolled via invite; Recovery Key restore prompts *"Which one of you is this phone?"*. Gesture push notifications skip devices sharing the sender's non-null `memberSlot`, while `wakeup.pairing_request` still wakes all other devices (`!deviceId.equals(senderDeviceId)`).
+- **\[Decided\] Notification language (`N-07`):** In-app `languageCode` defaults to the phone OS language (`it` if Italian, else `en`), persists locally once set, and is mirrored into Android `SharedPreferences` so background notifications always match the active in-app language.
+- **\[Decided\] Automatic update check & Home banner (`F-19`, anticipated from `S3-8`):** On paired startup and resume (throttled via `ApkUpdateService` cooldown, skipped offline/revoked), the app silently checks the signed manifest for the active `updateChannel` (`stable` / `preview`, `PD-18`). It never auto-downloads the APK; instead it surfaces a calm dismissible update banner directly above the top *Thinking of you* card requiring explicit user confirmation (`N-10`), with local per-`versionCode` dismissal (`dismissedUpdateVersionCode` in `LocalSceneViewState`, never synced `P-07`/`S-05`).
+- **\[Decided\] `S3-2` open items:** Remaining open tasks on `S3-2` (`S2-QA-01` physical measurements/TalkBack, `S2-D08` AI tool metadata, `S2-REL-01` `v1.2.0` live notes) remain tracked on `S3-2` and are not moved into `S3-3`.
+
+### 7.3 Tasks
+
+**S3-CTR-01 · Per-partner authorship (`memberSlot`) and explicit `wakeupHint` contract** — Role: architect · Ref.: `IR-02`, `CA-15`, `PD-19`, `S-01`, `S-02`, `ADR-0001`
+
+- [x] Published `ADR-0013` (`docs/adr/0013-per-partner-authorship-and-push-wakeup-hints.md`): `memberSlot` (`'A'`/`'B'`) on `devices` & `pairing_invites` (`V7__device_member_slot.sql`), `authorMemberSlot` in `DecryptedEnvelopePayload`, `n-1` legacy attribution fallback, `memberSlot`-scoped gesture push targeting (excluding `wakeup.pairing_request`), and validated optional `wakeupHint` on `POST /api/v1/sync/envelopes` (`"none"` or `CLIENT_TRIGGERABLE_KEYS`)
+- [x] Updated `docs/scene-state-contract.md` (`v1.1`): added `authorMemberSlot` to `CoupleRoomSnapshot`, updated 6-hour attribution rule to `memberSlot`, and documented `quietHours*` + `languageCode` + `dismissedUpdateVersionCode` as strictly device-local fields (`P-07`, `S-05`, `N-07`)
+
+**S3-DES-01 · Finalize `S3-3` screens, states, and microcopy** — Role: designer & sponsor · Ref.: `S2-D10`, `IR-02`, `F-03`, `F-16`, `F-19`, `V-07`, `V-08` · Depends on: `S3-CTR-01`
+
+- [x] Sponsor approval of `docs/design/S3-3/thinking-of-you-spec.md` (`v1.0`) with lamp-sheet tap rule, 3-phase *"sending the light"* animation, silent quiet hours, and in-app language mirroring
+- [x] Final IT/EN copy and state specs for `ThoughtComposerSheet`, designer-updated collapsed history summary cards (`docs/design/S3-3/thinking of you history/`), Settings Quiet Hours controls, *"Whose phone is this?"* enrollment selector, post-recovery *"Which one of you is this phone?"* chooser (`S3-D03`, `S3-D04`), and the calm Home update banner (`S3-D06`)
+
+**S3-SRV-01 · `V7` migration, `memberSlot` assignment, push filtering, and `wakeupHint`** — Role: backend developer · Ref.: `IR-02`, `CA-15`, `PD-19`, `AR-04`, `G5-04`, `ADR-0013` · Depends on: `S3-CTR-01`
+
+- [x] Sequential Flyway migration `V7__device_member_slot.sql` adding `devices.member_slot` and `pairing_invites.target_member_slot` (`CHECK (IN ('A','B'))`) with conservative backfill (`INVITE_INIT -> 'A'`, `INVITE_JOIN -> 'B'`, `ENROLLMENT -> creator slot`, ambiguous/recovered -> `NULL`)
+- [x] Assign/propagate `memberSlot` in `PairingService` (`createInitialInvite`, `createEnrollmentInvite` with optional `targetMemberSlot`, `acceptInvite`, `completeRecovery` leaving `NULL`); expose in `DeviceView`, `CreateInviteResult`, `AcceptInviteResult`; allow updating own `memberSlot` via `PATCH /api/v1/pairing/devices/me` with couple isolation
+- [x] Update `PushService.dispatchPartnerWakeup` (via `shared.DeviceMemberSlotLookup` implemented by `pairing.DeviceAuthLookup`) to exclude target devices sharing sender's non-null `memberSlot` for gesture wakeups while keeping `!deviceId.equals(senderDeviceId)` for `wakeup.pairing_request`
+- [x] Add validated optional `wakeupHint` (`null` -> default `"wakeup.thinking_of_you"` for `EVENT`, `"none"` -> suppress, or `CLIENT_TRIGGERABLE_KEYS`) to `SyncController.UploadEnvelopeRequest` and `SyncService.storeEnvelope`; verified with unit, WebMvc, and ArchUnit tests *(Testcontainers Postgres integration tests pending Docker runtime)*
+
+**S3-AND-01 · Gentle notification channel, `S2-D10` copy, quiet hours, language sync, and tap routing** — Role: native Android developer · Ref.: `F-16`, `S-02`, `N-07`, `V-08`, `ADR-0006` · Depends on: `S3-DES-01`
+
+- [x] Migrate channel in `RuntimeFirebaseCoordinator` to `deep_sky_gentle_gestures` (*"Gesti gentili"* / *"Gentle gestures"*), `IMPORTANCE_DEFAULT`, `setShowBadge(false)`, soft vibration `[0, 70, 90, 50]`
+- [x] Update notification copy in `values/strings.xml` and `values-it/strings.xml` to `S2-D10` §3.1 and resolve localized strings using the mirrored in-app `languageCode` (`SharedPreferences`, defaulting to OS locale) even when the app process is killed
+- [x] Add `setQuietHours` / `getQuietHours` and `setNotificationLanguage` bridge methods (`PlatformBridgePlugin` -> `RuntimeFirebaseCoordinator` `SharedPreferences`); evaluate local time (including overnight `22:30 – 07:30`) in `DeepSkyFirebaseMessagingService` and apply `setSilent(true)` when active
+- [x] Attach `"home"` route extra to notification `PendingIntent` and forward taps (`onNotificationTap` / `consumePendingNotificationRoute`) to Flutter
+
+**S3-APP-01 · Per-partner authorship (`IR-02`) and single-push envelope sync (`CA-15`)** — Role: client developer · Ref.: `IR-02`, `CA-15`, `F-20`, `PD-19`, `ADR-0013` · Depends on: `S3-CTR-01`, `S3-SRV-01`
+
+- [x] Persist `memberSlot` in `LocalDeviceIdentity` and include `authorMemberSlot` in `DecryptedEnvelopePayload`; update `SceneStateMapper`, `ThoughtHistorySheet`, and `partnerDisplayLabel` to attribute by `memberSlot` with `devices` lookup (`deviceId -> memberSlot`) + `authorDeviceId` fallback for `n-1` events
+- [x] Pass `wakeupHint: 'wakeup.thinking_of_you'` in `sendEncryptedEvent` and remove the redundant `PushApiClient.sendPartnerWakeup` call from `DeepSkyController.sendThinkingOfYou`
+- [x] Add *"Whose phone is this?"* selector to *"Add another phone"* (`HomeShellPage` `Us` tab -> `createEnrollmentInvite(targetMemberSlot: ...)`) and post-recovery / unassigned-slot *"Which one of you is this phone?"* chooser (`SpaceSetupPage` -> `PATCH /api/v1/pairing/devices/me`)
+
+**S3-APP-02 · Lamp bottom sheet, 3-phase light animation, heartbeat haptic, history collapsing, Quiet Hours UI, language default, and Home update banner** — Role: client developer · Ref.: `F-03`, `F-16`, `F-19`, `N-03`, `N-07`, `N-10`, `PD-18`, `P-01`, `P-02`, `V-07`, `V-08`, `ADR-0008` · Depends on: `S3-DES-01`, `S3-AND-01`, `S3-APP-01`
+
+- [x] Implement `ThoughtComposerSheet` opened on every `floor_lamp` tap (calm vs unseen `< 6h` context, 3 optional one-tap prompts, 140-char note, offline disabled state `N-03`)
+- [x] Implement 3-phase **"sending the light"** animation (`expand -> condense to orb -> curved arc to window -> fade`, disabled when `reduceMotion` / `disableAnimations` is active) in `HybridSceneCanvas` + heartbeat haptic (`HapticFeedback.lightImpact()` + `120 ms` + `selectionClick()`) on send
+- [x] Collapse **2 or more consecutive silent thoughts** (regardless of author) within each local date group in `ThoughtHistorySheet` into a single compact combined-count summary card matching `docs/design/S3-3/thinking of you history/` (`"<N> pensieri silenziosi scambiati"`, `"tra le HH:mm e le HH:mm · tocchi di lampada"`, `"<N> tocchi di luce ✨"`, no per-partner split per `P-02`), keeping isolated single silent thoughts as individual cards
+- [x] Default `languageCode` from OS locale (`it` / `en`), persist locally in `LocalSceneViewState` (never synced), and mirror `languageCode` + `quietHours*` (`SettingsPage` toggle and start/end time pickers) to native Android via `NativeBridge`
+- [x] Route notification taps (`onNotificationTap` / `consumePendingNotificationRoute`) to pop secondary routes, switch to `Home` (`_navIndex = 0`), and trigger `refreshSync`
+- [x] Implement `checkForUpdatesInBackground()` (non-blocking on paired startup & resume, cooldown-throttled `force: false`, silent on network failure, respects `stable`/`preview` `updateChannel`, never auto-downloads APK) and render the calm dismissible Home update banner directly above the top *Thinking of you* card in `HomeShellPage` (inline progress, `"Install unknown apps"` calm prompt, and strictly local `dismissedUpdateVersionCode` persistence)
+
+**S3-DES-02 · Design ahead for `S3-4` (*Mood of the day*)** — Role: designer · Ref.: `F-04`, `SL-03`, `V-09`, `IR-01`
+
+- [x] Deliver `S3-D05`: screens and all states for Mood of the day (selection, always-optional/skip, *"today I could use..."* note, shared mood history), IT/EN copy, light/dark themes, and mood-slot placement/micro-pack spec (remembering `IR-01` if a new `packId` is introduced)
+
+**S3-SEC-01 · Security & privacy verification on `S3-3`** — Role: security reviewer (not the author of `S3-SRV-01` / `S3-APP-01` / `S3-APP-02`) · Ref.: `P-07`, `S-02`, `S-05`, `CA-15`, `IR-02` · Depends on: `S3-SRV-01`, `S3-AND-01`, `S3-APP-01`, `S3-APP-02`
+
+- [ ] Verify quiet hours, `languageCode`, and `dismissedUpdateVersionCode` never leave the device (`P-07`, `S-05`)
+- [ ] Verify `wakeupHint` allowlist rejects `wakeup.pairing_request` and arbitrary strings (`CA-15`), FCM payloads remain data-only without names/notes (`S-02`), and `memberSlot` updates are couple-isolated
+
+**S3-QA-01 · Automated tests and two-phone verification** — Role: QA · Ref.: `F-03`, `F-16`, `F-19`, `IR-02`, `PD-18`, `PD-19`, `V-07`, `ADR-0006`, `ADR-0008` · Depends on: `S3-SRV-01`, `S3-AND-01`, `S3-APP-01`, `S3-APP-02`
+
+- [x] Client unit/widget/golden tests (`test/presentation/s3_3_thinking_of_you_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/platform/native_bridge_test.dart`, `test/security/content_pack_security_test.dart`, plus server unit/WebMvc/ArchUnit tests): `ThoughtComposerSheet` (calm, `< 6h` reply, offline), 3-phase light animation + `reduceMotion`, heartbeat haptic trigger, `ThoughtHistorySheet` consecutive silent-thought collapsing (single silent thought unchanged, 2+ mixed-author consecutive silent thoughts collapsed into 1 combined-count summary card, split by noted thoughts, date-group boundaries preserved), quiet hours overnight wraparound (`22:30 – 07:30`), OS locale default + persistence, `IR-02` replaced-phone attribution in `SceneStateMapper` & `ThoughtHistorySheet`, `n-1` compatibility, notification tap -> `Home` navigation, and automatic Home update banner (appears above *Thinking of you* when newer signed manifest exists on active channel, silent on failure/offline, dismiss hides until higher `versionCode`, `stable` ignores `preview`)
+- [ ] Two-phone physical test: exactly 1 push per thought when killed/background/Doze, badge disabled, quiet hours `setSilent(true)` silence, in-app language applied to background push, tap opens `Home`, recovery-key restore / partner re-enrollment preserves `"You"` vs `"Partner"` history, and automatic update banner triggers in-app APK update on *preview* without showing on *stable*
+
+**S3-REL-01 · `S3-3` deploy, signed release, and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S3-SEC-01`, `S3-QA-01`
+
+- [x] Verified DB backup before applying `V7__device_member_slot.sql` (`PD-19`)
+- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
+- [ ] Field observation notes in ch. 10 answering: *"Does the gesture feel natural? Does it create a sense of obligation?"*
+
+### 7.4 Exit from S3-3
+
+- [ ] All `S3-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
+- [ ] `IR-02` and `CA-15` closed and verified by non-author security review (`S3-SEC-01`)
+- [ ] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
+- [x] Design for `S3-4` (*Mood of the day*, `S3-DES-02`) approved and ready to start
+
+## 8. Sprints S3-4 … S3-8
+
+In summary; details are written at each sprint with the same structure as chapters 5–7 (`PD-20`).
 
 | Sprint                               | Design (one slice ahead)                                                    | Contract and server                              | App                                                                       | Questions to ask in the field                                                |
 |:-------------------------------------|:----------------------------------------------------------------------------|:-------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------|
-| **S3-3 Thinking of you and notifications** | Gesture, notification copy, channel, and settings *(delivered in S2-D10)*; **per-partner authorship** (`IR-02`): a stable per-partner identity carried in the encrypted event, plus a "which one of you is this phone?" step when restoring from the recovery key, so a replaced phone does not show its owner's earlier thoughts as the partner's | Encrypted event, generic push with explicit non-secret *hint* on `POST /api/v1/sync/envelopes` (`CA-15`), quiet rules | Send, receive, tap on notification | Does the gesture feel natural? Does it create a sense of obligation? |
-| **S3-4 Mood**                        | Selection, optional note, history + mood slot micro-pack *(a new `packId` requires the client `packId` pinning of `IR-01`)* | Event, push hint per event type (`CA-15`), and derived state | Choice, display, and appearance of the slot in the room | Do you use it? Is it always optional, really?                                |
+| **S3-4 Mood**                        | Selection, optional note, history + mood slot micro-pack *(delivered in `S3-DES-02`; a new `packId` requires the client `packId` pinning of `IR-01`)* | Event, push hint per event type (`CA-15`), and derived state | Choice, display, and appearance of the slot in the room | Do you use it? Is it always optional, really?                                |
 | **S3-5 Countdown**                   | List, detail, todo, images, comments + calendar micro-pack                  | Encrypted events and blobs                       | Countdown, local notifications, and appearance of the calendar in the room | Does it help closeness? What is missing?                                     |
 | **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack                     | Blobs and turn state                             | Canvas, send, over-drawing, and appearance of the drawing in the room     | Does even someone who can't draw use it?                                     |
 | **S3-7 Time capsule**                | Creation, seal, waiting, ceremony + sealed box micro-pack                   | Events, date in the encrypted envelope           | Seal applied by the app, local notification, and appearance in the room   | Is opening it a special moment?                                              |
@@ -529,7 +636,7 @@ In summary; details are written at each sprint with the same structure as chapte
 **Heavy sprints.** S3-6 (drawing) is the most demanding of the core and should be split if it exceeds the
 size of a normal slice.
 
-## 8. How we work in each sprint
+## 9. How we work in each sprint
 
 1. **Ready to start:** screens and states approved by the designer, contract approved, acceptance
    criteria.
@@ -540,9 +647,9 @@ size of a normal slice.
    deems it ready for the partner.
 6. **Field test:** real use for a few days; the slice is declared **closed** after this
    test, but the next sprint does not wait: surfaced defects enter the backlog.
-7. **Usage notes** in the observation log (chapter 9).
+7. **Usage notes** in the observation log (chapter 10).
 
-## 9. Real use in parallel (continuous M4)
+## 10. Real use in parallel (continuous M4)
 
 **Observation log.** For each day or test, a short entry with: date, feature, what
 was done, what annoyed, what pleased, what is missing, defects. Entries are not
@@ -559,7 +666,7 @@ user metrics: they remain a private diary (P-02).
 sprint order is updated. The admission rule remains PD-03: a new feature enters if
 both miss it.
 
-## 10. Compatibility with real data (PD-19)
+## 11. Compatibility with real data (PD-19)
 
 - **Server:** migrations are immutable and forward-only; every migration is tested on a copy
   of realistic data.
@@ -570,7 +677,7 @@ both miss it.
 - **Compatibility tests** *n − 1* / *n* in CI.
 - **Backup** before every server update with real data.
 
-## 11. Risks
+## 12. Risks
 
 | Risk                                           | Impact                                | Mitigation                                                                            |
 |:-----------------------------------------------|:--------------------------------------|:--------------------------------------------------------------------------------------|
@@ -585,7 +692,7 @@ both miss it.
 | Partner test experienced as a test             | Discomfort                            | Consent, light tone, no help but no judgment, short test                              |
 | AI asset bottleneck or RAM spikes on scene changes | Stalled development or exceeding 180 MB RSS (`ADR-0007`) | 1–2 graphic micro-packs (`v1.0.0`, `v1.1.0`), only one backdrop variant decoded with `.evict()` on change / forced reload, and automatic rollback to last known good pack |
 
-## 12. Open decisions
+## 13. Open decisions
 
 - **DD-12** Viewing the recovery key again after the first time: yes or no, and with what check.
 - **D-11 / DD-06 \[Decided for license, tool to be noted per asset\]** Asset license set to **`CC-BY-4.0`** in `content/LICENSE-ASSETS` with explicit exclusion of `Deep Sky` name, logo, and icon; masters archived in `content/masters/**` via Git LFS (`lfs: false` in CI) and derivatives in `content/packs/**`.
@@ -598,7 +705,7 @@ both miss it.
   by the sponsor?
 - App language for the partner (Italian and English are planned, N-07).
 
-## 13. Traceability
+## 14. Traceability
 
 Every task cites the IDs of the documents from which it derives. A task that cannot be closed without
 violating a **\[Decided\]** decision is reported to the sponsor.
