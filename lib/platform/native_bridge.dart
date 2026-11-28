@@ -13,6 +13,8 @@ class NativeBridge {
   _deepLinkListeners = <MethodChannel, void Function(String uri)>{};
   static final Map<MethodChannel, void Function(String l10nKey)>
   _pushWakeupListeners = <MethodChannel, void Function(String l10nKey)>{};
+  static final Map<MethodChannel, void Function(String route)>
+  _notificationTapListeners = <MethodChannel, void Function(String route)>{};
 
   final MethodChannel _channel;
 
@@ -218,10 +220,21 @@ class NativeBridge {
     _syncChannelHandler();
   }
 
+  /// Registers a listener for notification taps forwarded from native Android (`S3-AND-01`).
+  void setNotificationTapListener(void Function(String route)? listener) {
+    if (listener == null) {
+      _notificationTapListeners.remove(_channel);
+    } else {
+      _notificationTapListeners[_channel] = listener;
+    }
+    _syncChannelHandler();
+  }
+
   void _syncChannelHandler() {
     final bool hasDeepLink = _deepLinkListeners.containsKey(_channel);
     final bool hasWakeup = _pushWakeupListeners.containsKey(_channel);
-    if (!hasDeepLink && !hasWakeup) {
+    final bool hasNotifTap = _notificationTapListeners.containsKey(_channel);
+    if (!hasDeepLink && !hasWakeup && !hasNotifTap) {
       _channel.setMethodCallHandler(null);
       return;
     }
@@ -238,8 +251,85 @@ class NativeBridge {
         if (cb != null && key != null && key.trim().isNotEmpty) {
           cb(key.trim());
         }
+      } else if (call.method == 'onNotificationTap') {
+        final String? route = call.arguments as String?;
+        final void Function(String)? cb = _notificationTapListeners[_channel];
+        if (cb != null && route != null && route.trim().isNotEmpty) {
+          cb(route.trim());
+        }
       }
     });
+  }
+
+  /// Reads and clears any pending notification route captured at app launch (`S3-AND-01`).
+  Future<String?> consumePendingNotificationRoute() async {
+    try {
+      final String? route = await _channel.invokeMethod<String>(
+        'consumePendingNotificationRoute',
+      );
+      if (route == null || route.trim().isEmpty) {
+        return null;
+      }
+      return route.trim();
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Mirrors device-local quiet hours into Android `SharedPreferences` (`S3-AND-01`, `P-07`).
+  Future<void> setQuietHours({
+    required bool enabled,
+    required int startMinutes,
+    required int endMinutes,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('setQuietHours', <String, Object?>{
+        'enabled': enabled,
+        'startMinutes': startMinutes,
+        'endMinutes': endMinutes,
+      });
+    } on MissingPluginException {
+      // Desktop / headless tests run without Android platform channels.
+    } on PlatformException {
+      // Best-effort local sync.
+    }
+  }
+
+  /// Reads device-local quiet hours from Android `SharedPreferences` (`S3-AND-01`).
+  Future<({bool enabled, int startMinutes, int endMinutes})?>
+  getQuietHours() async {
+    try {
+      final Map<Object?, Object?>? result = await _channel
+          .invokeMethod<Map<Object?, Object?>>('getQuietHours');
+      if (result == null) {
+        return null;
+      }
+      return (
+        enabled: result['enabled'] as bool? ?? false,
+        startMinutes: result['startMinutes'] as int? ?? 1350,
+        endMinutes: result['endMinutes'] as int? ?? 450,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Mirrors the active in-app language (`"it"` | `"en"`) to Android `SharedPreferences` (`N-07`).
+  Future<void> setNotificationLanguage(String languageCode) async {
+    try {
+      await _channel.invokeMethod<void>(
+        'setNotificationLanguage',
+        <String, Object?>{'languageCode': languageCode},
+      );
+    } on MissingPluginException {
+      // Desktop / headless tests run without Android platform channels.
+    } on PlatformException {
+      // Best-effort local sync.
+    }
   }
 
   /// Reads and clears any pending deep-link invite URI captured at app launch (`S1-APP-01`).

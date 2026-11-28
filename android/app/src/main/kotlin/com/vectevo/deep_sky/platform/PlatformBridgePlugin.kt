@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import com.vectevo.deep_sky.platform.installer.ApkInstallerCoordinator
+import com.vectevo.deep_sky.platform.push.DeepSkyFirebaseMessagingService
 import com.vectevo.deep_sky.platform.push.RuntimeFirebaseCoordinator
 import com.vectevo.deep_sky.platform.scanner.QrScannerActivity
 import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
@@ -59,6 +60,7 @@ class PlatformBridgePlugin(
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
     private var pendingDeepLink: String? = null
+    private var pendingNotificationRoute: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingClipboardClear: Runnable? = null
@@ -87,6 +89,16 @@ class PlatformBridgePlugin(
     }
 
     fun handleIntent(intent: Intent?) {
+        val notificationRoute = intent
+            ?.getStringExtra(DeepSkyFirebaseMessagingService.EXTRA_NOTIFICATION_ROUTE)
+            ?.trim()
+        if (!notificationRoute.isNullOrEmpty()) {
+            pendingNotificationRoute = notificationRoute
+            mainHandler.post {
+                methodChannel?.invokeMethod("onNotificationTap", notificationRoute)
+            }
+            return
+        }
         if (intent?.action != Intent.ACTION_VIEW) {
             return
         }
@@ -160,6 +172,26 @@ class PlatformBridgePlugin(
                 val uri = pendingDeepLink
                 pendingDeepLink = null
                 result.success(uri ?: "")
+            }
+            "consumePendingNotificationRoute" -> {
+                val route = pendingNotificationRoute
+                pendingNotificationRoute = null
+                result.success(route ?: "")
+            }
+            "setQuietHours" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                val startMinutes = call.argument<Int>("startMinutes")
+                    ?: RuntimeFirebaseCoordinator.DEFAULT_QUIET_START_MINUTES
+                val endMinutes = call.argument<Int>("endMinutes")
+                    ?: RuntimeFirebaseCoordinator.DEFAULT_QUIET_END_MINUTES
+                pushCoordinator.setQuietHours(enabled, startMinutes, endMinutes)
+                result.success(null)
+            }
+            "getQuietHours" -> result.success(pushCoordinator.getQuietHours())
+            "setNotificationLanguage" -> {
+                val languageCode = call.argument<String>("languageCode")
+                pushCoordinator.setNotificationLanguage(languageCode)
+                result.success(null)
             }
             "setSecureScreen" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false

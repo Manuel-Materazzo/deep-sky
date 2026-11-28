@@ -263,4 +263,66 @@ void main() {
       expect(calls[2].arguments, <String, Object?>{'enabled': false});
     },
   );
+
+  test('quiet hours, notification language, and notification tap route bridge methods work cleanly', () async {
+    final List<MethodCall> calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+          calls.add(call);
+          switch (call.method) {
+            case 'getQuietHours':
+              return <String, Object>{
+                'enabled': true,
+                'startMinutes': 1350,
+                'endMinutes': 450,
+              };
+            case 'consumePendingNotificationRoute':
+              return 'home';
+            default:
+              return null;
+          }
+        });
+
+    await bridge.setQuietHours(
+      enabled: true,
+      startMinutes: 1350,
+      endMinutes: 450,
+    );
+    final qh = await bridge.getQuietHours();
+    expect(qh, isNotNull);
+    expect(qh!.enabled, isTrue);
+    expect(qh.startMinutes, 1350);
+    expect(qh.endMinutes, 450);
+
+    await bridge.setNotificationLanguage('en');
+    expect(await bridge.consumePendingNotificationRoute(), 'home');
+
+    String? tappedRoute;
+    bridge.setNotificationTapListener((String route) {
+      tappedRoute = route;
+    });
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          NativeBridge.channelName,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('onNotificationTap', 'home'),
+          ),
+          (_) {},
+        );
+    expect(tappedRoute, 'home');
+    bridge.setNotificationTapListener(null);
+
+    expect(calls.map((MethodCall c) => c.method).toList(), <String>[
+      'setQuietHours',
+      'getQuietHours',
+      'setNotificationLanguage',
+      'consumePendingNotificationRoute',
+    ]);
+    expect(calls[0].arguments, <String, Object?>{
+      'enabled': true,
+      'startMinutes': 1350,
+      'endMinutes': 450,
+    });
+    expect(calls[2].arguments, <String, Object?>{'languageCode': 'en'});
+  });
 }
