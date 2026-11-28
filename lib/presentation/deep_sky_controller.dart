@@ -43,6 +43,8 @@ class DeepSkyController extends ChangeNotifier {
     Map<String, SimplePublicKey>? trustedContentPublicKeys,
     DateTime Function()? clockUtc,
     DateTime Function()? clockLocal,
+    this._systemLocaleResolver,
+    this._onHeartbeatHaptic,
     this._manifestParser = const SceneManifestParser(),
     this._sceneStateMapper = const SceneStateMapper(),
     Future<String> Function(String path)? loadAssetString,
@@ -56,6 +58,7 @@ class DeepSkyController extends ChangeNotifier {
     this.inviteAutoPollInterval = const Duration(seconds: 3),
     this.enableSkyRefreshTimer = true,
     this.thoughtSentBannerDuration = const Duration(seconds: 8),
+    this.heartbeatPause,
   }) : _hasCustomNativeBridge = nativeBridge != null,
        _nativeBridge = nativeBridge ?? const NativeBridge(),
        _httpClient = httpClient ?? http.Client(),
@@ -133,8 +136,11 @@ class DeepSkyController extends ChangeNotifier {
   DateTime get nowUtc => _clockUtc();
   final DateTime Function() _clockLocal;
   DateTime get nowLocal => _clockLocal();
+  final Locale? Function()? _systemLocaleResolver;
+  final Future<void> Function()? _onHeartbeatHaptic;
   final bool enableSkyRefreshTimer;
   final Duration thoughtSentBannerDuration;
+  final Duration? heartbeatPause;
 
   /// Effective Android `versionCode` sent in API compatibility headers.
   ///
@@ -167,6 +173,8 @@ class DeepSkyController extends ChangeNotifier {
   bool showThoughtSentBanner = false;
   String? lastSentThoughtNote;
   int thoughtSentBannerSequence = 0;
+  int thoughtSentEventSequence = 0;
+  int homeNavigationRequestSequence = 0;
 
   String get activePackVersion => sceneManifest?.packVersion ?? '1.1.0';
 
@@ -244,6 +252,7 @@ class DeepSkyController extends ChangeNotifier {
     await _loadClientPreferences();
     _nativeBridge.setDeepLinkListener(handleIncomingDeepLink);
     _nativeBridge.setPushWakeupListener(handleForegroundPushWakeup);
+    _nativeBridge.setNotificationTapListener(handleNotificationTap);
     identity = await _repository.reconcilePendingRotation();
     activeServerUrl = identity?.serverUrl ?? defaultServerUrl;
     if (identity != null && identity!.deviceLabel.trim().isNotEmpty) {
@@ -293,8 +302,16 @@ class DeepSkyController extends ChangeNotifier {
     phase = AppBootPhase.paired;
     await _refreshPairedState();
     await _syncPendingRotatedPushToken();
+    if (_canQueryNativeChannels) {
+      final String? pendingRoute = await _nativeBridge
+          .consumePendingNotificationRoute();
+      if (pendingRoute != null) {
+        homeNavigationRequestSequence++;
+      }
+    }
     if (!isOffline && !isDeviceRevoked) {
       unawaited(checkContentPackInBackground());
+      unawaited(checkForUpdatesInBackground());
     }
     notifyListeners();
   }
@@ -360,6 +377,11 @@ class DeepSkyController extends ChangeNotifier {
     await _localSceneStore.save(localSceneViewState);
   }
 
+  static String resolveSupportedLanguageCode(Locale? locale) {
+    final String? lang = locale?.languageCode.toLowerCase();
+    return lang == 'it' ? 'it' : 'en';
+  }
+
   Future<void> _loadClientPreferences() async {
     try {
       updateChannel = UpdateChannel.fromStorage(
@@ -368,6 +390,25 @@ class DeepSkyController extends ChangeNotifier {
       pushPromptDismissed =
           (await _keyStore.read(_pushPromptDismissedStorageKey)) == 'true';
       localSceneViewState = await _localSceneStore.load();
+      if (localSceneViewState.languageCode != null) {
+        languageCode = localSceneViewState.languageCode!;
+      } else if (_systemLocaleResolver != null) {
+        languageCode = resolveSupportedLanguageCode(_systemLocaleResolver());
+      } else if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+        languageCode = resolveSupportedLanguageCode(
+          PlatformDispatcher.instance.locale,
+        );
+      }
+      if (_canQueryNativeChannels) {
+        unawaited(_nativeBridge.setNotificationLanguage(languageCode));
+        unawaited(
+          _nativeBridge.setQuietHours(
+            enabled: localSceneViewState.quietHoursEnabled,
+            startMinutes: localSceneViewState.quietHoursStartMinutes,
+            endMinutes: localSceneViewState.quietHoursEndMinutes,
+          ),
+        );
+      }
     } catch (_) {
       // Fall back to safe defaults if preferences are unavailable.
     }
@@ -456,6 +497,17 @@ class DeepSkyController extends ChangeNotifier {
       if (!isOffline) {
         try {
           devices = await _repository.listDevices();
+          if (identity != null && identity!.memberSlot == null) {
+            for (final DeviceSummary dev in devices) {
+              if (dev.deviceId == identity!.deviceId &&
+                  dev.memberSlot != null) {
+                identity = identity!.copyWith(memberSlot: dev.memberSlot);
+                await _repository.saveIdentity(identity!);
+                break;
+              }
+            }
+          }
+          _recomputeSceneState();
         } on ApiRequestException catch (ex) {
           if (ex.isDeviceUnknownOrRevoked) {
             isDeviceRevoked = true;
@@ -522,6 +574,16 @@ class DeepSkyController extends ChangeNotifier {
     }
   }
 
+  Map<String, String> get deviceMemberSlots {
+    final Map<String, String> map = <String, String>{};
+    for (final DeviceSummary dev in devices) {
+      if (dev.memberSlot != null && dev.memberSlot!.isNotEmpty) {
+        map[dev.deviceId] = dev.memberSlot!;
+      }
+    }
+    return map;
+  }
+
   void _recomputeSceneState() {
     final String deviceId = identity?.deviceId ?? '';
     final String coupleId = identity?.coupleId ?? '';
@@ -529,6 +591,8 @@ class DeepSkyController extends ChangeNotifier {
       events: events,
       localDeviceId: deviceId,
       coupleId: coupleId,
+      localMemberSlot: identity?.memberSlot,
+      deviceSlots: deviceMemberSlots,
       localViewState: localSceneViewState,
       nowUtc: _clockUtc(),
       nowLocal: _clockLocal(),
@@ -678,6 +742,17 @@ class DeepSkyController extends ChangeNotifier {
     }
   }
 
+  /// Handles tapping an Android notification (`S3-AND-01`, `S3-APP-02`):
+  /// requests navigating back to Home and triggers a silent sync.
+  void handleNotificationTap(String route) {
+    if (route.trim().isEmpty) {
+      return;
+    }
+    homeNavigationRequestSequence++;
+    notifyListeners();
+    unawaited(syncOnResumeSilently(force: true));
+  }
+
   Future<void> checkContentPackInBackground() {
     if (_bgPackCheckFuture != null) {
       return _bgPackCheckFuture!;
@@ -823,8 +898,25 @@ class DeepSkyController extends ChangeNotifier {
       pushSupportedOnServer &&
       (pushStatus == null || !pushStatus!.firebaseInitialized);
 
+  bool get needsMemberSlotFallback =>
+      phase == AppBootPhase.paired &&
+      identity != null &&
+      identity!.memberSlot == null &&
+      devices.any((DeviceSummary d) => d.memberSlot != null);
+
   String? get partnerDisplayLabel {
     final String? myId = identity?.deviceId;
+    final String? mySlot = identity?.memberSlot;
+    if (mySlot != null) {
+      for (final DeviceSummary dev in devices) {
+        if (dev.revokedAt == null &&
+            dev.memberSlot != null &&
+            dev.memberSlot != mySlot &&
+            dev.label.trim().isNotEmpty) {
+          return dev.label.trim();
+        }
+      }
+    }
     for (final DeviceSummary dev in devices) {
       if (dev.deviceId != myId &&
           dev.revokedAt == null &&
@@ -1319,28 +1411,53 @@ class DeepSkyController extends ChangeNotifier {
     statusNotice = notice;
   });
 
-  Future<void> completeNameSetup(String rawName) => _runGuarded(() async {
-    final String trimmed = rawName.trim();
-    final String resolved = trimmed.isEmpty
-        ? DeepSkyStrings(languageCode).defaultDeviceLabel
-        : trimmed;
+  Future<void> completeNameSetup(String rawName, {String? memberSlot}) =>
+      _runGuarded(() async {
+        final String trimmed = rawName.trim();
+        final String resolved = trimmed.isEmpty
+            ? DeepSkyStrings(languageCode).defaultDeviceLabel
+            : trimmed;
+        final LocalDeviceIdentity updated = await _repository
+            .updateOwnDeviceLabel(
+              deviceLabel: resolved,
+              memberSlot: memberSlot,
+              markNameSetupCompleted: true,
+              bestEffortRemote: true,
+            );
+        identity = updated;
+        deviceLabel = updated.deviceLabel;
+        if (!isOffline && !isDeviceRevoked) {
+          try {
+            devices = await _repository.listDevices();
+          } catch (_) {
+            // Keep current cached devices if offline or server unreachable.
+          }
+        }
+        _recomputeSceneState();
+      });
+
+  Future<void> skipNameSetup({String? memberSlot}) =>
+      completeNameSetup(deviceLabel, memberSlot: memberSlot);
+
+  /// Assigns this device's `'A'` / `'B'` member slot on demand (`IR-02`, `S3-APP-01`).
+  Future<void> assignOwnMemberSlot(String memberSlot) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null) {
+      return;
+    }
     final LocalDeviceIdentity updated = await _repository.updateOwnDeviceLabel(
-      deviceLabel: resolved,
-      markNameSetupCompleted: true,
-      bestEffortRemote: true,
+      deviceLabel: current.deviceLabel,
+      memberSlot: memberSlot,
+      bestEffortRemote: false,
     );
     identity = updated;
-    deviceLabel = updated.deviceLabel;
     if (!isOffline && !isDeviceRevoked) {
       try {
         devices = await _repository.listDevices();
-      } catch (_) {
-        // Keep current cached devices if offline or server unreachable.
-      }
+      } catch (_) {}
     }
+    _recomputeSceneState();
   });
-
-  Future<void> skipNameSetup() => completeNameSetup(deviceLabel);
 
   Future<void> updateDeviceLabelFromSettings(String rawName) =>
       _runGuarded(() async {
@@ -1402,6 +1519,23 @@ class DeepSkyController extends ChangeNotifier {
         : 'Recovery key confirmed.';
   });
 
+  Future<void> _defaultHeartbeatHaptic() async {
+    try {
+      unawaited(HapticFeedback.lightImpact().catchError((_) {}));
+      final Duration pause =
+          heartbeatPause ??
+          (Platform.environment.containsKey('FLUTTER_TEST')
+              ? Duration.zero
+              : const Duration(milliseconds: 120));
+      if (pause > Duration.zero) {
+        await Future<void>.delayed(pause);
+      }
+      unawaited(HapticFeedback.selectionClick().catchError((_) {}));
+    } catch (_) {
+      // Headless / non-haptic platforms ignore tactile feedback.
+    }
+  }
+
   Future<void> sendThinkingOfYou({String? note}) => _runGuarded(() async {
     final LocalDeviceIdentity? current = identity;
     if (current == null || !current.recoverySavedConfirmed) {
@@ -1417,23 +1551,21 @@ class DeepSkyController extends ChangeNotifier {
     await _repository.sendEncryptedEvent(
       eventType: 'thinking_of_you',
       body: <String, Object?>{if (cleanNote.isNotEmpty) 'note': cleanNote},
+      wakeupHint: 'wakeup.thinking_of_you',
     );
-    try {
-      await PushApiClient(apiClient: _createApiClient(current.serverUrl))
-          .sendPartnerWakeup(
-            identity: current,
-            localizationKey: 'wakeup.thinking_of_you',
-          );
-    } catch (_) {
-      // Push wakeup is best-effort; E2EE event is already stored.
-    }
     await _refreshPairedState();
     lastSentThoughtNote = cleanNote.isEmpty ? null : cleanNote;
+    thoughtSentEventSequence++;
     if (thoughtSentBannerDuration > Duration.zero) {
       showThoughtSentBanner = true;
       thoughtSentBannerSequence++;
     } else {
       showThoughtSentBanner = false;
+    }
+    if (_onHeartbeatHaptic != null) {
+      await _onHeartbeatHaptic();
+    } else {
+      unawaited(_defaultHeartbeatHaptic());
     }
   });
 
@@ -1441,13 +1573,16 @@ class DeepSkyController extends ChangeNotifier {
     await _refreshPairedState();
   });
 
-  Future<void> createEnrollmentInvite() => _runGuarded(() async {
-    _suppressedAutoPollToken = null;
-    activeInvite = await _repository.createEnrollmentInvite();
-    activeInviteStatus = null;
-    activeSasCode = null;
-    statusNotice = DeepSkyStrings(languageCode).enrollmentInviteReadyNotice;
-  });
+  Future<void> createEnrollmentInvite({String? targetMemberSlot}) =>
+      _runGuarded(() async {
+        _suppressedAutoPollToken = null;
+        activeInvite = await _repository.createEnrollmentInvite(
+          targetMemberSlot: targetMemberSlot,
+        );
+        activeInviteStatus = null;
+        activeSasCode = null;
+        statusNotice = DeepSkyStrings(languageCode).enrollmentInviteReadyNotice;
+      });
 
   void cancelActiveInvite() {
     _suppressedAutoPollToken = null;
@@ -1628,6 +1763,7 @@ class DeepSkyController extends ChangeNotifier {
       return;
     }
     updateChannel = channel;
+    _bgApkUpdateCheckFuture = null;
     availableUpdate = null;
     updateFeedback = null;
     await _keyStore.write(_updateChannelStorageKey, channel.storageValue);
@@ -1655,6 +1791,87 @@ class DeepSkyController extends ChangeNotifier {
     availableUpdate = null;
     updateFeedback = null;
     notifyListeners();
+  }
+
+  bool get shouldShowHomeUpdateBanner {
+    final ApkReleaseManifest? update = availableUpdate;
+    if (update == null ||
+        phase != AppBootPhase.paired ||
+        needsSpaceSetup ||
+        needsRecoveryKeySetup ||
+        isOffline ||
+        isDeviceRevoked) {
+      return false;
+    }
+    if (update.versionCode <= capabilities.versionCode) {
+      return false;
+    }
+    final int? dismissed = localSceneViewState.dismissedUpdateVersionCode;
+    return dismissed == null || update.versionCode > dismissed;
+  }
+
+  Future<void> dismissHomeUpdateBanner() async {
+    final ApkReleaseManifest? update = availableUpdate;
+    if (update == null) {
+      return;
+    }
+    localSceneViewState = localSceneViewState.copyWith(
+      dismissedUpdateVersionCode: update.versionCode,
+    );
+    await _localSceneStore.save(localSceneViewState);
+    notifyListeners();
+  }
+
+  Future<void>? _bgApkUpdateCheckFuture;
+
+  /// Silently checks the active channel (`stable` / `preview`) for a signed APK update
+  /// on paired startup and resume (`F-19`, `N-10`, `PD-18`). Never auto-downloads APKs.
+  Future<void> checkForUpdatesInBackground() {
+    if (_bgApkUpdateCheckFuture != null) {
+      return _bgApkUpdateCheckFuture!;
+    }
+    final Future<void> run = _runBackgroundApkUpdateCheck();
+    _bgApkUpdateCheckFuture = run.whenComplete(() {
+      if (identical(_bgApkUpdateCheckFuture, run)) {
+        _bgApkUpdateCheckFuture = null;
+      }
+    });
+    return _bgApkUpdateCheckFuture!;
+  }
+
+  Future<void> _runBackgroundApkUpdateCheck() async {
+    final UpdateChannel checkedChannel = updateChannel;
+    if (phase != AppBootPhase.paired ||
+        isOffline ||
+        isDeviceRevoked ||
+        busy ||
+        trustedUpdatePublicKeyB64.trim().isEmpty) {
+      return;
+    }
+    try {
+      final Uri sourceBaseUri = await _updateService.resolveChannelBaseUri(
+        sourceInput: defaultUpdateSource,
+        channel: checkedChannel,
+      );
+      final ApkUpdateCheckResult res = await _updateService.checkForUpdate(
+        sourceBaseUri: sourceBaseUri,
+        trustedPublicKey: ApkUpdateService.parseEd25519PublicKey(
+          trustedUpdatePublicKeyB64.trim(),
+        ),
+        currentApp: capabilities,
+        force: false,
+        nowUtc: _clockUtc,
+      );
+      final ApkReleaseManifest? manifest = res.manifest;
+      if (updateChannel == checkedChannel &&
+          manifest != null &&
+          manifest.versionCode > capabilities.versionCode) {
+        availableUpdate = manifest;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Silent background update check never surfaces errors on Home.
+    }
   }
 
   Future<void> checkForUpdates({
@@ -1812,8 +2029,46 @@ class DeepSkyController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLanguageCode(String code) {
+  Future<void> setLanguageCode(String code) async {
     languageCode = code == 'en' ? 'en' : 'it';
+    localSceneViewState = localSceneViewState.copyWith(
+      languageCode: languageCode,
+    );
+    await _localSceneStore.save(localSceneViewState);
+    if (_canQueryNativeChannels) {
+      unawaited(_nativeBridge.setNotificationLanguage(languageCode));
+    }
+    notifyListeners();
+  }
+
+  Future<void> setQuietHours({
+    bool? enabled,
+    int? startMinutes,
+    int? endMinutes,
+  }) async {
+    final bool nextEnabled = enabled ?? localSceneViewState.quietHoursEnabled;
+    final int nextStart =
+        (startMinutes ?? localSceneViewState.quietHoursStartMinutes).clamp(
+          0,
+          1439,
+        );
+    final int nextEnd = (endMinutes ?? localSceneViewState.quietHoursEndMinutes)
+        .clamp(0, 1439);
+    localSceneViewState = localSceneViewState.copyWith(
+      quietHoursEnabled: nextEnabled,
+      quietHoursStartMinutes: nextStart,
+      quietHoursEndMinutes: nextEnd,
+    );
+    await _localSceneStore.save(localSceneViewState);
+    if (_canQueryNativeChannels) {
+      unawaited(
+        _nativeBridge.setQuietHours(
+          enabled: nextEnabled,
+          startMinutes: nextStart,
+          endMinutes: nextEnd,
+        ),
+      );
+    }
     notifyListeners();
   }
 

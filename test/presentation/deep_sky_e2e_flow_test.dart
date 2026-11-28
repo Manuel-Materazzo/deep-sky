@@ -835,6 +835,11 @@ class _FakeM2Server {
         'createdAtServer': DateTime.now().toUtc().toIso8601String(),
       };
       couple.envelopes.add(record);
+      final String? hint = body['wakeupHint'] as String?;
+      if (body['channel'] == 'EVENT' && hint != 'none') {
+        pushWakeupsDispatched++;
+        lastPushLocalizationKey = hint ?? 'wakeup.thinking_of_you';
+      }
       return _json(record, status: 201);
     }
 

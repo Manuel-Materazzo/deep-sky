@@ -37,6 +37,39 @@ class _SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
+  static String _formatMinutes(int totalMinutes) {
+    final int safe = totalMinutes.clamp(0, 1439);
+    final String hh = (safe ~/ 60).toString().padLeft(2, '0');
+    final String mm = (safe % 60).toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  Future<void> _pickQuietHourTime(
+    BuildContext context,
+    DeepSkyController c, {
+    required bool isStart,
+  }) async {
+    final int currentMinutes = isStart
+        ? c.localSceneViewState.quietHoursStartMinutes
+        : c.localSceneViewState.quietHoursEndMinutes;
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: currentMinutes ~/ 60,
+        minute: currentMinutes % 60,
+      ),
+    );
+    if (picked == null) {
+      return;
+    }
+    final int nextMinutes = picked.hour * 60 + picked.minute;
+    if (isStart) {
+      await c.setQuietHours(startMinutes: nextMinutes);
+    } else {
+      await c.setQuietHours(endMinutes: nextMinutes);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -297,6 +330,81 @@ class _SettingsPageState extends State<SettingsPage> {
                         onPressed: c.busy ? null : c.openNotificationSettings,
                         icon: const Icon(Icons.settings_applications_outlined),
                         label: Text(s.settingsOpenNotificationSettingsButton),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const Key('settings-quiet-hours-section'),
+                        padding: const EdgeInsets.only(top: 8),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(
+                              color: tokens.cardBorder.withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SwitchListTile(
+                              key: const Key('quiet-hours-switch'),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(s.settingsQuietHoursTitle),
+                              subtitle: Text(
+                                s.settingsQuietHoursSubtitle,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: tokens.mutedInk),
+                              ),
+                              value: c.localSceneViewState.quietHoursEnabled,
+                              onChanged: c.busy
+                                  ? null
+                                  : (bool enabled) =>
+                                        c.setQuietHours(enabled: enabled),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: <Widget>[
+                                OutlinedButton.icon(
+                                  key: const Key('quiet-hours-start-button'),
+                                  onPressed: c.busy
+                                      ? null
+                                      : () => _pickQuietHourTime(
+                                          context,
+                                          c,
+                                          isStart: true,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.bedtime_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    '${s.settingsQuietHoursStartLabel}: '
+                                    '${_formatMinutes(c.localSceneViewState.quietHoursStartMinutes)}',
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  key: const Key('quiet-hours-end-button'),
+                                  onPressed: c.busy
+                                      ? null
+                                      : () => _pickQuietHourTime(
+                                          context,
+                                          c,
+                                          isStart: false,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.wb_sunny_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    '${s.settingsQuietHoursEndLabel}: '
+                                    '${_formatMinutes(c.localSceneViewState.quietHoursEndMinutes)}',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                       if (c.busy) ...<Widget>[
                         const SizedBox(height: 8),

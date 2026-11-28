@@ -10,6 +10,7 @@ class SharedThoughtArtifact {
     required this.createdAtUtc,
     this.seq,
     this.note,
+    this.authorMemberSlot,
   });
 
   final String envelopeId;
@@ -17,6 +18,7 @@ class SharedThoughtArtifact {
   final String authorDeviceId;
   final DateTime createdAtUtc;
   final String? note;
+  final String? authorMemberSlot;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'envelopeId': envelopeId,
@@ -24,6 +26,7 @@ class SharedThoughtArtifact {
     'authorDeviceId': authorDeviceId,
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),
     if (note != null && note!.isNotEmpty) 'note': note,
+    if (authorMemberSlot != null) 'authorMemberSlot': authorMemberSlot,
   };
 
   factory SharedThoughtArtifact.fromJson(Map<String, Object?> json) {
@@ -33,6 +36,7 @@ class SharedThoughtArtifact {
       authorDeviceId: json['authorDeviceId'] as String,
       createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
       note: json['note'] as String?,
+      authorMemberSlot: json['authorMemberSlot'] as String?,
     );
   }
 }

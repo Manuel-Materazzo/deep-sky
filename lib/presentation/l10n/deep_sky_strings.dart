@@ -551,9 +551,115 @@ class DeepSkyStrings {
   String get thoughtHistorySilentBadge =>
       isIt ? 'Pensiero silenzioso' : 'Silent thought';
 
-  String get thoughtHistorySilentCaption => isIt
-      ? 'Nessun testo, un tocco rapido sulla lampada accanto al divano.'
-      : 'No text, a quick tap on the lamp by the couch.';
+  String get thoughtHistorySilentCaption =>
+      isIt ? 'Luce accesa senza parole' : 'Light left on without words';
+
+  String get thoughtHistoryTimelineHint =>
+      isIt ? 'cronologia gesti' : 'gesture history';
+
+  String thoughtHistorySilentRunTitle(int count) => isIt
+      ? '$count pensieri silenziosi scambiati'
+      : '$count silent thoughts shared';
+
+  String thoughtHistorySilentRunSubtitle(String earliest, String latest) {
+    if (earliest == latest) {
+      return isIt
+          ? 'alle $earliest · tocchi di lampada'
+          : 'at $earliest · lamp taps';
+    }
+    return isIt
+        ? 'tra le $earliest e le $latest · tocchi di lampada'
+        : 'between $earliest and $latest · lamp taps';
+  }
+
+  String thoughtHistorySilentRunBadge(int count) =>
+      isIt ? '$count tocchi di luce ✨' : '$count touches of light ✨';
+
+  // S3-3 Lamp ThoughtComposerSheet, Per-Partner Identity, Quiet Hours & Home Update Banner (`S2-D10`, `S3-D03`..`S3-D06`)
+  String get thoughtComposerCalmTitle =>
+      isIt ? 'Lascia una piccola luce accesa' : 'Leave a gentle light on';
+
+  String thoughtComposerReplyTitle(String partnerName) => isIt
+      ? 'Rimanda la luce a $partnerName'
+      : 'Send a light back to $partnerName';
+
+  String get thoughtComposerSubtitle => isIt
+      ? 'Un tocco veloce o una breve nota: senza fretta e senza obbligo di risposta.'
+      : 'A quick touch or a short note: no rush and no obligation to reply.';
+
+  List<String> get thoughtComposerPrompts => isIt
+      ? const <String>[
+          'Ti penso proprio adesso',
+          'Spero che la giornata vada bene',
+          'Vorrei abbracciarti',
+        ]
+      : const <String>[
+          'Thinking of you right now',
+          'Hope your day is going well',
+          'Wish I could hug you',
+        ];
+
+  String get thoughtComposerSendButton =>
+      isIt ? 'Invia pensiero' : 'Send thought';
+
+  String get thoughtComposerOfflineHint => isIt
+      ? 'Sei offline · Riprova appena torna la connessione'
+      : 'You\'re offline · Try again as soon as connection returns';
+
+  String get enrollmentTargetTitle =>
+      isIt ? 'Di chi è il nuovo telefono?' : 'Whose phone is this?';
+
+  String get enrollmentTargetMyPhone => isIt ? 'Il mio telefono' : 'My phone';
+
+  String enrollmentTargetPartnerPhone(String partnerName) =>
+      isIt ? 'Telefono di $partnerName' : '$partnerName\'s phone';
+
+  String get spaceSetupSlotTitle => isIt
+      ? 'Quale di voi due sta usando questo telefono?'
+      : 'Which one of you is this phone?';
+
+  String get spaceSetupSlotSubtitle => isIt
+      ? 'Serve per riconoscere i tuoi pensieri e non suonare sui tuoi stessi telefoni.'
+      : 'Helps keep your shared thought history accurate across your devices.';
+
+  String spaceSetupSlotOption(String label, String slot) {
+    final String clean = label.trim();
+    if (clean.isNotEmpty) {
+      return clean;
+    }
+    return isIt ? 'Partner $slot' : 'Partner $slot';
+  }
+
+  String get memberSlotFallbackTitle =>
+      isIt ? 'Conferma chi usa questo telefono' : 'Confirm whose phone this is';
+
+  String get memberSlotFallbackBody => isIt
+      ? 'Scegli il tuo profilo per mantenere accurato lo storico dei pensieri.'
+      : 'Pick your profile so shared thought history stays accurate.';
+
+  String get settingsQuietHoursTitle => isIt ? 'Ore di quiete' : 'Quiet hours';
+
+  String get settingsQuietHoursSubtitle => isIt
+      ? 'Durante queste ore gli avvisi arrivano in silenzio, senza suono né vibrazione.'
+      : 'During these hours notifications arrive silently, without sound or vibration.';
+
+  String get settingsQuietHoursStartLabel => isIt ? 'Inizio' : 'Start';
+
+  String get settingsQuietHoursEndLabel => isIt ? 'Fine' : 'End';
+
+  String homeUpdateBannerTitle(String versionName) => isIt
+      ? 'Aggiornamento disponibile · v$versionName'
+      : 'Update available · v$versionName';
+
+  String homeUpdateBannerSubtitle(String channelLabel) => isIt
+      ? 'Canale $channelLabel · Installazione solo su tua conferma'
+      : '$channelLabel channel · Installs only when you confirm';
+
+  String get homeUpdateBannerAction => isIt ? 'Aggiorna' : 'Update';
+
+  String get homeUpdateBannerDismissTooltip => isIt
+      ? 'Nascondi fino alla prossima versione'
+      : 'Dismiss until next version';
 
   String get thoughtHistoryEmptyTitle =>
       isIt ? 'Nessun pensiero ancora' : 'No thoughts yet';

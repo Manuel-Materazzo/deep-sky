@@ -1,14 +1,17 @@
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/scene/scene_state_mapper.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the "Ti Penso" chronological history modal bottom sheet
-/// (`docs/design/S3-3/thinking of you histoty/`, `F-03`, `P-02`, `V-06`, `V-07`).
+/// (`docs/design/S3-3/thinking of you history/`, `F-03`, `P-02`, `V-06`, `V-07`, `ADR-0013`).
 Future<void> showThoughtHistorySheet({
   required BuildContext context,
   required List<CachedEventEntry> events,
   required String? myDeviceId,
+  String? myMemberSlot,
+  Map<String, String> deviceMemberSlots = const <String, String>{},
   required String? myDisplayName,
   required String? partnerDisplayName,
   required DateTime nowLocal,
@@ -23,6 +26,8 @@ Future<void> showThoughtHistorySheet({
       return ThoughtHistorySheet(
         events: events,
         myDeviceId: myDeviceId,
+        myMemberSlot: myMemberSlot,
+        deviceMemberSlots: deviceMemberSlots,
         myDisplayName: myDisplayName,
         partnerDisplayName: partnerDisplayName,
         nowLocal: nowLocal,
@@ -37,6 +42,8 @@ class ThoughtHistorySheet extends StatelessWidget {
     super.key,
     required this.events,
     required this.myDeviceId,
+    this.myMemberSlot,
+    this.deviceMemberSlots = const <String, String>{},
     required this.myDisplayName,
     required this.partnerDisplayName,
     required this.nowLocal,
@@ -45,6 +52,8 @@ class ThoughtHistorySheet extends StatelessWidget {
 
   final List<CachedEventEntry> events;
   final String? myDeviceId;
+  final String? myMemberSlot;
+  final Map<String, String> deviceMemberSlots;
   final String? myDisplayName;
   final String? partnerDisplayName;
   final DateTime nowLocal;
@@ -143,25 +152,39 @@ class ThoughtHistorySheet extends StatelessWidget {
             Flexible(
               child: ListView(
                 key: const Key('thought-history-list'),
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                shrinkWrap: thoughts.isEmpty,
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
                 children: <Widget>[
                   _buildSummaryCard(context, tokens, scheme, thoughts.length),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   if (thoughts.isEmpty)
                     _buildEmptyState(context, tokens)
                   else
-                    for (final _DateGroup group in groups) ...<Widget>[
-                      _buildGroupHeader(context, tokens, group),
-                      const SizedBox(height: 10),
-                      for (final CachedEventEntry entry
-                          in group.entries) ...<Widget>[
-                        _buildThoughtItem(
-                          context: context,
-                          tokens: tokens,
-                          scheme: scheme,
-                          entry: entry,
-                        ),
+                    for (int g = 0; g < groups.length; g++) ...<Widget>[
+                      _buildGroupHeader(
+                        context,
+                        tokens,
+                        groups[g],
+                        showTimelineHint: g == 0,
+                      ),
+                      const SizedBox(height: 6),
+                      for (final _HistoryDisplayItem item in _buildHistoryItems(
+                        groups[g].entries,
+                      )) ...<Widget>[
+                        switch (item) {
+                          _CollapsedSilentRunItem() =>
+                            _buildCollapsedSilentRunCard(
+                              context: context,
+                              tokens: tokens,
+                              run: item,
+                            ),
+                          _SingleThoughtItem() => _buildThoughtItem(
+                            context: context,
+                            tokens: tokens,
+                            scheme: scheme,
+                            entry: item.entry,
+                          ),
+                        },
                         const SizedBox(height: 10),
                       ],
                       const SizedBox(height: 10),
@@ -192,7 +215,7 @@ class ThoughtHistorySheet extends StatelessWidget {
         ),
         border: Border.all(color: tokens.cardBorder.withValues(alpha: 0.35)),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -212,7 +235,7 @@ class ThoughtHistorySheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text.rich(
             TextSpan(
               children: <InlineSpan>[
@@ -231,7 +254,7 @@ class ThoughtHistorySheet extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             strings.thoughtHistorySubtitle,
             style: Theme.of(context).textTheme.bodySmall
@@ -275,8 +298,9 @@ class ThoughtHistorySheet extends StatelessWidget {
   Widget _buildGroupHeader(
     BuildContext context,
     DeepSkyTokens tokens,
-    _DateGroup group,
-  ) {
+    _DateGroup group, {
+    bool showTimelineHint = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
@@ -290,17 +314,155 @@ class ThoughtHistorySheet extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            group.label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: tokens.mutedInk,
-              letterSpacing: 0.8,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 2,
+              children: <Widget>[
+                Text(
+                  group.label,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: tokens.mutedInk,
+                    letterSpacing: 0.8,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (showTimelineHint)
+                  Text(
+                    strings.thoughtHistoryTimelineHint,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: tokens.mutedInk.withValues(alpha: 0.85),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildCollapsedSilentRunCard({
+    required BuildContext context,
+    required DeepSkyTokens tokens,
+    required _CollapsedSilentRunItem run,
+  }) {
+    final int count = run.entries.length;
+    final String earliestTime = _formatLocalTime(run.entries.last);
+    final String latestTime = _formatLocalTime(run.entries.first);
+
+    return Container(
+      key: Key('collapsed-silent-thoughts-card-$count'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(DeepSkyTheme.radiusXl),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[tokens.cardSurface, tokens.surfaceLow],
+        ),
+        border: Border.all(color: tokens.cardBorder.withValues(alpha: 0.28)),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tokens.amberGlow.withValues(alpha: 0.14),
+            ),
+            alignment: Alignment.center,
+            child: Icon(Icons.auto_awesome, color: tokens.amberGlow, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  strings.thoughtHistorySilentRunTitle(count),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  strings.thoughtHistorySilentRunSubtitle(
+                    earliestTime,
+                    latestTime,
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: tokens.mutedInk),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.elevatedSurface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    strings.thoughtHistorySilentRunBadge(count),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: tokens.accentText),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _formatLocalTime(CachedEventEntry entry) {
+    final DateTime localTime = entry.payload.createdAtClient.toLocal();
+    final String hh = localTime.hour.toString().padLeft(2, '0');
+    final String mm = localTime.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  static bool _isNoteLess(CachedEventEntry entry) {
+    final Object? rawNote = entry.payload.body['note'];
+    return rawNote is! String || rawNote.trim().isEmpty;
+  }
+
+  static List<_HistoryDisplayItem> _buildHistoryItems(
+    List<CachedEventEntry> dayEntries,
+  ) {
+    final List<_HistoryDisplayItem> items = <_HistoryDisplayItem>[];
+    final List<CachedEventEntry> silentRun = <CachedEventEntry>[];
+
+    void flushSilentRun() {
+      if (silentRun.isEmpty) {
+        return;
+      }
+      if (silentRun.length >= 2) {
+        items.add(
+          _CollapsedSilentRunItem(List<CachedEventEntry>.of(silentRun)),
+        );
+      } else {
+        items.add(_SingleThoughtItem(silentRun.single));
+      }
+      silentRun.clear();
+    }
+
+    for (final CachedEventEntry entry in dayEntries) {
+      if (_isNoteLess(entry)) {
+        silentRun.add(entry);
+      } else {
+        flushSilentRun();
+        items.add(_SingleThoughtItem(entry));
+      }
+    }
+    flushSilentRun();
+    return items;
   }
 
   Widget _buildThoughtItem({
@@ -309,10 +471,12 @@ class ThoughtHistorySheet extends StatelessWidget {
     required ColorScheme scheme,
     required CachedEventEntry entry,
   }) {
-    final bool isMe =
-        myDeviceId != null &&
-        (entry.senderDeviceId == myDeviceId ||
-            entry.payload.authorDeviceId == myDeviceId);
+    final bool isMe = SceneStateMapper.isEntryAuthoredByLocalUser(
+      entry: entry,
+      localDeviceId: myDeviceId,
+      localMemberSlot: myMemberSlot,
+      deviceSlots: deviceMemberSlots,
+    );
 
     final String partnerName =
         (partnerDisplayName != null && partnerDisplayName!.trim().isNotEmpty)
@@ -527,5 +691,21 @@ class _DateGroup {
 
   final String label;
   final bool isToday;
+  final List<CachedEventEntry> entries;
+}
+
+sealed class _HistoryDisplayItem {
+  const _HistoryDisplayItem();
+}
+
+class _SingleThoughtItem extends _HistoryDisplayItem {
+  const _SingleThoughtItem(this.entry);
+
+  final CachedEventEntry entry;
+}
+
+class _CollapsedSilentRunItem extends _HistoryDisplayItem {
+  const _CollapsedSilentRunItem(this.entries);
+
   final List<CachedEventEntry> entries;
 }

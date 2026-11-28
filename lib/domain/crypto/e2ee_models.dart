@@ -29,6 +29,7 @@ class DecryptedEnvelopePayload {
     required this.createdAtClient,
     required this.authorDeviceId,
     required this.body,
+    this.authorMemberSlot,
   });
 
   final int schemaVersion;
@@ -36,6 +37,7 @@ class DecryptedEnvelopePayload {
   final DateTime createdAtClient;
   final String authorDeviceId;
   final Map<String, Object?> body;
+  final String? authorMemberSlot;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'schemaVersion': schemaVersion,
@@ -43,6 +45,7 @@ class DecryptedEnvelopePayload {
     'createdAtClient': createdAtClient.toUtc().toIso8601String(),
     'authorDeviceId': authorDeviceId,
     'body': body,
+    if (authorMemberSlot != null) 'authorMemberSlot': authorMemberSlot,
   };
 
   factory DecryptedEnvelopePayload.fromJson(Map<String, Object?> json) {
@@ -56,6 +59,7 @@ class DecryptedEnvelopePayload {
       body: rawBody is Map<String, Object?>
           ? Map<String, Object?>.from(rawBody)
           : <String, Object?>{},
+      authorMemberSlot: json['authorMemberSlot'] as String?,
     );
   }
 }
@@ -84,12 +88,13 @@ class EncryptedEnvelope {
   final int? seq;
   final DateTime? createdAtServer;
 
-  Map<String, Object?> toUploadJson() => <String, Object?>{
+  Map<String, Object?> toUploadJson({String? wakeupHint}) => <String, Object?>{
     'envelopeId': envelopeId,
     'channel': channel.wireValue,
     'keyEpoch': keyEpoch,
     'nonceB64': base64UrlEncode(nonce),
     'ciphertextB64': base64UrlEncode(ciphertextWithTag),
+    'wakeupHint': ?wakeupHint,
   };
 
   factory EncryptedEnvelope.fromJson(Map<String, Object?> json) {
@@ -222,6 +227,7 @@ class LocalDeviceIdentity {
     this.recoverySavedConfirmed = false,
     this.pairingCompleted = true,
     this.nameSetupCompleted = true,
+    this.memberSlot,
   });
 
   final String serverUrl;
@@ -238,6 +244,7 @@ class LocalDeviceIdentity {
   final bool recoverySavedConfirmed;
   final bool pairingCompleted;
   final bool nameSetupCompleted;
+  final String? memberSlot;
 
   bool get hasCoupleRoot => recoverySeed != null && recoverySeed!.length == 32;
 
@@ -256,6 +263,7 @@ class LocalDeviceIdentity {
     bool? recoverySavedConfirmed,
     bool? pairingCompleted,
     bool? nameSetupCompleted,
+    String? memberSlot,
   }) {
     return LocalDeviceIdentity(
       serverUrl: serverUrl ?? this.serverUrl,
@@ -273,6 +281,7 @@ class LocalDeviceIdentity {
           recoverySavedConfirmed ?? this.recoverySavedConfirmed,
       pairingCompleted: pairingCompleted ?? this.pairingCompleted,
       nameSetupCompleted: nameSetupCompleted ?? this.nameSetupCompleted,
+      memberSlot: memberSlot ?? this.memberSlot,
     );
   }
 
@@ -297,6 +306,7 @@ class LocalDeviceIdentity {
     'recoverySavedConfirmed': recoverySavedConfirmed,
     'pairingCompleted': pairingCompleted,
     'nameSetupCompleted': nameSetupCompleted,
+    if (memberSlot != null) 'memberSlot': memberSlot,
   };
 
   factory LocalDeviceIdentity.fromJson(Map<String, Object?> json) {
@@ -336,6 +346,7 @@ class LocalDeviceIdentity {
       recoverySavedConfirmed: json['recoverySavedConfirmed'] as bool? ?? false,
       pairingCompleted: json['pairingCompleted'] as bool? ?? true,
       nameSetupCompleted: json['nameSetupCompleted'] as bool? ?? true,
+      memberSlot: json['memberSlot'] as String?,
     );
   }
 }

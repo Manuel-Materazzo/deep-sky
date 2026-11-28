@@ -233,18 +233,23 @@ class PairingAndSyncRepository {
       recoverySeed: recoverySeed,
       pairingCompleted: false,
       nameSetupCompleted: false,
+      memberSlot: invite.memberSlot ?? 'A',
     );
     await saveIdentity(identity);
     await savePendingInvite(invite);
     return (identity: identity, invite: invite);
   }
 
-  /// Existing active device creates a one-time enrollment invite for a new phone (`F-20`).
-  Future<CreateInviteResponse> createEnrollmentInvite() async {
+  /// Existing active device creates a one-time enrollment invite for a new phone (`F-20`, `ADR-0013`).
+  Future<CreateInviteResponse> createEnrollmentInvite({
+    String? targetMemberSlot,
+  }) async {
     final LocalDeviceIdentity identity = await _requireRootIdentity();
-    final CreateInviteResponse serverInvite = await _clientFactory(
-      identity.serverUrl,
-    ).createEnrollmentInvite(identity: identity);
+    final CreateInviteResponse serverInvite =
+        await _clientFactory(identity.serverUrl).createEnrollmentInvite(
+          identity: identity,
+          targetMemberSlot: targetMemberSlot,
+        );
     final CreateInviteResponse invite = serverInvite.copyWith(
       sasSecret: _crypto.generateSasSecretB64(),
     );
@@ -384,6 +389,7 @@ class PairingAndSyncRepository {
       kemPublicKey: kemPub,
       pairingCompleted: false,
       nameSetupCompleted: false,
+      memberSlot: accepted.memberSlot,
     );
     await clearPendingInvite();
     await saveIdentity(identity);
@@ -548,25 +554,27 @@ class PairingAndSyncRepository {
     return recovered;
   }
 
-  /// Encrypts and uploads an event envelope (`S-01`, `CA-02`).
+  /// Encrypts and uploads an event envelope (`S-01`, `CA-02`, `CA-15`, `ADR-0013`).
   Future<EncryptedEnvelope> sendEncryptedEvent({
     required String eventType,
     required Map<String, Object?> body,
     EnvelopeChannel channel = EnvelopeChannel.event,
     int? keyEpoch,
+    String? wakeupHint,
   }) async {
     LocalDeviceIdentity identity = await _requireRootIdentity();
     final CoupleApiClient api = _clientFactory(identity.serverUrl);
     final String envelopeId = _crypto.generateUuidV4();
-    final DecryptedEnvelopePayload payload = DecryptedEnvelopePayload(
-      schemaVersion: 1,
-      eventType: eventType,
-      createdAtClient: DateTime.now().toUtc(),
-      authorDeviceId: identity.deviceId,
-      body: body,
-    );
 
     Future<EncryptedEnvelope> buildAndUpload(LocalDeviceIdentity id) async {
+      final DecryptedEnvelopePayload payload = DecryptedEnvelopePayload(
+        schemaVersion: 1,
+        eventType: eventType,
+        createdAtClient: DateTime.now().toUtc(),
+        authorDeviceId: id.deviceId,
+        body: body,
+        authorMemberSlot: id.memberSlot,
+      );
       final int effectiveEpoch = keyEpoch ?? id.currentKeyEpoch;
       final Uint8List rootKey =
           id.epochSecrets[1] ??
@@ -583,7 +591,11 @@ class PairingAndSyncRepository {
         keyEpoch: effectiveEpoch,
         payload: payload,
       );
-      return api.uploadEnvelope(identity: id, envelope: encrypted);
+      return api.uploadEnvelope(
+        identity: id,
+        envelope: encrypted,
+        wakeupHint: wakeupHint,
+      );
     }
 
     try {
@@ -837,6 +849,7 @@ class PairingAndSyncRepository {
   /// failure will not block local completion.
   Future<LocalDeviceIdentity> updateOwnDeviceLabel({
     required String deviceLabel,
+    String? memberSlot,
     bool markNameSetupCompleted = false,
     bool bestEffortRemote = false,
   }) async {
@@ -846,7 +859,8 @@ class PairingAndSyncRepository {
         ? trimmed.substring(0, 64)
         : trimmed;
     final LocalDeviceIdentity updated = current.copyWith(
-      deviceLabel: clean,
+      deviceLabel: clean.isEmpty ? current.deviceLabel : clean,
+      memberSlot: memberSlot ?? current.memberSlot,
       nameSetupCompleted: markNameSetupCompleted
           ? true
           : current.nameSetupCompleted,
@@ -854,8 +868,11 @@ class PairingAndSyncRepository {
     await saveIdentity(updated);
 
     try {
-      await _clientFactory(updated.serverUrl)
-          .updateMyDeviceLabel(identity: updated, deviceLabel: clean);
+      await _clientFactory(updated.serverUrl).updateMyDeviceLabel(
+        identity: updated,
+        deviceLabel: updated.deviceLabel,
+        memberSlot: memberSlot,
+      );
     } on ClientUpgradeRequiredException {
       rethrow;
     } on ApiRequestException catch (ex) {

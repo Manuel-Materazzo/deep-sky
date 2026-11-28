@@ -31,6 +31,7 @@ class HybridSceneCanvas extends StatefulWidget {
     this.extraFloorHeight = 0.0,
     this.floorBaseColor,
     this.onActiveLayersResolved,
+    this.lightSendTrigger = 0,
   });
 
   final SceneManifest manifest;
@@ -48,6 +49,10 @@ class HybridSceneCanvas extends StatefulWidget {
   final bool expandFloorDownward;
   final double extraFloorHeight;
   final Color? floorBaseColor;
+
+  /// Incremented when a "Thinking of you" is sent to trigger the 3-phase
+  /// "sending the light" animation toward the window (`S2-D10`, `S3-APP-02`).
+  final int lightSendTrigger;
 
   /// Called once, after the first frame, when every active image provider that this canvas
   /// actually renders (background plus current slot-state layers, including the `ResizeImage`
@@ -77,7 +82,8 @@ class HybridSceneCanvas extends StatefulWidget {
   State<HybridSceneCanvas> createState() => _HybridSceneCanvasState();
 }
 
-class _HybridSceneCanvasState extends State<HybridSceneCanvas> {
+class _HybridSceneCanvasState extends State<HybridSceneCanvas>
+    with SingleTickerProviderStateMixin {
   final Map<String, ImageProvider> _activeSkyProviders =
       <String, ImageProvider>{};
 
@@ -86,10 +92,22 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas> {
   final List<(ImageStream, ImageStreamListener)> _resolveListeners =
       <(ImageStream, ImageStreamListener)>[];
   bool _layersReported = false;
+  late final AnimationController _lightSendController;
 
   @override
   void initState() {
     super.initState();
+    _lightSendController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 1400),
+        )..addStatusListener((AnimationStatus status) {
+          if ((status == AnimationStatus.completed ||
+                  status == AnimationStatus.dismissed) &&
+              mounted) {
+            setState(() {});
+          }
+        });
     if (widget.onActiveLayersResolved != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _watchActiveLayers());
     }
@@ -97,6 +115,7 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas> {
 
   @override
   void dispose() {
+    _lightSendController.dispose();
     _detachResolveListeners();
     super.dispose();
   }
@@ -177,6 +196,15 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas> {
         provider.evict();
       }
       _activeSkyProviders.clear();
+    }
+
+    final bool disableAnimations =
+        widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations && _lightSendController.isAnimating) {
+      _lightSendController.reset();
+    } else if (widget.lightSendTrigger > oldWidget.lightSendTrigger &&
+        !disableAnimations) {
+      _lightSendController.forward(from: 0.0);
     }
   }
 
@@ -321,6 +349,30 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas> {
                     sceneW: sceneW,
                     sceneH: sceneH,
                   ),
+
+              if (!disableAnimations && _lightSendController.isAnimating)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _lightSendController,
+                        builder: (BuildContext context, Widget? child) {
+                          return CustomPaint(
+                            key: const Key('sending-light-animation-overlay'),
+                            painter: _SendingLightPainter(
+                              progress: _lightSendController.value,
+                              slots: sortedSlots,
+                              sceneW: sceneW,
+                              sceneH: sceneH,
+                              glowColor: tokens.amberGlow,
+                              accentColor: tokens.blushPetal,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -597,5 +649,115 @@ class _Level1LayerAnimatorState extends State<_Level1LayerAnimator>
         }
       },
     );
+  }
+}
+
+/// 3-phase "sending the light" overlay (`S2-D10`):
+/// 1. `0.00..0.30`: lamp radial glow expands;
+/// 2. `0.30..0.55`: glow condenses into a small luminous orb at the lampshade;
+/// 3. `0.55..1.00`: orb flies along a curved arc to the arched window and fades out.
+class _SendingLightPainter extends CustomPainter {
+  const _SendingLightPainter({
+    required this.progress,
+    required this.slots,
+    required this.sceneW,
+    required this.sceneH,
+    required this.glowColor,
+    required this.accentColor,
+  });
+
+  final double progress;
+  final List<SceneSlot> slots;
+  final double sceneW;
+  final double sceneH;
+  final Color glowColor;
+  final Color accentColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset lampOrigin = Offset(sceneW * 0.82, sceneH * 0.39);
+    Offset windowTarget = Offset(sceneW * 0.30, sceneH * 0.27);
+    for (final SceneSlot slot in slots) {
+      if (slot.id == 'floor_lamp') {
+        lampOrigin = Offset(
+          (slot.bounds.x + slot.bounds.width * 0.5) * sceneW,
+          (slot.bounds.y + slot.bounds.height * 0.22) * sceneH,
+        );
+      } else if (slot.id == 'window') {
+        windowTarget = Offset(
+          (slot.bounds.x + slot.bounds.width * 0.5) * sceneW,
+          (slot.bounds.y + slot.bounds.height * 0.45) * sceneH,
+        );
+      }
+    }
+
+    if (progress < 0.30) {
+      final double t = Curves.easeOut.transform(progress / 0.30);
+      final double radius = 26.0 + 48.0 * t;
+      final Paint auraPaint = Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            glowColor.withValues(alpha: 0.48 * t),
+            accentColor.withValues(alpha: 0.20 * t),
+            Colors.transparent,
+          ],
+          stops: const <double>[0.0, 0.55, 1.0],
+        ).createShader(Rect.fromCircle(center: lampOrigin, radius: radius));
+      canvas.drawCircle(lampOrigin, radius, auraPaint);
+    } else if (progress < 0.55) {
+      final double t = Curves.easeInOut.transform((progress - 0.30) / 0.25);
+      final double radius = 74.0 * (1.0 - 0.72 * t);
+      final Paint condensePaint = Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            Colors.white.withValues(alpha: 0.85 * t),
+            glowColor.withValues(alpha: 0.65),
+            accentColor.withValues(alpha: 0.15 * (1.0 - t)),
+            Colors.transparent,
+          ],
+          stops: const <double>[0.0, 0.35, 0.7, 1.0],
+        ).createShader(Rect.fromCircle(center: lampOrigin, radius: radius));
+      canvas.drawCircle(lampOrigin, radius, condensePaint);
+    } else {
+      final double t = Curves.easeInOutCubic.transform(
+        ((progress - 0.55) / 0.45).clamp(0.0, 1.0),
+      );
+      final Offset control = Offset(
+        (lampOrigin.dx + windowTarget.dx) * 0.5,
+        math.min(lampOrigin.dy, windowTarget.dy) - sceneH * 0.16,
+      );
+      final double oneMinusT = 1.0 - t;
+      final Offset pos = Offset(
+        oneMinusT * oneMinusT * lampOrigin.dx +
+            2 * oneMinusT * t * control.dx +
+            t * t * windowTarget.dx,
+        oneMinusT * oneMinusT * lampOrigin.dy +
+            2 * oneMinusT * t * control.dy +
+            t * t * windowTarget.dy,
+      );
+      final double fade = t > 0.75 ? ((1.0 - t) / 0.25).clamp(0.0, 1.0) : 1.0;
+      final double orbRadius = 11.0 * (1.0 - 0.3 * t);
+      final Paint halo = Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            glowColor.withValues(alpha: 0.65 * fade),
+            accentColor.withValues(alpha: 0.24 * fade),
+            Colors.transparent,
+          ],
+        ).createShader(Rect.fromCircle(center: pos, radius: orbRadius * 2.6));
+      canvas.drawCircle(pos, orbRadius * 2.6, halo);
+      canvas.drawCircle(
+        pos,
+        orbRadius * 0.6,
+        Paint()..color = Colors.white.withValues(alpha: 0.92 * fade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SendingLightPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.sceneW != sceneW ||
+        oldDelegate.sceneH != sceneH;
   }
 }

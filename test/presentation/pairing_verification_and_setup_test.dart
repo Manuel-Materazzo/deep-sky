@@ -242,7 +242,7 @@ void main() {
       );
 
       // Verify English + Light theme render cleanly without layout issues too.
-      ctrlA.setLanguageCode('en');
+      await ctrlA.setLanguageCode('en');
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await tester.pumpAndSettle();
@@ -252,7 +252,7 @@ void main() {
       );
       expect(find.text('How should your partner see you?'), findsOneWidget);
 
-      ctrlA.setLanguageCode('it');
+      await ctrlA.setLanguageCode('it');
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
 

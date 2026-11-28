@@ -40,10 +40,38 @@ class SceneStateMapper {
   /// and illuminating `floor_lamp: lit` (`S2-CTR-02`, `S2-APP-03`).
   static const Duration thoughtGlowWindow = Duration(hours: 6);
 
+  /// Resolves whether [entry] belongs to the local partner per `ADR-0013` (`IR-02`):
+  /// 1. Compare `authorMemberSlot` vs `localMemberSlot` when both are known;
+  /// 2. Else resolve `authorDeviceId` / `senderDeviceId` via [deviceSlots];
+  /// 3. Fallback to `deviceId` comparison for legacy `n-1` events without slots.
+  static bool isEntryAuthoredByLocalUser({
+    required CachedEventEntry entry,
+    required String? localDeviceId,
+    String? localMemberSlot,
+    Map<String, String> deviceSlots = const <String, String>{},
+  }) {
+    if (localMemberSlot != null) {
+      final String? eventSlot =
+          entry.payload.authorMemberSlot ??
+          deviceSlots[entry.payload.authorDeviceId] ??
+          deviceSlots[entry.senderDeviceId];
+      if (eventSlot != null) {
+        return eventSlot == localMemberSlot;
+      }
+    }
+    if (localDeviceId == null || localDeviceId.isEmpty) {
+      return false;
+    }
+    return entry.payload.authorDeviceId == localDeviceId ||
+        entry.senderDeviceId == localDeviceId;
+  }
+
   SceneStateSnapshot derive({
     required List<CachedEventEntry> events,
     required String localDeviceId,
     String coupleId = '',
+    String? localMemberSlot,
+    Map<String, String> deviceSlots = const <String, String>{},
     LocalSceneViewState localViewState = const LocalSceneViewState(),
     DateTime? nowUtc,
     DateTime? nowLocal,
@@ -69,7 +97,13 @@ class SceneStateMapper {
             )) {
           latestThought = entry;
         }
-        if (entry.payload.authorDeviceId != localDeviceId) {
+        final bool isMine = isEntryAuthoredByLocalUser(
+          entry: entry,
+          localDeviceId: localDeviceId,
+          localMemberSlot: localMemberSlot,
+          deviceSlots: deviceSlots,
+        );
+        if (!isMine) {
           if (latestPartnerThought == null ||
               entry.payload.createdAtClient.isAfter(
                 latestPartnerThought.payload.createdAtClient,
@@ -91,7 +125,12 @@ class SceneStateMapper {
 
     final bool fromPartner =
         latestThought != null &&
-        latestThought.payload.authorDeviceId != localDeviceId;
+        !isEntryAuthoredByLocalUser(
+          entry: latestThought,
+          localDeviceId: localDeviceId,
+          localMemberSlot: localMemberSlot,
+          deviceSlots: deviceSlots,
+        );
 
     final Object? rawNote = latestThought?.payload.body['note'];
     final CoupleRoomSnapshot sharedSnapshot = CoupleRoomSnapshot(
@@ -105,6 +144,7 @@ class SceneStateMapper {
               authorDeviceId: latestThought.payload.authorDeviceId,
               createdAtUtc: latestThought.payload.createdAtClient,
               note: rawNote is String && rawNote.isNotEmpty ? rawNote : null,
+              authorMemberSlot: latestThought.payload.authorMemberSlot,
             ),
     );
 

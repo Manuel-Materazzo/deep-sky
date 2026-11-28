@@ -1562,6 +1562,47 @@ void main() {
     expect(nativeCalls, <bool>[true, false]);
     controller.dispose();
   });
+
+  test('S3-SEC-01 / P-07 / S-05: quietHours*, languageCode, and dismissedUpdateVersionCode stay strictly device-local and never touch server or CoupleRoomSnapshot', () async {
+    int httpCalls = 0;
+    final DeepSkyController controller = DeepSkyController(
+      keyStore: InMemorySecureKeyStore(),
+      httpClient: MockClient((_) async {
+        httpCalls++;
+        return http.Response('{}', 200);
+      }),
+      enableSkyRefreshTimer: false,
+    );
+
+    await controller.setQuietHours(
+      enabled: true,
+      startMinutes: 1320,
+      endMinutes: 420,
+    );
+    await controller.setLanguageCode('en');
+
+    expect(httpCalls, 0);
+    expect(controller.localSceneViewState.quietHoursEnabled, isTrue);
+    expect(controller.localSceneViewState.quietHoursStartMinutes, 1320);
+    expect(controller.localSceneViewState.quietHoursEndMinutes, 420);
+    expect(controller.localSceneViewState.languageCode, 'en');
+
+    final SceneStateSnapshot snap = const SceneStateMapper().derive(
+      events: const <CachedEventEntry>[],
+      localDeviceId: 'dev-me',
+      coupleId: 'couple-1',
+      localViewState: controller.localSceneViewState.copyWith(
+        dismissedUpdateVersionCode: 42,
+      ),
+    );
+    final Map<String, Object?> sharedJson = snap.sharedSnapshot!.toJson();
+    expect(sharedJson.keys, isNot(contains('quietHoursEnabled')));
+    expect(sharedJson.keys, isNot(contains('quietHoursStartMinutes')));
+    expect(sharedJson.keys, isNot(contains('quietHoursEndMinutes')));
+    expect(sharedJson.keys, isNot(contains('languageCode')));
+    expect(sharedJson.keys, isNot(contains('dismissedUpdateVersionCode')));
+    controller.dispose();
+  });
 }
 
 class _RecordingNativeBridge extends NativeBridge {

@@ -726,19 +726,13 @@ void main() {
       expect(find.byKey(const Key('thought-sent-banner')), findsNothing);
       expect(find.byKey(const Key('ds2-thought-action-card')), findsOneWidget);
 
-      // 5) Tapping floor_lamp while calm focuses the quick-send composer
+      // 5) Tapping floor_lamp while calm opens ThoughtComposerSheet (S3-3 / S2-D10)
       final Finder lampSlot = find.byKey(const Key('scene-slot-floor_lamp'));
       expect(lampSlot, findsOneWidget);
       await tester.ensureVisible(lampSlot);
       await tester.tap(lampSlot);
       await tester.pumpAndSettle();
-      final EditableText noteEditable = tester.widget<EditableText>(
-        find.descendant(
-          of: find.byKey(const Key('thought-note-field')),
-          matching: find.byType(EditableText),
-        ),
-      );
-      expect(noteEditable.focusNode.hasFocus, isTrue);
+      expect(find.byKey(const Key('thought-composer-sheet')), findsOneWidget);
     },
   );
 

@@ -18,6 +18,7 @@ class SpaceSetupPage extends StatefulWidget {
 
 class _SpaceSetupPageState extends State<SpaceSetupPage> {
   late final TextEditingController _nameController;
+  String? _selectedMemberSlot;
 
   @override
   void initState() {
@@ -48,6 +49,18 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
         lower == 'telefono principale' ||
         lower == 'primary phone' ||
         lower == 'android device';
+  }
+
+  static String _slotLabel(DeepSkyController c, String slot) {
+    for (final dev in c.devices) {
+      if (dev.memberSlot == slot &&
+          dev.revokedAt == null &&
+          dev.label.trim().isNotEmpty &&
+          !_isDefaultDeviceLabel(dev.label)) {
+        return dev.label.trim();
+      }
+    }
+    return '';
   }
 
   @override
@@ -302,7 +315,10 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
                                     textInputAction: TextInputAction.done,
                                     onSubmitted: c.busy
                                         ? null
-                                        : (String v) => c.completeNameSetup(v),
+                                        : (String v) => c.completeNameSetup(
+                                            v,
+                                            memberSlot: _selectedMemberSlot,
+                                          ),
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: tokens.surfaceLowest,
@@ -330,6 +346,78 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
                                 ],
                               ),
                             ),
+                            if (c.identity?.memberSlot == null) ...<Widget>[
+                              const SizedBox(height: 14),
+                              Container(
+                                key: const Key('space-setup-member-slot-card'),
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: tokens.surfaceLow,
+                                  borderRadius: BorderRadius.circular(
+                                    DeepSkyTheme.radiusLg,
+                                  ),
+                                  border: Border.all(
+                                    color: tokens.cardBorder.withValues(
+                                      alpha: 0.25,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      s.spaceSetupSlotTitle,
+                                      style: textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      s.spaceSetupSlotSubtitle,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: tokens.mutedInk,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: <Widget>[
+                                        for (final String slot in <String>[
+                                          'A',
+                                          'B',
+                                        ])
+                                          ChoiceChip(
+                                            key: Key('space-setup-slot-$slot'),
+                                            label: Text(
+                                              s.spaceSetupSlotOption(
+                                                _slotLabel(c, slot),
+                                                slot,
+                                              ),
+                                            ),
+                                            selected:
+                                                _selectedMemberSlot == slot,
+                                            onSelected: c.busy
+                                                ? null
+                                                : (_) => setState(() {
+                                                    _selectedMemberSlot = slot;
+                                                    final String known =
+                                                        _slotLabel(c, slot);
+                                                    if (known.isNotEmpty &&
+                                                        _nameController.text
+                                                            .trim()
+                                                            .isEmpty) {
+                                                      _nameController.text =
+                                                          known;
+                                                    }
+                                                  }),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             if (c.errorNotice != null) ...<Widget>[
                               const SizedBox(height: 12),
                               Container(
@@ -372,6 +460,7 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
                                       ? null
                                       : () => c.completeNameSetup(
                                           _nameController.text,
+                                          memberSlot: _selectedMemberSlot,
                                         ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -410,7 +499,11 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
                             const SizedBox(height: 10),
                             TextButton(
                               key: const Key('space-setup-skip-button'),
-                              onPressed: c.busy ? null : c.skipNameSetup,
+                              onPressed: c.busy
+                                  ? null
+                                  : () => c.skipNameSetup(
+                                      memberSlot: _selectedMemberSlot,
+                                    ),
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(44, 44),
                                 foregroundColor: tokens.mutedInk,

@@ -7,6 +7,7 @@ import 'package:deep_sky/data/pairing_and_sync_repository.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,6 +49,24 @@ void main() {
     expect(loaded.currentKeyEpoch, 1);
     expect(loaded.epochSecrets, isEmpty);
     expect(loaded.hasCoupleRoot, isTrue);
+    expect(loaded.memberSlot, isNull);
+
+    // n-1 LocalSceneViewState JSON without S3-3 fields loads safely with defaults
+    final LocalSceneViewState legacyView = LocalSceneViewState.fromJson(
+      const <String, Object?>{'lastSeenEventSeq': 4, 'skyPreference': 'auto'},
+    );
+    expect(legacyView.lastSeenEventSeq, 4);
+    expect(legacyView.quietHoursEnabled, isFalse);
+    expect(
+      legacyView.quietHoursStartMinutes,
+      LocalSceneViewState.defaultQuietStartMinutes,
+    );
+    expect(
+      legacyView.quietHoursEndMinutes,
+      LocalSceneViewState.defaultQuietEndMinutes,
+    );
+    expect(legacyView.languageCode, isNull);
+    expect(legacyView.dismissedUpdateVersionCode, isNull);
 
     // Legacy v1 WrappedKeyPackage JSON (no keyEpoch / deliveryKind) unwraps to epoch 1 bundle
     final Uint8List shared = await crypto.computeSharedSecret(
@@ -155,10 +174,12 @@ void main() {
         .fetchAndDecryptEvents();
     expect(events, hasLength(1));
     expect(events.single.payload.body['note'], 'From n-1 client');
+    expect(events.single.payload.authorMemberSlot, isNull);
 
     final List<DeviceSummary> devices = await repo.listDevices();
     expect(devices, hasLength(1));
     expect(devices.single.kemPublicKey, isNull);
     expect(devices.single.approved, isTrue);
+    expect(devices.single.memberSlot, isNull);
   });
 }
