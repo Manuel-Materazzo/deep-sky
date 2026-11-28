@@ -1,6 +1,6 @@
-# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`)
+# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`)
 
-**Version:** 1.0 · **Date:** November 21, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-02`, `P-03`, `P-07`, `S-05`, `F-02`, `PD-19`
+**Version:** 1.1 · **Date:** November 28, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-02`, `P-03`, `P-07`, `S-05`, `N-07`, `F-02`, `F-03`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`
 
 This document formalizes the boundary between what belongs to the couple's shared state (synchronized over E2EE) and what must remain **exclusively local to the individual device**.
 
@@ -10,7 +10,7 @@ This document formalizes the boundary between what belongs to the couple's share
 
 Contains exclusively shared objective artifacts and states of the couple, deterministically derivable from the log of encrypted envelopes (`EncryptedEnvelope`).
 
-**Current implementation (`S3-2`):** the snapshot is **derived locally** on each device by `SceneStateMapper` from the decrypted envelopes and is **never uploaded** to the server or stored there. Any future decision to synchronize it (for example derived pet state under `S-01`) must go through an E2EE envelope with its own version (`PD-19`) and must keep the forbidden-field list below (`IR-08`, `audits/s3-2-independent-review-2026-11-22.md`).
+**Current implementation (`S3-2` / `S3-3`):** the snapshot is **derived locally** on each device by `SceneStateMapper` from the decrypted envelopes and is **never uploaded** to the server or stored there. Any future decision to synchronize it (for example derived pet state under `S-01`) must go through an E2EE envelope with its own version (`PD-19`) and must keep the forbidden-field list below (`IR-08`, `audits/s3-2-independent-review-2026-11-22.md`).
 
 ```json
 {
@@ -21,17 +21,21 @@ Contains exclusively shared objective artifacts and states of the couple, determ
     "envelopeId": "<uuid>",
     "seq": 42,
     "authorDeviceId": "<uuid>",
+    "authorMemberSlot": "A",
     "createdAtUtc": "2026-11-21T17:30:00Z",
     "note": "Un caffè insieme?"
   }
 }
 ```
 
+Per `ADR-0013` (`IR-02`), decrypted event payloads and derived `latestThought` artifacts carry the optional `authorMemberSlot` (`"A"` or `"B"`) alongside `authorDeviceId` so authorship survives phone replacement (`F-20`).
+
 **Explicitly forbidden fields (`P-02`, `P-07`, `S-05`):**
 - No `lastSeenEventSeq`, `readAt`, `seenByDeviceId`, or read receipt.
 - No `lastOpenedAt`, `lastActiveAt`, or online presence indicator.
 - No absence, inactivity, streak, or sending-frequency counters.
 - No GPS coordinates, city, or weather data.
+- No `quietHoursEnabled`, `quietHoursStartMinutes`, `quietHoursEndMinutes`, `languageCode`, or `dismissedUpdateVersionCode` (each partner's quiet hours, UI/notification language, and dismissed update prompt are strictly device-local preferences).
 
 ---
 
@@ -45,10 +49,19 @@ Persisted exclusively in the device's local secure storage (`SecureKeyStore`, ex
 | `lastSeenThoughtEnvelopeId` | `String?` | Fallback for local events or events without an assigned `seq` (e.g., test compatibility / `n-1`). |
 | `lastOpenedAtLocal` | `DateTime?` (UTC ISO-8601) | Local timestamp of the previous Home opening. If `>= 72 hours` (`3 days`) elapse since the last opening, Home shows a calm welcome-back message (*"Che bello rivederti, la casa ti aspettava"* / *"Welcome back, home was waiting for you"*), without ever showing day counts or saving inactivity counters (`P-02`, `P-03`). |
 | `skyPreference` | `enum { auto, day, night }` | Local preference for the home's atmosphere/sky (`Auto` follows the local clock; `Day` and `Night` force the corresponding period and matching theme). |
+| `quietHoursEnabled` | `bool` (default `false`) | Device-local toggle for quiet notification hours (`S2-D10` §3.2). Mirrored only to Android `SharedPreferences` (`RuntimeFirebaseCoordinator`) so background FCM wakeups post silently via `setSilent(true)` even when the app process is killed. |
+| `quietHoursStartMinutes` | `int` (default `1350`, i.e. `22:30`) | Local start time in minutes since midnight (`0..1439`). Never synced to the server. |
+| `quietHoursEndMinutes` | `int` (default `450`, i.e. `07:30`) | Local end time in minutes since midnight (`0..1439`, supports overnight wraparound when `start > end`). Never synced to the server. |
+| `languageCode` | `String?` (`"it"` \| `"en"`, defaults to OS locale) | Active in-app language (`N-07`), persisted locally once chosen and mirrored to Android `SharedPreferences` so background notifications use the app's active language. |
+| `dismissedUpdateVersionCode` | `int?` | Strictly local `versionCode` for which the user dismissed the calm Home update banner (`F-19`); remains hidden on Home until a higher `versionCode` is available (Settings update check remains available anytime). |
 
-### 6-hour window rule for the *Thinking of you* banner and the lamp (`F-03`, `S2-APP-03`)
+### 6-hour window rule for the *Thinking of you* banner and the lamp (`F-03`, `S2-APP-03`, `ADR-0013`)
 
-A thought received from the partner (`latestThought.authorDeviceId != localDeviceId`) is considered **active and not yet seen** if and only if:
+A thought is attributed to the partner (rather than the local user's current or previous device) according to `ADR-0013` (`IR-02`):
+1. If both the event's `authorMemberSlot` and `localIdentity.memberSlot` are known, the thought is from the partner iff `authorMemberSlot != localMemberSlot`.
+2. Otherwise, for legacy `n-1` events lacking `authorMemberSlot`, resolve `senderDeviceId` / `authorDeviceId` against the couple's `devices` list (`deviceId -> memberSlot`) when available; fall back to `authorDeviceId != localDeviceId` only when the slot cannot be resolved.
+
+A thought attributed to the partner is considered **active and not yet seen** if and only if:
 1. `nowUtc.difference(latestThought.createdAtClient) < Duration(hours: 6)` (and not anomalously in the future), **AND**
 2. it has not already been marked as seen locally:
    - if `latestThought.seq != null`: `latestThought.seq! > localState.lastSeenEventSeq`;
@@ -58,7 +71,7 @@ When this condition is true:
 - The top *Thinking of you* card shows the **Received** state (`"<Partner> thought of you"`, relative time, optional note, and `♥ Send back` button).
 - The `floor_lamp` slot (from micro-pack `v1.1.0`) enters the `lit` state with a warm amber glow on the background wall.
 
-When the partner taps **`♥ Send back`** (or marks as read / sends a reply), the device updates only its own `LocalSceneViewState.lastSeenEventSeq` locally without sending any read receipt to the server (`P-07`, `S-05`).
+When the partner taps **`♥ Send back`** (or sends a reply from the lamp sheet), the device updates only its own `LocalSceneViewState.lastSeenEventSeq` locally without sending any read receipt to the server (`P-07`, `S-05`).
 
 ---
 
