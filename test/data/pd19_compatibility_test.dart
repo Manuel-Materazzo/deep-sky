@@ -3,11 +3,15 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:deep_sky/data/couple_api_client.dart';
+import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/pairing_and_sync_repository.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_preset.dart';
+import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
+import 'package:deep_sky/scene/scene_state_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -181,5 +185,130 @@ void main() {
     expect(devices.single.kemPublicKey, isNull);
     expect(devices.single.approved, isTrue);
     expect(devices.single.memberSlot, isNull);
+  });
+
+  test('PD-19 S3-4: CoupleRoomSnapshot and SceneStateMapper preserve n-1 compatibility with mood_of_the_day and unknown events', () async {
+    final DeepSkyCrypto crypto = DeepSkyCrypto();
+    final Uint8List seed = crypto.generateRecoverySeed();
+    final Uint8List root = await crypto.deriveCoupleRootKey(seed);
+
+    // n-1 CoupleRoomSnapshot JSON without todayMoods loads cleanly
+    final CoupleRoomSnapshot legacySnap = CoupleRoomSnapshot.fromJson(
+      <String, Object?>{
+        'schemaVersion': 1,
+        'coupleId': 'couple-pd19',
+        'lastEventSeq': 7,
+      },
+    );
+    expect(legacySnap.todayMoods, isEmpty);
+    expect(legacySnap.lastEventSeq, 7);
+
+    // v1.2 CoupleRoomSnapshot with todayMoods round-trips cleanly
+    final CoupleRoomSnapshot v12Snap = CoupleRoomSnapshot(
+      coupleId: 'couple-pd19',
+      lastEventSeq: 9,
+      todayMoods: <String, SharedMoodArtifact>{
+        'B': SharedMoodArtifact(
+          envelopeId: 'env-mood-b',
+          seq: 9,
+          authorDeviceId: 'dev-b',
+          authorMemberSlot: 'B',
+          createdAtUtc: DateTime.utc(2026, 11, 28, 10, 0),
+          presetKey: MoodPreset.peaceful.wireKey,
+          emoji: MoodPreset.peaceful.emoji,
+        ),
+      },
+    );
+    final CoupleRoomSnapshot decodedSnap = CoupleRoomSnapshot.fromJson(
+      v12Snap.toJson(),
+    );
+    expect(decodedSnap.todayMoods['B'], v12Snap.todayMoods['B']);
+
+    // Encrypt and decrypt a mood_of_the_day envelope
+    final EncryptedEnvelope moodEnv = await crypto.encryptEnvelope(
+      rootKey: root,
+      coupleId: 'couple-pd19',
+      envelopeId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9',
+      senderDeviceId: 'dev-b',
+      channel: EnvelopeChannel.event,
+      keyEpoch: 1,
+      payload: DecryptedEnvelopePayload(
+        schemaVersion: 1,
+        eventType: 'mood_of_the_day',
+        createdAtClient: DateTime.utc(2026, 11, 28, 9, 30),
+        authorDeviceId: 'dev-b',
+        body: const <String, Object?>{
+          'presetKey': 'custom',
+          'emoji': '☕',
+          'customLabel': 'Caffè lento!',
+        },
+      ),
+    );
+    final DecryptedEnvelopePayload decryptedMood = await crypto.decryptEnvelope(
+      rootKey: root,
+      envelope: moodEnv,
+      expectedCoupleId: 'couple-pd19',
+    );
+    expect(decryptedMood.eventType, 'mood_of_the_day');
+    expect(decryptedMood.body['customLabel'], 'Caffè lento!');
+
+    // SceneStateMapper handles unknown future eventTypes, legacy moods without memberSlot, and malformed mood payloads
+    const SceneStateMapper mapper = SceneStateMapper();
+    final DateTime nowUtc = DateTime.utc(2026, 11, 28, 12, 0);
+    final DateTime nowLocal = DateTime(2026, 11, 28, 13, 0);
+    final SceneStateSnapshot derived = mapper.derive(
+      events: <CachedEventEntry>[
+        CachedEventEntry(
+          envelopeId: 'env-future',
+          coupleId: 'couple-pd19',
+          senderDeviceId: 'dev-b',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 1,
+          createdAtServer: nowUtc,
+          payload: DecryptedEnvelopePayload(
+            schemaVersion: 99,
+            eventType: 'future_feature_event',
+            createdAtClient: nowUtc,
+            authorDeviceId: 'dev-b',
+            body: const <String, Object?>{'foo': 'bar'},
+          ),
+        ),
+        CachedEventEntry(
+          envelopeId: 'env-malformed-mood',
+          coupleId: 'couple-pd19',
+          senderDeviceId: 'dev-b',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 2,
+          createdAtServer: nowUtc,
+          payload: DecryptedEnvelopePayload(
+            schemaVersion: 1,
+            eventType: 'mood_of_the_day',
+            createdAtClient: nowUtc,
+            authorDeviceId: 'dev-b',
+            body: const <String, Object?>{'presetKey': ''},
+          ),
+        ),
+        CachedEventEntry(
+          envelopeId: moodEnv.envelopeId,
+          coupleId: 'couple-pd19',
+          senderDeviceId: 'dev-b',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 3,
+          createdAtServer: nowUtc,
+          payload: decryptedMood,
+        ),
+      ],
+      localDeviceId: 'dev-a',
+      coupleId: 'couple-pd19',
+      localMemberSlot: 'A',
+      nowUtc: nowUtc,
+      nowLocal: nowLocal,
+    );
+    expect(derived.partnerTodayMood?.emoji, '☕');
+    expect(derived.partnerTodayMood?.customLabel, 'Caffè lento!');
+    expect(derived.myTodayMood, isNull);
   });
 }
