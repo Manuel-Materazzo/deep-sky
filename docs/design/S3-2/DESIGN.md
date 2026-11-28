@@ -236,9 +236,8 @@ Because the room wall is rendered directly by Flutter as the app background (no 
 
 - **Continuous Floor Base:** `#8C4C2C` (dark) / `#A95E38` (light) extends below `floor.png` on extra-tall screens so furniture and the future `S3-5` Countdown card always rest naturally on wood.
 - **Bundled OFL Fonts (`N-06`):** `Plus Jakarta Sans` (`400/500/600/700`) and `Nunito Sans` (`400/500/600/700`) are bundled unmodified under `assets/fonts/` with `OFL.txt` registered in Flutter's `LicenseRegistry`.
-- **Home Navigation & Accessibility (`S2-D05`, `S2-D06`, `S2-D07`, `S2-D09`):**
+- **Home Navigation & Accessibility (`S2-D05`, `S2-D06`, `S2-D09`):**
   - Header: left `Casa` title + single right `Impostazioni` icon button (zero online presence dots `P-07`).
   - Bottom Navigation: 2 tabs in `S3-2` (`Casa`, `Noi`).
   - Top Adaptive Thought Card: displays `"<Partner> ti ha pensato"` + optional reply note field + `♥ Ricambia` when an unseen partner thought `< 6h` exists locally; transitions to a temporary `"Pensiero inviato"` / `"Thought sent"` confirmation banner replacing the composer for a few seconds (with optional sent-note preview and manual dismiss) after sending or reciprocating; otherwise displays the quick-send `"Ti penso"` input & button.
-  - Welcome Back (`S2-D07`): after `>= 3 days` local absence, shows a dismissible warm note (*"Che bello rivederti, la casa ti aspettava."* / *"Welcome back, home was waiting for you."*) with zero inactivity counters (`P-02`).
   - Graphics Updates (`S2-D09`): Settings displays active pack version and an explicit `"Aggiorna grafiche"` button for immediate download + hot reload.

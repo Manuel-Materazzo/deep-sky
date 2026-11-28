@@ -47,7 +47,6 @@ Persisted exclusively in the device's local secure storage (`SecureKeyStore`, ex
 | :-- | :-- | :-- |
 | `lastSeenEventSeq` | `int` (default `0`) | Last event `seq` seen/reciprocated locally on the phone. Used together with the timestamp to decide whether the *Thinking of you* card shows the `"<Partner> thought of you"` + `♥ Send back` banner and whether `floor_lamp` is in the `lit` state. |
 | `lastSeenThoughtEnvelopeId` | `String?` | Fallback for local events or events without an assigned `seq` (e.g., test compatibility / `n-1`). |
-| `lastOpenedAtLocal` | `DateTime?` (UTC ISO-8601) | Local timestamp of the previous Home opening. If `>= 72 hours` (`3 days`) elapse since the last opening, Home shows a calm welcome-back message (*"Che bello rivederti, la casa ti aspettava"* / *"Welcome back, home was waiting for you"*), without ever showing day counts or saving inactivity counters (`P-02`, `P-03`). |
 | `skyPreference` | `enum { auto, day, night }` | Local preference for the home's atmosphere/sky (`Auto` follows the local clock; `Day` and `Night` force the corresponding period and matching theme). |
 | `quietHoursEnabled` | `bool` (default `false`) | Device-local toggle for quiet notification hours (`S2-D10` §3.2). Mirrored only to Android `SharedPreferences` (`RuntimeFirebaseCoordinator`) so background FCM wakeups post silently via `setSilent(true)` even when the app process is killed. |
 | `quietHoursStartMinutes` | `int` (default `1350`, i.e. `22:30`) | Local start time in minutes since midnight (`0..1439`). Never synced to the server. |
