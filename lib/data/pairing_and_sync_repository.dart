@@ -561,6 +561,7 @@ class PairingAndSyncRepository {
     EnvelopeChannel channel = EnvelopeChannel.event,
     int? keyEpoch,
     String? wakeupHint,
+    DateTime? createdAtClient,
   }) async {
     LocalDeviceIdentity identity = await _requireRootIdentity();
     final CoupleApiClient api = _clientFactory(identity.serverUrl);
@@ -570,7 +571,7 @@ class PairingAndSyncRepository {
       final DecryptedEnvelopePayload payload = DecryptedEnvelopePayload(
         schemaVersion: 1,
         eventType: eventType,
-        createdAtClient: DateTime.now().toUtc(),
+        createdAtClient: (createdAtClient ?? DateTime.now()).toUtc(),
         authorDeviceId: id.deviceId,
         body: body,
         authorMemberSlot: id.memberSlot,

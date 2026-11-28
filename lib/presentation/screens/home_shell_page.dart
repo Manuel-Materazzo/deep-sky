@@ -4,13 +4,16 @@ import 'dart:math' as math;
 import 'package:deep_sky/data/couple_api_client.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/screens/settings_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/presentation/widgets/invite_verification_section.dart';
+import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
 import 'package:deep_sky/presentation/widgets/thought_composer_sheet.dart';
 import 'package:deep_sky/presentation/widgets/thought_history_sheet.dart';
+import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/hybrid_scene_canvas.dart';
 import 'package:deep_sky/scene/scene_manifest.dart';
 import 'package:flutter/semantics.dart';
@@ -437,6 +440,19 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               canWrite: canWrite,
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          Semantics(
+                            sortKey: const OrdinalSortKey(0.5),
+                            button: true,
+                            label: s.moodBarSemanticsLabel,
+                            child: _buildHomeMoodBar(
+                              context: context,
+                              c: c,
+                              s: s,
+                              tokens: tokens,
+                              canWrite: canWrite,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -459,6 +475,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               isNight: c.isNight,
                               reduceMotion: c.reduceMotion,
                               slotStates: c.sceneState.slotStates,
+                              activeMoods: c.sceneState.activeRoomMoods,
                               overrides: c.assetOverrides,
                               languageCode: c.languageCode,
                               onActiveLayersResolved: c.activePackIsFileSystem
@@ -487,6 +504,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             isNight: c.isNight,
                             reduceMotion: c.reduceMotion,
                             slotStates: c.sceneState.slotStates,
+                            activeMoods: c.sceneState.activeRoomMoods,
                             overrides: c.assetOverrides,
                             languageCode: c.languageCode,
                             onActiveLayersResolved: c.activePackIsFileSystem
@@ -542,9 +560,254 @@ class _HomeShellPageState extends State<HomeShellPage> {
       );
       return;
     }
+    if (slot.id == 'couple_on_couch') {
+      _openMoodComposer(context, c, DeepSkyStrings(c.languageCode), canWrite);
+      return;
+    }
     if (slot.id == 'pet') {
       c.togglePetOverride();
     }
+  }
+
+  Future<void> _openMoodComposer(
+    BuildContext context,
+    DeepSkyController c,
+    DeepSkyStrings s,
+    bool canWrite,
+  ) {
+    final bool effectiveCanWrite =
+        canWrite &&
+        !c.busy &&
+        !c.isOffline &&
+        !c.isDeviceRevoked &&
+        (c.identity?.recoverySavedConfirmed ?? false);
+    final String partnerName = c.partnerDisplayLabel ?? s.partnerFallbackName;
+    return showMoodComposerSheet(
+      context: context,
+      myTodayMood: c.sceneState.myTodayMood,
+      partnerTodayMood: c.sceneState.partnerTodayMood,
+      partnerName: partnerName,
+      nowUtc: c.nowUtc,
+      canWrite: effectiveCanWrite,
+      reduceMotion: c.reduceMotion,
+      strings: s,
+      onSave:
+          ({
+            MoodPreset? preset,
+            String? customEmoji,
+            String? customLabel,
+          }) async {
+            await c.setMoodOfTheDay(
+              preset: preset,
+              customEmoji: customEmoji,
+              customLabel: customLabel,
+            );
+            return c.errorNotice == null;
+          },
+    );
+  }
+
+  Widget _buildHomeMoodBar({
+    required BuildContext context,
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required DeepSkyTokens tokens,
+    required bool canWrite,
+  }) {
+    final SharedMoodArtifact? myMood = c.sceneState.myTodayMood;
+    final SharedMoodArtifact? partnerMood = c.sceneState.partnerTodayMood;
+    final String partnerName = c.partnerDisplayLabel ?? s.partnerFallbackName;
+    final String partnerInitial = partnerName.trim().isNotEmpty
+        ? partnerName.trim().substring(0, 1).toUpperCase()
+        : 'P';
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextStyle baseStyle =
+        Theme.of(context).textTheme.bodySmall ?? const TextStyle(fontSize: 13);
+
+    Widget leadingBadge;
+    if (partnerMood != null) {
+      leadingBadge = Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.primaryContainer.withValues(alpha: 0.2),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          partnerInitial,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: tokens.blushPetal, fontWeight: FontWeight.w700),
+        ),
+      );
+    } else if (myMood != null) {
+      leadingBadge = Text(myMood.emoji, style: const TextStyle(fontSize: 16));
+    } else {
+      leadingBadge = Icon(
+        Icons.spa_outlined,
+        size: 18,
+        color: tokens.blushPetal,
+      );
+    }
+
+    final List<Widget> inlinePieces;
+    if (partnerMood != null && myMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '$partnerName: ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text:
+                    '${partnerMood.resolvedLabel(s.languageCode)} ${partnerMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.blushPetal,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '${s.moodBarSelfCompactPrefix} ',
+                style: baseStyle.copyWith(color: tokens.mutedInk),
+              ),
+              TextSpan(
+                text: '${myMood.resolvedLabel(s.languageCode)} ${myMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    } else if (partnerMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '$partnerName: ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text:
+                    '${partnerMood.resolvedLabel(s.languageCode)} ${partnerMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.blushPetal,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.edit_note_rounded, size: 15, color: tokens.amberGlow),
+            const SizedBox(width: 4),
+            Text(
+              s.moodBarActionForYours,
+              style: baseStyle.copyWith(
+                color: tokens.accentText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ];
+    } else if (myMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '${s.moodBarSelfTodayPrefix} ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text: '${myMood.resolvedLabel(s.languageCode)} ${myMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text(
+          s.moodBarActionUpdate,
+          style: baseStyle.copyWith(color: tokens.mutedInk),
+        ),
+      ];
+    } else {
+      inlinePieces = <Widget>[
+        Text(
+          s.moodBarPromptEmpty,
+          style: baseStyle.copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text(
+          s.moodBarActionChoose,
+          style: baseStyle.copyWith(color: tokens.accentText),
+        ),
+      ];
+    }
+
+    return Material(
+      color: tokens.elevatedSurface.withValues(alpha: 0.84),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DeepSkyTheme.radiusMd),
+        side: BorderSide(
+          color: scheme.primaryContainer.withValues(alpha: 0.22),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('home-mood-bar'),
+        onTap: () => _openMoodComposer(context, c, s, canWrite),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                leadingBadge,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: inlinePieces,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: tokens.blushPetal,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHomeUpdateBanner(

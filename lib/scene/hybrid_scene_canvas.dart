@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/scene/asset_override_registry.dart';
+import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/scene_manifest.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,8 @@ class HybridSceneCanvas extends StatefulWidget {
     this.isNight = false,
     this.reduceMotion = false,
     this.slotStates = const <String, String>{},
+    this.activeMoods = const <SharedMoodArtifact>[],
+    this.moodRandomSeed,
     this.overrides = const AssetOverrideRegistry(),
     this.languageCode = 'it',
     this.onSlotTapped,
@@ -40,6 +43,8 @@ class HybridSceneCanvas extends StatefulWidget {
   final bool isNight;
   final bool reduceMotion;
   final Map<String, String> slotStates;
+  final List<SharedMoodArtifact> activeMoods;
+  final int? moodRandomSeed;
   final AssetOverrideRegistry overrides;
   final String languageCode;
   final void Function(SceneSlot slot)? onSlotTapped;
@@ -83,7 +88,7 @@ class HybridSceneCanvas extends StatefulWidget {
 }
 
 class _HybridSceneCanvasState extends State<HybridSceneCanvas>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final Map<String, ImageProvider> _activeSkyProviders =
       <String, ImageProvider>{};
 
@@ -93,10 +98,16 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
       <(ImageStream, ImageStreamListener)>[];
   bool _layersReported = false;
   late final AnimationController _lightSendController;
+  late final AnimationController _moodDriftController;
+  late final math.Random _rng;
+  final List<_MoodParticleState> _moodParticles = <_MoodParticleState>[];
 
   @override
   void initState() {
     super.initState();
+    _rng = widget.moodRandomSeed != null
+        ? math.Random(widget.moodRandomSeed)
+        : math.Random();
     _lightSendController =
         AnimationController(
           vsync: this,
@@ -108,14 +119,26 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
             setState(() {});
           }
         });
+    _moodDriftController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 9),
+    )..addListener(_onMoodTick);
+    _rebuildMoodParticles();
     if (widget.onActiveLayersResolved != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _watchActiveLayers());
     }
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMoodDriftPlayback();
+  }
+
+  @override
   void dispose() {
     _lightSendController.dispose();
+    _moodDriftController.dispose();
     _detachResolveListeners();
     super.dispose();
   }
@@ -206,6 +229,107 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
         !disableAnimations) {
       _lightSendController.forward(from: 0.0);
     }
+    if (!_sameMoodEmojis(oldWidget.activeMoods, widget.activeMoods)) {
+      _rebuildMoodParticles();
+    }
+    _syncMoodDriftPlayback();
+  }
+
+  static bool _sameMoodEmojis(
+    List<SharedMoodArtifact> a,
+    List<SharedMoodArtifact> b,
+  ) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].emoji != b[i].emoji) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _rebuildMoodParticles() {
+    _moodParticles.clear();
+    if (widget.activeMoods.isEmpty) {
+      return;
+    }
+    const int particleCount = 4;
+    final List<int> moodIndices = widget.activeMoods.length >= 2
+        ? (<int>[0, 0, 1, 1]..shuffle(_rng))
+        : <int>[0, 0, 0, 0];
+    final List<double> xSlots = <double>[-0.18, -0.06, 0.06, 0.18]
+      ..shuffle(_rng);
+    for (int i = 0; i < particleCount; i++) {
+      final double phaseJitter = (_rng.nextDouble() - 0.5) * 0.06;
+      final double phaseOffset = (i / particleCount + phaseJitter + 1.0) % 1.0;
+      final double xJitter = (_rng.nextDouble() - 0.5) * 0.07;
+      _moodParticles.add(
+        _MoodParticleState(
+          phaseOffset: phaseOffset,
+          xOffsetFrac: (xSlots[i] + xJitter).clamp(-0.22, 0.22),
+          yStartFrac: 0.08 + _rng.nextDouble() * 0.14,
+          baseFontSize: 16.8 + _rng.nextDouble() * 3.6,
+          swayPhase: _rng.nextDouble() * 2.0 * math.pi,
+          swayDir: _rng.nextBool() ? 1.0 : -1.0,
+          moodIndex: moodIndices[i],
+          lastT: (_moodDriftController.value + phaseOffset) % 1.0,
+        ),
+      );
+    }
+  }
+
+  void _onMoodTick() {
+    final int moodCount = widget.activeMoods.length;
+    if (moodCount == 0 || _moodParticles.isEmpty) {
+      return;
+    }
+    for (int i = 0; i < _moodParticles.length; i++) {
+      final _MoodParticleState p = _moodParticles[i];
+      final double t = (_moodDriftController.value + p.phaseOffset) % 1.0;
+      if (t < p.lastT) {
+        p.xOffsetFrac = -0.22 + _rng.nextDouble() * 0.44;
+        p.yStartFrac = 0.08 + _rng.nextDouble() * 0.14;
+        p.baseFontSize = 16.8 + _rng.nextDouble() * 3.6;
+        p.swayPhase = _rng.nextDouble() * 2.0 * math.pi;
+        p.swayDir = _rng.nextBool() ? 1.0 : -1.0;
+        if (moodCount >= 2) {
+          final int firstOther =
+              _moodParticles[(i + 1) % _moodParticles.length].moodIndex;
+          final bool allOthersSame = _moodParticles
+              .asMap()
+              .entries
+              .where((MapEntry<int, _MoodParticleState> e) => e.key != i)
+              .every(
+                (MapEntry<int, _MoodParticleState> e) =>
+                    e.value.moodIndex == firstOther,
+              );
+          if (allOthersSame) {
+            p.moodIndex = (firstOther + 1) % moodCount;
+          } else {
+            p.moodIndex = _rng.nextInt(moodCount);
+          }
+        } else {
+          p.moodIndex = 0;
+        }
+      }
+      p.lastT = t;
+    }
+  }
+
+  void _syncMoodDriftPlayback() {
+    final bool disableAnimations =
+        widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
+    if (widget.activeMoods.isNotEmpty && !disableAnimations) {
+      if (!_moodDriftController.isAnimating) {
+        _moodDriftController.repeat();
+      }
+    } else if (_moodDriftController.isAnimating ||
+        _moodDriftController.value != 0.0) {
+      _moodDriftController.stop();
+      _moodDriftController.value = 0.0;
+    }
   }
 
   ImageProvider _resolveLayerProvider({
@@ -262,6 +386,9 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     final List<SceneSlot> sortedSlots = List<SceneSlot>.from(
       widget.manifest.slots,
     )..sort((SceneSlot a, SceneSlot b) => a.zIndex.compareTo(b.zIndex));
+    final bool hasCouchSlot = sortedSlots.any(
+      (SceneSlot slot) => slot.id == 'couch',
+    );
 
     final SceneBackground? bg = widget.manifest.background;
     final bool hasOpaqueBackground = bg != null;
@@ -338,6 +465,7 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
                   dpr: dpr,
                   tokens: tokens,
                   disableAnimations: disableAnimations,
+                  hasCouchSlot: hasCouchSlot,
                 ),
 
               // Interactive normalized touch areas sorted for predictable TalkBack traversal.
@@ -400,6 +528,7 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     required double dpr,
     required DeepSkyTokens tokens,
     required bool disableAnimations,
+    required bool hasCouchSlot,
   }) {
     final String stateKey = _resolveSlotStateKey(slot);
     final List<SceneLayer> rawLayers =
@@ -426,6 +555,81 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
         : (height * dpr).round().clamp(32, 1600);
 
     final List<Widget> widgets = <Widget>[];
+
+    // S4-D02: Flutter-only soft mood aura + smaller randomized drifting emojis for both partners.
+    final List<SharedMoodArtifact> activeMoods = widget.activeMoods;
+    final bool isMoodAnchor =
+        slot.id == 'couch' || (!hasCouchSlot && slot.id == 'couple_on_couch');
+    if (activeMoods.isNotEmpty && isMoodAnchor) {
+      final double auraSize = math.max(width, height) * 1.15;
+      final Color primaryTint = activeMoods.first.ambientTintColor;
+      final Color secondaryTint = activeMoods.length >= 2
+          ? activeMoods[1].ambientTintColor
+          : primaryTint;
+      widgets.add(
+        Positioned(
+          left: left + (width - auraSize) * 0.5,
+          top: top - auraSize * 0.14,
+          width: auraSize,
+          height: auraSize,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: DecoratedBox(
+                key: const Key('mood-couch-aura'),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: <Color>[
+                      primaryTint.withValues(
+                        alpha: disableAnimations ? 0.22 : 0.28,
+                      ),
+                      secondaryTint.withValues(
+                        alpha: disableAnimations ? 0.09 : 0.14,
+                      ),
+                      Colors.transparent,
+                    ],
+                    stops: const <double>[0.0, 0.54, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      if (!disableAnimations && _moodParticles.isNotEmpty) {
+        final double centerX = left + width * 0.5;
+        final double scale = (sceneW / 400.0).clamp(0.75, 1.3);
+        widgets.add(
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: RepaintBoundary(
+                  key: const Key('mood-drifting-emojis'),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      for (int i = 0; i < _moodParticles.length; i++)
+                        _DriftingMoodEmoji(
+                          animation: _moodDriftController,
+                          particle: _moodParticles[i],
+                          activeMoods: activeMoods,
+                          centerX: centerX,
+                          couchTop: top,
+                          couchHeight: height,
+                          sceneW: sceneW,
+                          riseDistance: sceneH * 0.34,
+                          swayAmplitude: sceneW * 0.028,
+                          scale: scale,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
 
     // DD-10 §6.3 hybrid lamp lighting: soft ambient radial amber/rose bloom behind
     // floor_lamp_lit.png directly on the wall-backdrop without extra texture RAM.
@@ -759,5 +963,96 @@ class _SendingLightPainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.sceneW != sceneW ||
         oldDelegate.sceneH != sceneH;
+  }
+}
+
+class _MoodParticleState {
+  _MoodParticleState({
+    required this.phaseOffset,
+    required this.xOffsetFrac,
+    required this.yStartFrac,
+    required this.baseFontSize,
+    required this.swayPhase,
+    required this.swayDir,
+    required this.moodIndex,
+    required this.lastT,
+  });
+
+  final double phaseOffset;
+  double xOffsetFrac;
+  double yStartFrac;
+  double baseFontSize;
+  double swayPhase;
+  double swayDir;
+  int moodIndex;
+  double lastT;
+}
+
+class _DriftingMoodEmoji extends StatelessWidget {
+  const _DriftingMoodEmoji({
+    required this.animation,
+    required this.particle,
+    required this.activeMoods,
+    required this.centerX,
+    required this.couchTop,
+    required this.couchHeight,
+    required this.sceneW,
+    required this.riseDistance,
+    required this.swayAmplitude,
+    required this.scale,
+  });
+
+  final Animation<double> animation;
+  final _MoodParticleState particle;
+  final List<SharedMoodArtifact> activeMoods;
+  final double centerX;
+  final double couchTop;
+  final double couchHeight;
+  final double sceneW;
+  final double riseDistance;
+  final double swayAmplitude;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (BuildContext context, Widget? child) {
+        final double t = (animation.value + particle.phaseOffset) % 1.0;
+        final double dy = -riseDistance * Curves.easeOut.transform(t);
+        final double dx =
+            math.sin(t * 2.0 * math.pi + particle.swayPhase) *
+            swayAmplitude *
+            particle.swayDir;
+        final double opacity;
+        if (t < 0.18) {
+          opacity = (t / 0.18) * 0.42;
+        } else if (t < 0.58) {
+          opacity = 0.42;
+        } else {
+          opacity = (1.0 - (t - 0.58) / 0.42).clamp(0.0, 1.0) * 0.42;
+        }
+        final double fontSize = particle.baseFontSize * scale;
+        final double baseX = centerX + particle.xOffsetFrac * sceneW;
+        final double originY = couchTop + couchHeight * particle.yStartFrac;
+        final String emoji =
+            activeMoods[particle.moodIndex.clamp(0, activeMoods.length - 1)]
+                .emoji;
+        return Positioned(
+          left: baseX - fontSize * 0.5,
+          top: originY - fontSize * 0.5,
+          child: Transform.translate(
+            offset: Offset(dx, dy),
+            child: Opacity(
+              opacity: opacity.clamp(0.0, 1.0),
+              child: Text(
+                emoji,
+                style: TextStyle(fontSize: fontSize, height: 1.0),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

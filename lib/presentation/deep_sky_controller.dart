@@ -13,6 +13,7 @@ import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/content/content_pack_models.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/domain/pairing/invite_link_codec.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/push_models.dart';
@@ -588,11 +589,16 @@ class DeepSkyController extends ChangeNotifier {
     );
   }
 
-  /// Recomputes the local sky band across midnight or timezone changes (`S2-CTR-02`, `S2-APP-03`).
+  /// Recomputes the local sky band and today's mood state across midnight or
+  /// timezone changes (`S2-CTR-02`, `S2-APP-03`, `S4-APP-01`).
   void refreshLocalSkyPeriod() {
-    final SkyPeriod prev = sceneState.skyPeriod;
+    final SkyPeriod prevPeriod = sceneState.skyPeriod;
+    final prevMyMood = sceneState.myTodayMood;
+    final prevPartnerMood = sceneState.partnerTodayMood;
     _recomputeSceneState();
-    if (sceneState.skyPeriod != prev) {
+    if (sceneState.skyPeriod != prevPeriod ||
+        sceneState.myTodayMood != prevMyMood ||
+        sceneState.partnerTodayMood != prevPartnerMood) {
       notifyListeners();
     }
   }
@@ -1547,6 +1553,57 @@ class DeepSkyController extends ChangeNotifier {
       await _onHeartbeatHaptic();
     } else {
       unawaited(_defaultHeartbeatHaptic());
+    }
+  });
+
+  /// Shares or updates today's mood (`F-04`, `S4-APP-01`, `ADR-0013`) as an encrypted
+  /// `mood_of_the_day` envelope with `wakeupHint: 'wakeup.new_moment'`.
+  Future<void> setMoodOfTheDay({
+    MoodPreset? preset,
+    String? customEmoji,
+    String? customLabel,
+  }) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null || !current.recoverySavedConfirmed) {
+      throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+    }
+    if (isOffline) {
+      throw StateError('Modalità offline attiva: sola lettura.');
+    }
+    if (isDeviceRevoked) {
+      throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+    }
+    final Map<String, Object?> body;
+    if (preset != null) {
+      body = <String, Object?>{
+        'presetKey': preset.wireKey,
+        'emoji': preset.emoji,
+      };
+    } else {
+      final String cleanLabel = MoodPreset.clampCustomLabel(customLabel ?? '');
+      if (cleanLabel.isEmpty) {
+        throw _CalmUserException(
+          DeepSkyStrings(languageCode).moodCustomEmptyError,
+        );
+      }
+      final String cleanEmoji = MoodPreset.normalizeCustomEmoji(customEmoji);
+      body = <String, Object?>{
+        'presetKey': MoodPreset.customWireKey,
+        'emoji': cleanEmoji,
+        'customLabel': cleanLabel,
+      };
+    }
+    await _repository.sendEncryptedEvent(
+      eventType: 'mood_of_the_day',
+      body: body,
+      wakeupHint: 'wakeup.new_moment',
+      createdAtClient: _clockUtc(),
+    );
+    await _refreshPairedState();
+    try {
+      unawaited(HapticFeedback.selectionClick().catchError((_) {}));
+    } catch (_) {
+      // Headless / non-haptic platforms ignore tactile feedback.
     }
   });
 

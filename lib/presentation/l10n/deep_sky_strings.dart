@@ -803,4 +803,87 @@ class DeepSkyStrings {
   String get keysDeliveredNotice => isIt
       ? 'Chiavi inviate in modo cifrato. Ora completa la ricezione sull\'altro telefono.'
       : 'Keys delivered in encrypted form. Now finish receiving on the other phone.';
+
+  // S3-4 Mood of the day (`F-04`, `SL-03`, `S4-D01`, `S4-D02`, `V-12`)
+  String get moodSheetTitle => isIt ? 'La tua giornata' : 'Your day';
+
+  String get moodSheetHeadline =>
+      isIt ? 'Come ti senti oggi?' : 'How are you feeling today?';
+
+  String get moodSectionEyebrow => isIt ? 'IL TUO STATO D\'ANIMO' : 'YOUR MOOD';
+
+  String get moodSectionTapHint =>
+      isIt ? 'tocca per scegliere' : 'tap to choose';
+
+  String get moodCustomCardTitle =>
+      isIt ? 'Stato d\'animo su misura' : 'Custom mood';
+
+  String get moodCustomMaxHint => isIt ? 'max 12 car.' : 'max 12 chars';
+
+  String get moodCustomInputHint =>
+      isIt ? 'Scrivi il tuo mood...' : 'Write your mood...';
+
+  String get moodCustomEmojiTooltip => isIt ? 'Scegli emoji' : 'Choose emoji';
+
+  String get moodCustomEmojiKeyboardHint => isIt
+      ? 'Usa la tastiera per qualsiasi emoji, oppure scegline una qui:'
+      : 'Use your keyboard for any emoji, or pick one below:';
+
+  String get moodCustomEmptyError => isIt
+      ? 'Scrivi un breve stato d\'animo oppure scegli una scheda.'
+      : 'Write a short mood or choose a card.';
+
+  String moodPartnerEchoLabel(
+    String partnerName,
+    String moodLabel,
+    String emoji,
+  ) => isIt
+      ? '$partnerName oggi: $moodLabel $emoji'
+      : '$partnerName today: $moodLabel $emoji';
+
+  String moodRelativeTime(Duration elapsed) {
+    final Duration safe = elapsed.isNegative ? Duration.zero : elapsed;
+    if (safe.inMinutes < 1) {
+      return isIt ? 'Poco fa' : 'Just now';
+    }
+    if (safe.inMinutes < 60) {
+      return isIt ? '${safe.inMinutes}m fa' : '${safe.inMinutes}m ago';
+    }
+    return isIt ? '${safe.inHours}h fa' : '${safe.inHours}h ago';
+  }
+
+  String get moodSaveButton =>
+      isIt ? 'Lascia questo stato nella Casa' : 'Leave this mood in our Home';
+
+  String get moodSaveConfirmLabel => isIt
+      ? 'Custodito nella vostra Casa... 💫'
+      : 'Kept gently in your Home... 💫';
+
+  String get moodSkipButton => isIt
+      ? 'Non oggi, voglio solo stare insieme'
+      : 'Not today, just being here';
+
+  String get moodOfflineHint => isIt
+      ? 'Sei offline · Riprova appena torna la connessione'
+      : 'You\'re offline · Try again as soon as connection returns';
+
+  String get moodBarPromptEmpty =>
+      isIt ? 'Come ti senti oggi?' : 'How are you feeling today?';
+
+  String get moodBarActionChoose =>
+      isIt ? 'Tocca per scegliere' : 'Tap to share';
+
+  String get moodBarActionForYours =>
+      isIt ? 'Tocca per il tuo' : 'Tap for yours';
+
+  String get moodBarSelfTodayPrefix => isIt ? 'Oggi:' : 'Today:';
+
+  String get moodBarSelfCompactPrefix => isIt ? 'Tu:' : 'You:';
+
+  String get moodBarActionUpdate =>
+      isIt ? 'Tocca per aggiornare' : 'Tap to update';
+
+  String get moodBarSemanticsLabel => isIt
+      ? 'Stato d\'animo di oggi, tocca per condividere o aggiornare come ti senti'
+      : 'Mood of the day, tap to share or update how you feel';
 }
