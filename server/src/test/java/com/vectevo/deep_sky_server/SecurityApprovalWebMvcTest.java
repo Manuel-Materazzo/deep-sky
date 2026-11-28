@@ -217,6 +217,44 @@ class SecurityApprovalWebMvcTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(acceptBody))
 				.andExpect(status().isUnauthorized());
+
+		// S3-3: enrollment-invites with targetMemberSlot, PATCH devices/me with memberSlot, and sync wakeupHint
+		when(pairingService.createEnrollmentInvite(any(), anyString())).thenReturn(
+				new PairingService.CreateInviteResult(
+						coupleId, approvedDeviceId, "enroll-tok", Instant.now().plusSeconds(900), "B"));
+		String enrollBody = "{\"targetMemberSlot\":\"B\"}";
+		mockMvc.perform(signed(
+						post("/api/v1/pairing/enrollment-invites")
+								.contentType(MediaType.APPLICATION_JSON)
+								.content(enrollBody),
+						approvedDeviceId, approvedKp, enrollBody))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.memberSlot").value("B"));
+
+		when(pairingService.updateOwnDevice(any(), any(), anyString())).thenReturn(
+				new PairingService.DeviceView(
+						approvedDeviceId, "Pixel A", "RECOVERY_KEY", Instant.now(), null, null, true, "A"));
+		String slotPatchBody = "{\"memberSlot\":\"A\"}";
+		mockMvc.perform(signed(
+						patch("/api/v1/pairing/devices/me")
+								.contentType(MediaType.APPLICATION_JSON)
+								.content(slotPatchBody),
+						approvedDeviceId, approvedKp, slotPatchBody))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.memberSlot").value("A"));
+
+		UUID envId = UUID.randomUUID();
+		when(syncService.storeEnvelope(any(), any(), anyString(), anyInt(), anyString(), anyString(), any()))
+				.thenReturn(new SyncService.EnvelopeView(
+						envId, coupleId, approvedDeviceId, 1L, "EVENT", 1, "AAAA", "BBBB", Instant.now()));
+		String envWithHint = "{\"envelopeId\":\"" + envId + "\",\"channel\":\"EVENT\","
+				+ "\"keyEpoch\":1,\"nonceB64\":\"AAAA\",\"ciphertextB64\":\"BBBB\",\"wakeupHint\":\"none\"}";
+		mockMvc.perform(signed(
+						post("/api/v1/sync/envelopes")
+								.contentType(MediaType.APPLICATION_JSON)
+								.content(envWithHint),
+						approvedDeviceId, approvedKp, envWithHint))
+				.andExpect(status().isCreated());
 	}
 
 	@Test

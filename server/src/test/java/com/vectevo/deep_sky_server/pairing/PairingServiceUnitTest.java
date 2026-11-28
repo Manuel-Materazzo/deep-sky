@@ -390,4 +390,110 @@ class PairingServiceUnitTest {
 		pairingService.revokeDevice(principalA, unapprovedCId, null);
 		assertThat(devC.getRevokedAt()).isNotNull();
 	}
+
+	@Test
+	void memberSlotAssignmentOnInitialInviteEnrollmentRecoveryAndSelfUpdate() throws Exception {
+		when(coupleRepository.findByRecoveryAuthPublicKey(any())).thenReturn(Optional.empty());
+		String b64Key = Base64.getUrlEncoder().encodeToString(new byte[32]);
+
+		var init = pairingService.createInitialInvite("Phone A", b64Key, b64Key, b64Key);
+		assertThat(init.memberSlot()).isEqualTo("A");
+
+		DeviceEntity creatorA = new DeviceEntity();
+		creatorA.setId(init.deviceId());
+		creatorA.setCoupleId(init.coupleId());
+		creatorA.setLabel("Phone A");
+		creatorA.setAuthPublicKey(new byte[32]);
+		creatorA.setKemPublicKey(new byte[32]);
+		creatorA.setEnrolledVia("INVITE_INIT");
+		creatorA.setMemberSlot("A");
+
+		CoupleEntity couple = new CoupleEntity();
+		couple.setId(init.coupleId());
+
+		PairingInviteEntity initialInvite = new PairingInviteEntity();
+		initialInvite.setId(UUID.randomUUID());
+		initialInvite.setCoupleId(init.coupleId());
+		initialInvite.setCreatorDeviceId(init.deviceId());
+		initialInvite.setInviteKind("INITIAL_PAIRING");
+		initialInvite.setTargetMemberSlot("B");
+		initialInvite.setExpiresAt(Instant.now().plusSeconds(300));
+
+		when(inviteRepository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(initialInvite));
+		when(coupleRepository.findById(init.coupleId())).thenReturn(Optional.of(couple));
+		when(deviceRepository.findById(init.deviceId())).thenReturn(Optional.of(creatorA));
+
+		var joinB = pairingService.acceptInvite(init.inviteToken(), "Phone B", b64Key, b64Key);
+		assertThat(joinB.memberSlot()).isEqualTo("B");
+
+		// Enrollment invite: omitted target defaults to creator slot ('A'); explicit 'B' targets partner
+		DevicePrincipal principalA = new DevicePrincipal(init.coupleId(), init.deviceId(), true);
+		var selfEnroll = pairingService.createEnrollmentInvite(principalA);
+		assertThat(selfEnroll.memberSlot()).isEqualTo("A");
+
+		var partnerEnroll = pairingService.createEnrollmentInvite(principalA, "b");
+		assertThat(partnerEnroll.memberSlot()).isEqualTo("B");
+
+		assertThatThrownBy(() -> pairingService.createEnrollmentInvite(principalA, "C"))
+				.isInstanceOf(IllegalArgumentException.class);
+
+		PairingInviteEntity partnerInvite = new PairingInviteEntity();
+		partnerInvite.setId(UUID.randomUUID());
+		partnerInvite.setCoupleId(init.coupleId());
+		partnerInvite.setCreatorDeviceId(init.deviceId());
+		partnerInvite.setInviteKind("DEVICE_ENROLLMENT");
+		partnerInvite.setTargetMemberSlot("B");
+		partnerInvite.setExpiresAt(Instant.now().plusSeconds(300));
+		when(inviteRepository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(partnerInvite));
+
+		var enrolledB = pairingService.acceptInvite(partnerEnroll.inviteToken(), "Partner New Phone", b64Key, b64Key);
+		assertThat(enrolledB.memberSlot()).isEqualTo("B");
+
+		// Recovery leaves memberSlot null until confirmed via PATCH /devices/me
+		UUID challengeId = UUID.randomUUID();
+		KeyPair recKp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+		byte[] recPubEncoded = recKp.getPublic().getEncoded();
+		couple.setRecoveryAuthPublicKey(Arrays.copyOfRange(recPubEncoded, recPubEncoded.length - 32, recPubEncoded.length));
+		RecoveryChallengeEntity challenge = new RecoveryChallengeEntity();
+		challenge.setId(challengeId);
+		challenge.setCoupleId(init.coupleId());
+		challenge.setNonce(new byte[32]);
+		challenge.setExpiresAt(Instant.now().plusSeconds(300));
+		when(challengeRepository.findByIdForUpdate(challengeId)).thenReturn(Optional.of(challenge));
+
+		String claim = String.join(
+				"|",
+				"deep-sky:recovery:v1",
+				init.coupleId().toString(),
+				challengeId.toString(),
+				Base64.getUrlEncoder().encodeToString(new byte[32]),
+				b64Key,
+				b64Key);
+		Signature sig = Signature.getInstance("Ed25519");
+		sig.initSign(recKp.getPrivate());
+		sig.update(claim.getBytes(StandardCharsets.UTF_8));
+		String sigB64 = Base64.getUrlEncoder().encodeToString(sig.sign());
+
+		var recRes = pairingService.completeRecovery(challengeId, "Recovered", b64Key, b64Key, sigB64);
+		DeviceEntity recoveredDev = new DeviceEntity();
+		recoveredDev.setId(recRes.deviceId());
+		recoveredDev.setCoupleId(init.coupleId());
+		recoveredDev.setLabel("Recovered");
+		recoveredDev.setEnrolledVia("RECOVERY_KEY");
+		recoveredDev.setCreatedAt(Instant.now());
+		recoveredDev.setApprovedAt(Instant.now());
+		when(deviceRepository.findById(recRes.deviceId())).thenReturn(Optional.of(recoveredDev));
+
+		var updatedView = pairingService.updateOwnDevice(
+				new DevicePrincipal(init.coupleId(), recRes.deviceId(), true), null, "b");
+		assertThat(updatedView.memberSlot()).isEqualTo("B");
+
+		// Couple isolation & validation on updateOwnDevice
+		assertThatThrownBy(() -> pairingService.updateOwnDevice(
+				new DevicePrincipal(UUID.randomUUID(), recRes.deviceId(), true), "Evil", "A"))
+				.isInstanceOf(java.util.NoSuchElementException.class);
+		assertThatThrownBy(() -> pairingService.updateOwnDevice(
+				new DevicePrincipal(init.coupleId(), recRes.deviceId(), true), null, "X"))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
 }

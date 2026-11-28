@@ -32,6 +32,9 @@ public class PairingInviteEntity {
 	@Column(name = "invite_kind", nullable = false, length = 32)
 	private String inviteKind;
 
+	@Column(name = "target_member_slot", length = 1)
+	private String targetMemberSlot;
+
 	@Column(name = "expires_at", nullable = false)
 	private Instant expiresAt;
 

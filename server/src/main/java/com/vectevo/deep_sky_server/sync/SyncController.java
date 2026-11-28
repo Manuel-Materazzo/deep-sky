@@ -34,7 +34,8 @@ public class SyncController {
 			@NotBlank String channel,
 			@Min(1) int keyEpoch,
 			@NotBlank String nonceB64,
-			@NotBlank String ciphertextB64) {}
+			@NotBlank String ciphertextB64,
+			String wakeupHint) {}
 
 	@PostMapping("/envelopes")
 	@ResponseStatus(HttpStatus.CREATED)
@@ -47,7 +48,8 @@ public class SyncController {
 				req.channel(),
 				req.keyEpoch(),
 				req.nonceB64(),
-				req.ciphertextB64());
+				req.ciphertextB64(),
+				req.wakeupHint());
 	}
 
 	@GetMapping("/envelopes")

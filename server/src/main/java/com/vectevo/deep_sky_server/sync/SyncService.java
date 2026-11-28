@@ -1,6 +1,7 @@
 package com.vectevo.deep_sky_server.sync;
 
 import com.vectevo.deep_sky_server.pairing.DeviceAuthLookup;
+import com.vectevo.deep_sky_server.push.PushService;
 import com.vectevo.deep_sky_server.shared.DevicePrincipal;
 import com.vectevo.deep_sky_server.shared.Ed25519SignatureVerifier;
 import com.vectevo.deep_sky_server.shared.PartnerWakeupRequestedEvent;
@@ -97,6 +98,19 @@ public class SyncService {
 			int keyEpoch,
 			String nonceB64,
 			String ciphertextB64) {
+		return storeEnvelope(principal, envelopeId, channel, keyEpoch, nonceB64, ciphertextB64, null);
+	}
+
+	@Transactional
+	public EnvelopeView storeEnvelope(
+			DevicePrincipal principal,
+			UUID envelopeId,
+			String channel,
+			int keyEpoch,
+			String nonceB64,
+			String ciphertextB64,
+			String wakeupHint) {
+		String validatedWakeupHint = validateWakeupHint(wakeupHint);
 		if (!"EVENT".equals(channel) && !"SNAPSHOT".equals(channel)) {
 			throw new IllegalArgumentException("channel must be EVENT or SNAPSHOT");
 		}
@@ -184,13 +198,27 @@ public class SyncService {
 
 		// Reload to retrieve database-generated IDENTITY seq
 		EncryptedEnvelopeEntity persisted = envelopeRepository.findById(envelopeId).orElseThrow();
-		if ("EVENT".equals(channel)) {
+		if ("EVENT".equals(channel) && !"none".equals(validatedWakeupHint)) {
+			String effectiveHint = validatedWakeupHint != null
+					? validatedWakeupHint
+					: "wakeup.thinking_of_you";
 			eventPublisher.publishEvent(new PartnerWakeupRequestedEvent(
 					principal.coupleId(),
 					principal.deviceId(),
-					"wakeup.thinking_of_you"));
+					effectiveHint));
 		}
 		return toView(persisted);
+	}
+
+	private static String validateWakeupHint(String rawHint) {
+		if (rawHint == null) {
+			return null;
+		}
+		String trimmed = rawHint.trim();
+		if ("none".equals(trimmed) || PushService.CLIENT_TRIGGERABLE_KEYS.contains(trimmed)) {
+			return trimmed;
+		}
+		throw new IllegalArgumentException("Unsupported wakeupHint");
 	}
 
 	@Transactional(readOnly = true)

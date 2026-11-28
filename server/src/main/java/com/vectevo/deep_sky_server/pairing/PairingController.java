@@ -80,7 +80,9 @@ public class PairingController {
 
 	public record EpochRotationResponse(int currentKeyEpoch) {}
 
-	public record UpdateDeviceLabelRequest(@NotBlank String deviceLabel) {}
+	public record CreateEnrollmentInviteRequest(String targetMemberSlot) {}
+
+	public record UpdateDeviceLabelRequest(String deviceLabel, String memberSlot) {}
 
 	@PostMapping("/invites")
 	@ResponseStatus(HttpStatus.CREATED)
@@ -112,8 +114,12 @@ public class PairingController {
 	@PostMapping("/enrollment-invites")
 	@ResponseStatus(HttpStatus.CREATED)
 	public PairingService.CreateInviteResult createEnrollmentInvite(
-			@AuthenticationPrincipal DevicePrincipal principal) {
-		return pairingService.createEnrollmentInvite(principal);
+			@AuthenticationPrincipal DevicePrincipal principal,
+			@RequestBody(required = false) CreateEnrollmentInviteRequest req) {
+		if (req == null || req.targetMemberSlot() == null) {
+			return pairingService.createEnrollmentInvite(principal);
+		}
+		return pairingService.createEnrollmentInvite(principal, req.targetMemberSlot());
 	}
 
 	@PostMapping("/key-deliveries")
@@ -153,7 +159,10 @@ public class PairingController {
 	public PairingService.DeviceView updateOwnDeviceLabel(
 			@AuthenticationPrincipal DevicePrincipal principal,
 			@Valid @RequestBody UpdateDeviceLabelRequest req) {
-		return pairingService.updateOwnDeviceLabel(principal, req.deviceLabel());
+		if (req.memberSlot() == null) {
+			return pairingService.updateOwnDeviceLabel(principal, req.deviceLabel());
+		}
+		return pairingService.updateOwnDevice(principal, req.deviceLabel(), req.memberSlot());
 	}
 
 	@PostMapping("/devices/{deviceId}/revoke")
