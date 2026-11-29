@@ -5,14 +5,20 @@ import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/presentation/deep_sky_app.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
+import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
+import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
+import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _GoldenDeepSkyCrypto extends DeepSkyCrypto {
   @override
@@ -351,6 +357,152 @@ void main() {
       await expectLater(
         find.byType(DeepSkyApp),
         matchesGoldenFile('goldens/home_twilight_lamp_lit.png'),
+      );
+    },
+  );
+
+  testWidgets(
+    'S3-4 Home with active moods and MoodComposerSheet match dark & light golden snapshots',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final String v1ManifestRaw = File('content/packs/v1/manifest.json')
+          .readAsStringSync();
+      final DateTime nowUtc = DateTime.utc(2026, 11, 28, 21, 0);
+
+      final DeepSkyController controller = DeepSkyController(
+        keyStore: await _pairedGoldenStore(),
+        httpClient: _goldenHomeServer(),
+        loadAssetString: (_) async => v1ManifestRaw,
+        loadCapabilities: () async => _goldenCaps,
+        defaultServerUrl: 'https://couple.example.test',
+        enableSkyRefreshTimer: false,
+        clockUtc: () => nowUtc,
+        clockLocal: () => DateTime(2026, 11, 28, 22, 0),
+      );
+      controller.reduceMotion = true;
+
+      await tester.pumpWidget(DeepSkyApp(controller: controller));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pumpAndSettle();
+
+      controller.events = <CachedEventEntry>[
+        CachedEventEntry(
+          envelopeId: 'env-golden-mood-partner',
+          coupleId: 'couple-golden',
+          senderDeviceId: 'dev-partner',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 1,
+          createdAtServer: nowUtc.subtract(const Duration(hours: 2)),
+          payload: DecryptedEnvelopePayload(
+            schemaVersion: 1,
+            eventType: 'mood_of_the_day',
+            createdAtClient: nowUtc.subtract(const Duration(hours: 2)),
+            authorDeviceId: 'dev-partner',
+            body: <String, Object?>{
+              'presetKey': MoodPreset.peaceful.wireKey,
+              'emoji': MoodPreset.peaceful.emoji,
+            },
+          ),
+        ),
+        CachedEventEntry(
+          envelopeId: 'env-golden-mood-me',
+          coupleId: 'couple-golden',
+          senderDeviceId: 'dev-me',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 2,
+          createdAtServer: nowUtc.subtract(const Duration(minutes: 20)),
+          payload: DecryptedEnvelopePayload(
+            schemaVersion: 1,
+            eventType: 'mood_of_the_day',
+            createdAtClient: nowUtc.subtract(const Duration(minutes: 20)),
+            authorDeviceId: 'dev-me',
+            body: <String, Object?>{
+              'presetKey': MoodPreset.radiant.wireKey,
+              'emoji': MoodPreset.radiant.emoji,
+            },
+          ),
+        ),
+      ];
+      controller.refreshLocalSkyPeriod();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(DeepSkyApp),
+        matchesGoldenFile('goldens/home_mood_active_dark.png'),
+      );
+
+      final SharedMoodArtifact myMood = controller.sceneState.myTodayMood!;
+      final SharedMoodArtifact partnerMood =
+          controller.sceneState.partnerTodayMood!;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: DeepSkyTheme.dark(),
+          home: Scaffold(
+            backgroundColor: DeepSkyTokens.dark.skyBackdrop,
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: MoodComposerSheet(
+                myTodayMood: myMood,
+                partnerTodayMood: partnerMood,
+                partnerName: 'Anna',
+                nowUtc: nowUtc,
+                canWrite: true,
+                reduceMotion: true,
+                strings: const DeepSkyStrings('it'),
+                onSave: ({preset, customEmoji, customLabel}) async => true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/mood_composer_dark.png'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: DeepSkyTheme.light(),
+          home: Scaffold(
+            backgroundColor: DeepSkyTokens.light.skyBackdrop,
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: MoodComposerSheet(
+                myTodayMood: myMood,
+                partnerTodayMood: partnerMood,
+                partnerName: 'Anna',
+                nowUtc: nowUtc,
+                canWrite: true,
+                reduceMotion: true,
+                strings: const DeepSkyStrings('it'),
+                onSave: ({preset, customEmoji, customLabel}) async => true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/mood_composer_light.png'),
       );
     },
   );

@@ -88,6 +88,7 @@ class CreateInviteResponse {
     required this.inviteToken,
     required this.expiresAt,
     this.sasSecret,
+    this.memberSlot,
   });
 
   final String coupleId;
@@ -98,14 +99,16 @@ class CreateInviteResponse {
   /// Client-generated out-of-band SAS secret carried only in the pairing link/QR (`CA-01`).
   /// Never sent to or received from the coordination server.
   final String? sasSecret;
+  final String? memberSlot;
 
-  CreateInviteResponse copyWith({String? sasSecret}) {
+  CreateInviteResponse copyWith({String? sasSecret, String? memberSlot}) {
     return CreateInviteResponse(
       coupleId: coupleId,
       deviceId: deviceId,
       inviteToken: inviteToken,
       expiresAt: expiresAt,
       sasSecret: sasSecret ?? this.sasSecret,
+      memberSlot: memberSlot ?? this.memberSlot,
     );
   }
 }
@@ -118,6 +121,7 @@ class AcceptInviteResponse {
     required this.peerLabel,
     required this.peerAuthPublicKey,
     required this.peerKemPublicKey,
+    this.memberSlot,
   });
 
   final String coupleId;
@@ -126,6 +130,7 @@ class AcceptInviteResponse {
   final String peerLabel;
   final Uint8List peerAuthPublicKey;
   final Uint8List peerKemPublicKey;
+  final String? memberSlot;
 }
 
 class InviteStatusResponse {
@@ -153,6 +158,7 @@ class DeviceSummary {
     this.revokedAt,
     this.kemPublicKey,
     this.approved = true,
+    this.memberSlot,
   });
 
   final String deviceId;
@@ -162,6 +168,7 @@ class DeviceSummary {
   final DateTime? revokedAt;
   final Uint8List? kemPublicKey;
   final bool approved;
+  final String? memberSlot;
 }
 
 class EnvelopePage {
@@ -279,6 +286,7 @@ class CoupleApiClient {
       deviceId: json['deviceId'] as String,
       inviteToken: json['inviteToken'] as String,
       expiresAt: DateTime.parse(json['expiresAt'] as String).toUtc(),
+      memberSlot: json['memberSlot'] as String?,
     );
   }
 
@@ -304,6 +312,7 @@ class CoupleApiClient {
       peerLabel: json['peerLabel'] as String,
       peerAuthPublicKey: _decodeB64(json['peerAuthPublicKeyB64'] as String),
       peerKemPublicKey: _decodeB64(json['peerKemPublicKeyB64'] as String),
+      memberSlot: json['memberSlot'] as String?,
     );
   }
 
@@ -334,11 +343,15 @@ class CoupleApiClient {
 
   Future<CreateInviteResponse> createEnrollmentInvite({
     required LocalDeviceIdentity identity,
+    String? targetMemberSlot,
   }) async {
     final Object? raw = await _signedRequest(
       method: 'POST',
       pathWithQuery: '/api/v1/pairing/enrollment-invites',
       identity: identity,
+      body: targetMemberSlot != null
+          ? <String, Object?>{'targetMemberSlot': targetMemberSlot}
+          : null,
     );
     final Map<String, Object?> json = raw! as Map<String, Object?>;
     return CreateInviteResponse(
@@ -346,6 +359,7 @@ class CoupleApiClient {
       deviceId: json['deviceId'] as String,
       inviteToken: json['inviteToken'] as String,
       expiresAt: DateTime.parse(json['expiresAt'] as String).toUtc(),
+      memberSlot: json['memberSlot'] as String?,
     );
   }
 
@@ -390,12 +404,16 @@ class CoupleApiClient {
   Future<DeviceSummary> updateMyDeviceLabel({
     required LocalDeviceIdentity identity,
     required String deviceLabel,
+    String? memberSlot,
   }) async {
     final Object? raw = await _signedRequest(
       method: 'PATCH',
       pathWithQuery: '/api/v1/pairing/devices/me',
       identity: identity,
-      body: <String, Object?>{'deviceLabel': deviceLabel},
+      body: <String, Object?>{
+        'deviceLabel': deviceLabel,
+        'memberSlot': ?memberSlot,
+      },
     );
     return _deviceSummaryFromJson(raw! as Map<String, Object?>);
   }
@@ -414,6 +432,7 @@ class CoupleApiClient {
           ? null
           : _decodeB64(kemB64),
       approved: d['approved'] as bool? ?? true,
+      memberSlot: d['memberSlot'] as String?,
     );
   }
 
@@ -507,12 +526,13 @@ class CoupleApiClient {
   Future<EncryptedEnvelope> uploadEnvelope({
     required LocalDeviceIdentity identity,
     required EncryptedEnvelope envelope,
+    String? wakeupHint,
   }) async {
     final Object? raw = await _signedRequest(
       method: 'POST',
       pathWithQuery: '/api/v1/sync/envelopes',
       identity: identity,
-      body: envelope.toUploadJson(),
+      body: envelope.toUploadJson(wakeupHint: wakeupHint),
       timeout: uploadTimeout,
     );
     return EncryptedEnvelope.fromJson(raw! as Map<String, Object?>);

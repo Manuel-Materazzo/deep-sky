@@ -23,5 +23,5 @@ The prototype on branch `proto/sp-01` implements the architecture documented in 
 
 ## Consequences
 
-- **Verified in M1 (`G-1` closure):** Automated tests (`Sp01FcmHttpClientTest`, `Sp01PushIntegrationTest`, `ArchitectureTest`, `11/11` Flutter tests, debug APK build) plus promoter verification of foreground and background notification delivery (`docs/m0-m1-operative-plan.md`).
+- **Verified in M1 (`G-1` closure):** Automated tests (`Sp01FcmHttpClientTest`, `Sp01PushIntegrationTest`, `ArchitectureTest`, `11/11` Flutter tests, debug APK build) plus promoter verification of foreground and background notification delivery (`../plans/m0-m1-operative-plan.md`).
 - **Verified in M2 on physical hardware (`AR-10` frozen, 2026-11-15):** Real-device end-to-end verification completed across foreground, background, task-switcher swipe-dismissed state, post-reboot, and Doze / Battery Saver; runtime `DeepSkyApplication.onCreate()` initialization via `ensureInitializedFromStorage()` delivers localized generic wakeup notifications reliably without `google-services.json`, so Plan B (`PushProvider` -> UnifiedPush / dedicated build) is **not** activated (`AR-10` closed with runtime FCM). As expected under Android OS rules, explicit Settings *Force Stop* suspends delivery until the user reopens the app.

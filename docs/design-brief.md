@@ -87,7 +87,7 @@ The scene cannot be the only form of navigation: minimal, accessible navigation 
 | Onboarding and pairing | F-01 | Invite via link or QR; understandable by non-technical users; no server jargon |
 | Home / house | F-02 | Conveys at a glance: next meetup, recent mood, latest drawing |
 | Send a "thinking of you" gesture | F-03 | A few seconds, optional phrase |
-| Mood of the day | F-04 | Always optional; "today I could use..." |
+| Mood of the day | F-04 | Always optional; 6 gender-neutral presets or custom mood (emoji + max 12 chars); no note field (`P-01`) |
 | Turn-based drawing | F-05 | Canvas, simple tools, received drawing, over-drawing, message; designed also for people who can't draw |
 | Countdown | F-06 | List and detail with description, todo, images, comments |
 | Time capsule | F-07 | Creation, sealing, waiting, **opening ceremony** |
@@ -154,7 +154,6 @@ All visual assets (pet, avatars, objects, backgrounds) will be **generated with 
 | :-- | :-- |
 | "I left you a drawing." | "You haven't replied in two days!" |
 | "You have a thought arriving." (generic notification) | Intimate content on the lock screen |
-| "So good to see you again, the home was waiting for you." | "You lost your streak of days." |
 | "If you feel like it, share how it went." | "Explain why you feel this way." |
 
 ## 11. Motion, Sound, Haptics

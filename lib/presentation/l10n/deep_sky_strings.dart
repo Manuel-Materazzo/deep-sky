@@ -477,7 +477,7 @@ class DeepSkyStrings {
       ? 'Questo codice è incompleto: incolla l\'intero link d\'invito o il codice completo ricevuto dal partner, oppure scansiona il QR.'
       : 'This invite code is incomplete: paste the full invite link or full pairing code from your partner, or scan the QR.';
 
-  // S3-2 Home, Dual-State Thinking of You, Welcome Back & Content Packs (`S2-D05`, `S2-D07`, `S2-D09`)
+  // S3-2 Home, Dual-State Thinking of You & Content Packs (`S2-D05`, `S2-D09`)
   String get partnerFallbackName => isIt ? 'Il tuo partner' : 'Your partner';
 
   String partnerThoughtOfYouTitle(String partnerName) =>
@@ -551,9 +551,161 @@ class DeepSkyStrings {
   String get thoughtHistorySilentBadge =>
       isIt ? 'Pensiero silenzioso' : 'Silent thought';
 
-  String get thoughtHistorySilentCaption => isIt
-      ? 'Nessun testo, un tocco rapido sulla lampada accanto al divano.'
-      : 'No text, a quick tap on the lamp by the couch.';
+  String get thoughtHistorySilentCaption =>
+      isIt ? 'Luce accesa senza parole' : 'Light left on without words';
+
+  String get thoughtHistoryTimelineHint =>
+      isIt ? 'cronologia gesti' : 'gesture history';
+
+  String thoughtHistorySilentRunTitle(int count) => isIt
+      ? '$count pensieri silenziosi scambiati'
+      : '$count silent thoughts shared';
+
+  String thoughtHistorySilentRunSubtitle(String earliest, String latest) {
+    if (earliest == latest) {
+      return isIt
+          ? 'alle $earliest · tocchi di lampada'
+          : 'at $earliest · lamp taps';
+    }
+    return isIt
+        ? 'tra le $earliest e le $latest · tocchi di lampada'
+        : 'between $earliest and $latest · lamp taps';
+  }
+
+  String thoughtHistorySilentRunBadge(int count) =>
+      isIt ? '$count tocchi di luce ✨' : '$count touches of light ✨';
+
+  // S3-3 Lamp ThoughtComposerSheet, Per-Partner Identity, Quiet Hours & Home Update Banner (`S2-D10`, `S3-D03`..`S3-D06`)
+  String get thoughtComposerCalmTitle =>
+      isIt ? 'Lascia una piccola luce accesa' : 'Leave a gentle light on';
+
+  String thoughtComposerReplyTitle(String partnerName) => isIt
+      ? 'Rimanda la luce a $partnerName'
+      : 'Send a light back to $partnerName';
+
+  String get thoughtComposerSubtitle => isIt
+      ? 'Un tocco veloce o una breve nota: senza fretta e senza obbligo di risposta.'
+      : 'A quick touch or a short note: no rush and no obligation to reply.';
+
+  List<String> get thoughtComposerPrompts => isIt
+      ? const <String>[
+          'Ti penso proprio adesso',
+          'Spero che la giornata vada bene',
+          'Vorrei abbracciarti',
+        ]
+      : const <String>[
+          'Thinking of you right now',
+          'Hope your day is going well',
+          'Wish I could hug you',
+        ];
+
+  String get thoughtComposerSendButton =>
+      isIt ? 'Invia pensiero' : 'Send thought';
+
+  String get thoughtComposerOfflineHint => isIt
+      ? 'Sei offline · Riprova appena torna la connessione'
+      : 'You\'re offline · Try again as soon as connection returns';
+
+  String get enrollmentTargetTitle =>
+      isIt ? 'Di chi è il nuovo telefono?' : 'Whose phone is this?';
+
+  String get enrollmentTargetMyPhone => isIt ? 'Il mio telefono' : 'My phone';
+
+  String enrollmentTargetPartnerPhone(String partnerName) =>
+      isIt ? 'Telefono di $partnerName' : '$partnerName\'s phone';
+
+  String get spaceSetupSlotTitle => isIt
+      ? 'Quale di voi due sta usando questo telefono?'
+      : 'Which one of you is this phone?';
+
+  String get spaceSetupSlotSubtitle => isIt
+      ? 'Serve per riconoscere i tuoi pensieri e non suonare sui tuoi stessi telefoni.'
+      : 'Helps keep your shared thought history accurate across your devices.';
+
+  String spaceSetupSlotOption(String label, String slot) {
+    final String clean = label.trim();
+    if (clean.isNotEmpty) {
+      return clean;
+    }
+    return isIt ? 'Partner $slot' : 'Partner $slot';
+  }
+
+  String get memberSlotFallbackTitle =>
+      isIt ? 'Conferma chi usa questo telefono' : 'Confirm whose phone this is';
+
+  String get memberSlotFallbackBody => isIt
+      ? 'Scegli il tuo profilo per mantenere accurato lo storico dei pensieri.'
+      : 'Pick your profile so shared thought history stays accurate.';
+
+  // Slot correction path (`R34-02`, `IR-02`, `ADR-0013`): calm, no urgency (`P-02`, `V-08`).
+  String settingsMemberSlotTitle(String name) {
+    final String who = name.trim().isEmpty
+        ? (isIt ? 'te' : 'you')
+        : name.trim();
+    return isIt ? 'Questo telefono è di $who' : 'This phone belongs to $who';
+  }
+
+  String get settingsMemberSlotSubtitle => isIt
+      ? 'Serve per riconoscere i tuoi pensieri e per non far suonare i tuoi stessi telefoni.'
+      : 'Helps recognise your own thoughts and keeps your own phones quiet.';
+
+  String get settingsMemberSlotChangeButton => isIt ? 'Cambia' : 'Change';
+
+  String get memberSlotChooserTitle =>
+      isIt ? 'Di chi è questo telefono?' : 'Whose phone is this?';
+
+  String get memberSlotChooserContinue => isIt ? 'Continua' : 'Continue';
+
+  String memberSlotConfirmTitle(String name) {
+    final String who = name.trim().isEmpty
+        ? (isIt ? 'questa persona' : 'this person')
+        : name.trim();
+    return isIt ? 'Questo telefono è di $who?' : 'Is this phone $who\'s?';
+  }
+
+  String get memberSlotConfirmBody => isIt
+      ? 'Se scegli la persona sbagliata, i pensieri e gli umori inviati da questo telefono risulteranno dell\'altra persona e le notifiche tra voi due smetteranno di arrivare. Puoi sempre tornare indietro da qui.'
+      : 'If you pick the wrong person, what this phone sends will appear as theirs and notifications between you two will stop arriving. You can always switch back from here.';
+
+  String get memberSlotConfirmButton => isIt ? 'Conferma' : 'Confirm';
+
+  String memberSlotChangedNotice(String name) {
+    final String who = name.trim();
+    if (who.isEmpty) {
+      return isIt ? 'Fatto. Profilo aggiornato.' : 'Done. Profile updated.';
+    }
+    return isIt
+        ? 'Fatto. Questo telefono ora è di $who.'
+        : 'Done. This phone now belongs to $who.';
+  }
+
+  String memberSlotConflictWarning(String name) => isIt
+      ? '$name usa già questo profilo su un altro telefono. Se non sei tu, scegli l\'altro.'
+      : '$name already uses this profile on another phone. If that is not you, pick the other one.';
+
+  String get settingsQuietHoursTitle => isIt ? 'Ore di quiete' : 'Quiet hours';
+
+  String get settingsQuietHoursSubtitle => isIt
+      ? 'Durante queste ore gli avvisi arrivano in silenzio, senza suono né vibrazione.'
+      : 'During these hours notifications arrive silently, without sound or vibration.';
+
+  String get settingsQuietHoursStartLabel => isIt ? 'Inizio' : 'Start';
+
+  String get settingsQuietHoursEndLabel => isIt ? 'Fine' : 'End';
+
+  String homeUpdateBannerTitle(String versionName) => isIt
+      ? 'Aggiornamento disponibile · v$versionName'
+      : 'Update available · v$versionName';
+
+  String homeUpdateBannerSubtitle(String channelLabel) => isIt
+      ? 'Canale $channelLabel · Installazione solo su tua conferma'
+      : '$channelLabel channel · Installs only when you confirm';
+
+  String get homeUpdateBannerAction => isIt ? 'Aggiorna' : 'Update';
+
+  String get homeUpdateBannerDismissTooltip => isIt
+      ? 'Nascondi fino alla prossima versione'
+      : 'Dismiss until next version';
 
   String get thoughtHistoryEmptyTitle =>
       isIt ? 'Nessun pensiero ancora' : 'No thoughts yet';
@@ -599,16 +751,6 @@ class DeepSkyStrings {
         : '$month ${localDate.day}';
     return localDate.year == nowLocal.year ? base : '$base ${localDate.year}';
   }
-
-  String get welcomeBackTitle => isIt
-      ? 'Che bello rivederti, la casa ti aspettava.'
-      : 'Welcome back, home was waiting for you.';
-
-  String get welcomeBackSubtitle => isIt
-      ? 'Tutto è rimasto com\'era, senza fretta.'
-      : 'Everything stayed just as you left it, no rush.';
-
-  String get dismissWelcomeBackTooltip => isIt ? 'Chiudi' : 'Dismiss';
 
   String get skyPreferenceLabel =>
       isIt ? 'Cielo e luce della casa' : 'Home sky & atmosphere';
@@ -707,4 +849,87 @@ class DeepSkyStrings {
   String get keysDeliveredNotice => isIt
       ? 'Chiavi inviate in modo cifrato. Ora completa la ricezione sull\'altro telefono.'
       : 'Keys delivered in encrypted form. Now finish receiving on the other phone.';
+
+  // S3-4 Mood of the day (`F-04`, `SL-03`, `S4-D01`, `S4-D02`, `V-12`)
+  String get moodSheetTitle => isIt ? 'La tua giornata' : 'Your day';
+
+  String get moodSheetHeadline =>
+      isIt ? 'Come ti senti oggi?' : 'How are you feeling today?';
+
+  String get moodSectionEyebrow => isIt ? 'IL TUO STATO D\'ANIMO' : 'YOUR MOOD';
+
+  String get moodSectionTapHint =>
+      isIt ? 'tocca per scegliere' : 'tap to choose';
+
+  String get moodCustomCardTitle =>
+      isIt ? 'Stato d\'animo su misura' : 'Custom mood';
+
+  String get moodCustomMaxHint => isIt ? 'max 12 car.' : 'max 12 chars';
+
+  String get moodCustomInputHint =>
+      isIt ? 'Scrivi il tuo mood...' : 'Write your mood...';
+
+  String get moodCustomEmojiTooltip => isIt ? 'Scegli emoji' : 'Choose emoji';
+
+  String get moodCustomEmojiKeyboardHint => isIt
+      ? 'Usa la tastiera per qualsiasi emoji, oppure scegline una qui:'
+      : 'Use your keyboard for any emoji, or pick one below:';
+
+  String get moodCustomEmptyError => isIt
+      ? 'Scrivi un breve stato d\'animo oppure scegli una scheda.'
+      : 'Write a short mood or choose a card.';
+
+  String moodPartnerEchoLabel(
+    String partnerName,
+    String moodLabel,
+    String emoji,
+  ) => isIt
+      ? '$partnerName oggi: $moodLabel $emoji'
+      : '$partnerName today: $moodLabel $emoji';
+
+  String moodRelativeTime(Duration elapsed) {
+    final Duration safe = elapsed.isNegative ? Duration.zero : elapsed;
+    if (safe.inMinutes < 1) {
+      return isIt ? 'Poco fa' : 'Just now';
+    }
+    if (safe.inMinutes < 60) {
+      return isIt ? '${safe.inMinutes}m fa' : '${safe.inMinutes}m ago';
+    }
+    return isIt ? '${safe.inHours}h fa' : '${safe.inHours}h ago';
+  }
+
+  String get moodSaveButton =>
+      isIt ? 'Lascia questo stato nella Casa' : 'Leave this mood in our Home';
+
+  String get moodSaveConfirmLabel => isIt
+      ? 'Custodito nella vostra Casa... 💫'
+      : 'Kept gently in your Home... 💫';
+
+  String get moodSkipButton => isIt
+      ? 'Non oggi, voglio solo stare insieme'
+      : 'Not today, just being here';
+
+  String get moodOfflineHint => isIt
+      ? 'Sei offline · Riprova appena torna la connessione'
+      : 'You\'re offline · Try again as soon as connection returns';
+
+  String get moodBarPromptEmpty =>
+      isIt ? 'Come ti senti oggi?' : 'How are you feeling today?';
+
+  String get moodBarActionChoose =>
+      isIt ? 'Tocca per scegliere' : 'Tap to share';
+
+  String get moodBarActionForYours =>
+      isIt ? 'Tocca per il tuo' : 'Tap for yours';
+
+  String get moodBarSelfTodayPrefix => isIt ? 'Oggi:' : 'Today:';
+
+  String get moodBarSelfCompactPrefix => isIt ? 'Tu:' : 'You:';
+
+  String get moodBarActionUpdate =>
+      isIt ? 'Tocca per aggiornare' : 'Tap to update';
+
+  String get moodBarSemanticsLabel => isIt
+      ? 'Stato d\'animo di oggi, tocca per condividere o aggiornare come ti senti'
+      : 'Mood of the day, tap to share or update how you feel';
 }

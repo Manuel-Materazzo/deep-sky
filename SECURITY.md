@@ -18,7 +18,7 @@ In Deep Sky, privacy and security are verifiable requirements (`P-06`, `S-01`–
 
 ## Supported Versions
 
-Deep Sky is currently in pre-release foundation milestones (`M0`/`M1`). Security fixes are applied directly to `master`. Do **not** use Deep Sky for real personal data until `M2` (`G-2`, `PD-05`) and independent review (`G-5`) are completed according to the [Development Plan](docs/development-plan.md).
+Deep Sky is currently in pre-release foundation milestones (`M0`/`M1`). Security fixes are applied directly to `master`. Do **not** use Deep Sky for real personal data until `M2` (`G-2`, `PD-05`) and independent review (`G-5`) are completed according to the [Development Plan](docs/plans/development-plan.md).
 
 ## Reporting a Vulnerability
 

@@ -35,6 +35,9 @@ public class DeviceEntity {
 	@Column(name = "enrolled_via", nullable = false, length = 32)
 	private String enrolledVia;
 
+	@Column(name = "member_slot", length = 1)
+	private String memberSlot;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.vectevo.deep_sky_server.config.PublicEndpointRateLimiter;
 import com.vectevo.deep_sky_server.config.PublicEndpointRateLimiter.RouteGroup;
-import com.vectevo.deep_sky_server.push.PushService;
+import com.vectevo.deep_sky_server.shared.WakeupKeys;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +39,6 @@ class PairingHardeningUnitTest {
 
 	@Test
 	void pushServiceSupportsPairingRequestWakeupKey() {
-		assertThat(PushService.SUPPORTED_KEYS).contains("wakeup.pairing_request");
+		assertThat(WakeupKeys.SUPPORTED_KEYS).contains("wakeup.pairing_request");
 	}
 }

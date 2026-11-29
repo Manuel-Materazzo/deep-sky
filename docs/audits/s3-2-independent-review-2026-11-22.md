@@ -9,10 +9,10 @@
 
 **Reviewed (read in full):**
 
-- Client: `lib/data/content_pack_service.dart`, the content-pack, boot and local-state parts of `lib/presentation/deep_sky_controller.dart`, `lib/presentation/deep_sky_app.dart` (boot counter reset), `lib/presentation/screens/home_shell_page.dart` (first-frame hook), `lib/scene/local_scene_view_state.dart`, `lib/scene/couple_room_snapshot.dart`, `lib/scene/scene_state_mapper.dart`, `lib/scene/hybrid_scene_canvas.dart` (image providers, eviction), `lib/presentation/widgets/thought_history_sheet.dart`, `lib/main.dart`.
+- Client: `../../lib/data/content_pack_service.dart`, the content-pack, boot and local-state parts of `lib/presentation/deep_sky_controller.dart`, `lib/presentation/deep_sky_app.dart` (boot counter reset), `lib/presentation/screens/home_shell_page.dart` (first-frame hook), `lib/scene/local_scene_view_state.dart`, `lib/scene/couple_room_snapshot.dart`, `lib/scene/scene_state_mapper.dart`, `lib/scene/hybrid_scene_canvas.dart` (image providers, eviction), `lib/presentation/widgets/thought_history_sheet.dart`, `lib/main.dart`.
 - Server: `content/ContentPackStore.java`, `content/ContentPackController.java`, `content/ContentPackConfig.java`.
-- Deploy/docs: `deploy/Caddyfile` (log filter), `deploy/.env.example`, `deploy/docker-compose.yml`, `docs/content-pack-contract.md`, `docs/scene-state-contract.md`, `docs/key-custody.md`.
-- Grep sweep for `lastSeen*`, `lastOpened*`, `LocalSceneViewState`, `CoupleRoomSnapshot` across `lib/` and `android/app/src/main`, and for logging calls (`print`, `debugPrint`, `developer.log`) in `lib/`.
+- Deploy/docs: `../../deploy/Caddyfile` (log filter), `deploy/.env.example`, `deploy/docker-compose.yml`, `docs/content-pack-contract.md`, `docs/scene-state-contract.md`, `docs/key-custody.md`.
+- Grep sweep for `lastSeen*`, `lastOpened*`, `LocalSceneViewState`, `CoupleRoomSnapshot` across `../../lib` and `android/app/src/main`, and for logging calls (`print`, `debugPrint`, `developer.log`) in `lib/`.
 
 **Executed:**
 
@@ -21,7 +21,7 @@
 | `flutter test test/security/content_pack_security_test.dart test/scene test/domain/scene_manifest_parser_test.dart` | 17/17 passed |
 | `mvnw test -Dtest=ContentPackStoreAndControllerTest,DeepSkyPropertiesValidationTest` | 5/5 + 4/4 passed |
 | Temporary probe tests written by the reviewer (deleted after use, not committed) | reproduced `IR-01` and `IR-02` (section 4) |
-| SHA-256 of the embedded content/update public key (SPKI DER) | `b6bc0deb…299292`, matches `docs/key-custody.md` |
+| SHA-256 of the embedded content/update public key (SPKI DER) | `b6bc0deb…299292`, matches `../key-custody.md` |
 
 **Not reviewed:** `scripts/*.py` and `ImagePackTool.java` beyond the signing entry point, `SceneManifestParser` internals, the `ADR-0007` physical measurements (`S2-QA-01`, still open), and golden image content.
 
@@ -30,21 +30,21 @@
 | `S2-SEC-01` check | Verdict | Evidence |
 | :-- | :-- | :-- |
 | Ed25519 (with `keyId` selection) checked on raw bytes **before** any JSON parsing | **Pass** | `verifyAndParseChecksums` (`content_pack_service.dart:126-150`): `.sig` envelope parsed, key looked up, `ed25519.verify` on raw bytes, and `jsonDecode` only after that. The payload `keyId` is then bound to the envelope `keyId` (`:182`). The server mirrors this order (`ContentPackStore.java:166-177`). |
-| Automated rejection of unknown `keyId`, invalid signature, tampered checksums, PNG hash mismatch, `../`, downgrade, unsupported `minAppProtocol`, and rollback after `>= 2` failed boots | **Pass** | Covered by `content_pack_security_test.dart` (ran green). Code paths confirmed: path guard `isSafeRelativePath` on both sides plus server symlink-escape check (`ContentPackStore.java:261-277`), streaming size cap (`:664-675`), blob cache re-hashed on reuse (`:632-638`), anti-downgrade persisted in `maxSeenVersion`. See `IR-03` for a limit of the rollback guard. |
-| `lastSeenEventSeq` and `lastOpenedAtLocal` never leave the device | **Pass** (independent) | They are only read or written in `LocalSceneViewStateStore` (secure storage, `allowBackup="false"`), `SceneStateMapper` (local derivation), and the controller. There are no references in `couple_api_client.dart`, `pairing_and_sync_repository.dart`, `push_api_client.dart`, `e2ee_models.dart`, or the Kotlin sources. The *Thinking of you* payload is only `{note?}` (`deep_sky_controller.dart:1415-1417`). `CoupleRoomSnapshot` is never serialized to the network (built only inside `SceneStateMapper`). There are no logging calls in `lib/`. See `IR-07` for a behavioural residual and section 5 for the test gap. |
+| Automated rejection of unknown `keyId`, invalid signature, tampered checksums, PNG hash mismatch, `../..`, downgrade, unsupported `minAppProtocol`, and rollback after `>= 2` failed boots | **Pass** | Covered by `content_pack_security_test.dart` (ran green). Code paths confirmed: path guard `isSafeRelativePath` on both sides plus server symlink-escape check (`ContentPackStore.java:261-277`), streaming size cap (`:664-675`), blob cache re-hashed on reuse (`:632-638`), anti-downgrade persisted in `maxSeenVersion`. See `IR-03` for a limit of the rollback guard. |
+| `lastSeenEventSeq` and `lastOpenedAtLocal` never leave the device | **Pass** (independent) | They are only read or written in `LocalSceneViewStateStore` (secure storage, `allowBackup="false"`), `SceneStateMapper` (local derivation), and the controller. There are no references in `couple_api_client.dart`, `pairing_and_sync_repository.dart`, `push_api_client.dart`, `e2ee_models.dart`, or the Kotlin sources. The *Thinking of you* payload is only `{note?}` (`deep_sky_controller.dart:1415-1417`). `CoupleRoomSnapshot` is never serialized to the network (built only inside `SceneStateMapper`). There are no logging calls in `../../lib`. See `IR-07` for a behavioural residual and section 5 for the test gap. |
 
 ## 3. Findings
 
 | ID | Severity | Status | Finding |
 | :-- | :-- | :-- | :-- |
 | IR-01 | Medium | Fixed (`packIdMismatch`; tests `IR-01: …` in `content_pack_security_test.dart`) | Pack identity (`packId`) is not pinned on the client, so a foreign pack is accepted and corrupts the anti-downgrade floor |
-| IR-02 | Medium | Deferred to `S3-3` design (sponsor, 2026-11-22; `m3-operative-plan.md` ch. 7) | *Thinking of you* authorship is device-based: after a phone replacement (`F-20`), the user's own thoughts are shown as the partner's |
+| IR-02 | Medium | Deferred to `S3-3` design (sponsor, 2026-11-22; `../plans/m3-operative-plan.md` ch. 7) | *Thinking of you* authorship is device-based: after a phone replacement (`F-20`), the user's own thoughts are shown as the partner's |
 | IR-03 | Low | Fixed (`HybridSceneCanvas.onActiveLayersResolved`; tests `IR-03: …` in `s3_2_home_and_scene_test.dart`) | The "last known good pack" guard resets before pack images are decoded, so it cannot catch a broken asset |
-| IR-04 | Low | (a) Excluded (`docs/audit-exclusions.md`); (b) Fixed (`rejectsPackBelowConfiguredMinPackVersionAndKeepsPrevious`) | Server-side defence in depth fails open (a) and does not enforce its own `minPackVersion` (b) |
+| IR-04 | Low | (a) Excluded (`audit-exclusions.md`); (b) Fixed (`rejectsPackBelowConfiguredMinPackVersionAndKeepsPrevious`) | Server-side defence in depth fails open (a) and does not enforce its own `minPackVersion` (b) |
 | IR-05 | Low | Fixed (test group `IR-05: stale ETag is cleared…`) | A stale `ETag` survives a discarded staged pack, so silent updates stall on `304` |
 | IR-06 | Low | Fixed, transitional (`type` optional until published packs are re-signed, rejected if wrong; tests on client and server) | One Ed25519 key and one `keyId` (`v1`) for both APK release manifests and content packs, with no signing context |
-| IR-07 | Info | Documented (`docs/wiki/server-operations.md`) | Behavioural equivalent of "last opened" is visible to the server operator, who is one of the partners |
-| IR-08 | Info | Fixed (`scene-state-contract.md` §1, `key-custody.md` registry) | Documentation drift (`scene-state-contract.md`, `key-custody.md`) |
+| IR-07 | Info | Documented (`../wiki/server-operations.md`) | Behavioural equivalent of "last opened" is visible to the server operator, who is one of the partners |
+| IR-08 | Info | Fixed (`../scene-state-contract.md` §1, `key-custody.md` registry) | Documentation drift (`../scene-state-contract.md`, `key-custody.md`) |
 | IR-09 | Info | Accepted by the sponsor (2026-11-22): the shared total stays | The history sheet shows a total "N thoughts together" counter (`P-02`) |
 | IR-N1..N3 | Nit | Fixed (tests `IR-N1`, `IR-N2`, `IR-N3`; see the `IR-N1` release note in section 8) | See section 3.10 |
 
@@ -54,7 +54,7 @@
 - **Problem:** The client checks that `manifest.packId == checksums.packId`, but never checks that this `packId` is the Home pack (`bundledManifest.packId`, `deep-sky-home-v1`). Any pack signed by a trusted key is accepted as the Home scene. Its version is then written to the single global `maxSeenVersion`.
 - **Reproduced:** A signed pack `some-other-pack` `9.0.0` was served and returned `activatedHotReload` with `packId=some-other-pack`. A legitimate `deep-sky-home-v1` `1.2.0` served afterwards was rejected with `downgradeRejected: Remote pack 1.2.0 < min acceptable 9.0.0`.
 - **Impact:** This needs the signing key, so it is not an external attack. It is a realistic **publishing mistake**: the plan foresees new micro-packs per sprint (`S3-4` mood slot, `S3-5` calendar, …), which may get their own `packId`. One wrong file in `pack_data` would replace the Home scene and block every later Home update on every phone until a reinstall or a Home pack with a higher version than the foreign one. The same signed key also signs APK manifests (`IR-06`), which widens what "trusted" covers.
-- **Fix:** Pass the expected `packId` (from the bundled manifest) into `syncFromServer` and reject on mismatch with a new `ContentPackErrorCode.packIdMismatch` *before* the downgrade check. Also check it in `_loadVerifiedManifestFromDir` at startup. If several packs are planned, key `maxSeenVersion` (and `active`/`previous`/`staged`) by `packId`. Update `content-pack-contract.md` §2.2 step 5.
+- **Fix:** Pass the expected `packId` (from the bundled manifest) into `syncFromServer` and reject on mismatch with a new `ContentPackErrorCode.packIdMismatch` *before* the downgrade check. Also check it in `_loadVerifiedManifestFromDir` at startup. If several packs are planned, key `maxSeenVersion` (and `active`/`previous`/`staged`) by `packId`. Update `../content-pack-contract.md` §2.2 step 5.
 - **Acceptance:** A security test that serves a correctly signed pack with a different `packId` gets `packIdMismatch`, and `maxSeenVersion` is unchanged.
 
 ### IR-02: Authorship is device-based, which breaks after a phone replacement (`F-20`)
@@ -76,18 +76,18 @@
 - **Where:** `home_shell_page.dart:55-60` (`addPostFrameCallback` → `markHomeBootSucceeded`), `hybrid_scene_canvas.dart` (`FileImage` without `errorBuilder`).
 - **Problem:** Image decoding is asynchronous and finishes *after* the first frame. A truncated or undecodable PNG, or an over-sized one that causes memory pressure, fails after the counter has already been reset. A decode error is reported to `FlutterError.onError` and the layer simply renders empty, with no crash. So the realistic failure modes of a bad pack never trigger the automatic rollback. The guard effectively only catches synchronous build errors, which `_loadVerifiedManifestFromDir` already filters out.
 - **Mitigation already present:** The signature and SHA-256 make corruption in transit impossible. What remains is a broken asset that was signed and published, and the manual "Update graphics" button.
-- **Fix:** Mark success only after the active layers have resolved: `precacheImage` the active layers of the visible slot states, then call `markHomeBootSucceeded`. Treat a load error of any active layer as a failed boot (do not reset). Alternatively, document the limit in `content-pack-contract.md` §5.3 so `ADR-0007` field checks cover it.
+- **Fix:** Mark success only after the active layers have resolved: `precacheImage` the active layers of the visible slot states, then call `markHomeBootSucceeded`. Treat a load error of any active layer as a failed boot (do not reset). Alternatively, document the limit in `../content-pack-contract.md` §5.3 so `ADR-0007` field checks cover it.
 
 ### IR-04: Server-side defence in depth fails open
 
-> **Sponsor decision (2026-11-22):** part (a), optional signature verification on the server, is accepted and recorded in `docs/audit-exclusions.md`. Only part (b) is to be fixed.
+> **Sponsor decision (2026-11-22):** part (a), optional signature verification on the server, is accepted and recorded in `audit-exclusions.md`. Only part (b) is to be fixed.
 
 - **Where:** `ContentPackStore.java:68-72` and `:169-175`, `deploy/.env.example:16-17`.
 - **Problem:**
   1. When `DEEPSKY_CONTENT_TRUSTED_KEY_V1/V2` are blank (the `.env.example` default), signature verification is silently skipped (only a `WARN` at startup).
   2. The server never compares the loaded `packVersion` with its own advertised `minPackVersion`. Publishing a pack below it makes every client fail with `downgradeRejected`.
 - **Impact:** Client security is unaffected (`G5-07`, the client is the anchor). This is about catching publishing errors, which is the purpose stated in `S2-CTR-01`.
-- **Fix:** Reject packs with `packVersion < minPackVersion` in `loadAndVerify`. Pre-fill `DEEPSKY_CONTENT_TRUSTED_KEY_V1` in `.env.example` with the public key from `key-custody.md`, or refuse to load packs when `DEEPSKY_CONTENT_PACKS_DIR` is set and no key is configured, unless an explicit opt-out is set.
+- **Fix:** Reject packs with `packVersion < minPackVersion` in `loadAndVerify`. Pre-fill `DEEPSKY_CONTENT_TRUSTED_KEY_V1` in `.env.example` with the public key from `../key-custody.md`, or refuse to load packs when `DEEPSKY_CONTENT_PACKS_DIR` is set and no key is configured, unless an explicit opt-out is set.
 
 ### IR-05: A stale `ETag` survives a discarded staged pack
 
@@ -97,7 +97,7 @@
 
 ### IR-06: One signing key for two protocols, with no signing context
 
-- **Where:** `deep_sky_controller.dart:86-96` (content key `v1` = `trustedUpdatePublicKeyB64`), `docs/key-custody.md` §2.
+- **Where:** `deep_sky_controller.dart:86-96` (content key `v1` = `trustedUpdatePublicKeyB64`), `../key-custody.md` §2.
 - **Problem:** This is documented as intentional, but the signed bytes carry no domain separator. Today a cross-protocol replay is not practical, because the APK manifest and `pack-checksums.json` schemas have no overlapping required fields. Every new signed JSON format added later (more pack types, `S3-x` content) increases the risk.
 - **Fix (cheap now, expensive after more formats):** Add a `"type": "deep-sky/pack-checksums"` field (or sign `context || bytes`) and require it on the client, and use a distinct `keyId` namespace for content (`content-v1`). This changes the format, so it needs `PD-19` handling: accept both during one release, then require the new form.
 
@@ -107,8 +107,8 @@ The field-level guarantee holds (section 2). However, each app start and resume 
 
 ### IR-08: Documentation drift (Info)
 
-- `docs/scene-state-contract.md` §1 calls `CoupleRoomSnapshot` "shared, E2EE encrypted on the server". In the code it is never uploaded: it is derived locally from envelopes. Reword the section, so that nobody later starts syncing it believing that was the design.
-- `docs/key-custody.md` fingerprint registry still says *Pending offline generation* for the Ed25519 key, but that key is embedded in the app (fingerprint verified identical). Update the status.
+- `../scene-state-contract.md` §1 calls `CoupleRoomSnapshot` "shared, E2EE encrypted on the server". In the code it is never uploaded: it is derived locally from envelopes. Reword the section, so that nobody later starts syncing it believing that was the design.
+- `../key-custody.md` fingerprint registry still says *Pending offline generation* for the Ed25519 key, but that key is embedded in the app (fingerprint verified identical). Update the status.
 
 ### IR-09: History sheet shows a total counter (Info, `P-02`, sponsor decision)
 
@@ -124,7 +124,7 @@ The field-level guarantee holds (section 2). However, each app start and resume 
 
 ## 4. Reproduction notes
 
-The reviewer added a throwaway test file under `test/security/`, ran it, and deleted it. The working tree is clean. Both probes reused the helpers in `content_pack_security_test.dart`:
+The reviewer added a throwaway test file under `../../test/security`, ran it, and deleted it. The working tree is clean. Both probes reused the helpers in `content_pack_security_test.dart`:
 
 - **IR-01:** sign `some-other-pack` `9.0.0` with the trusted key, `syncFromServer(manualForce: true)`, then serve `deep-sky-home-v1` `1.2.0`. Result: `activatedHotReload`, then `downgradeRejected`.
 - **IR-02:** `SceneStateMapper().derive(events: [thought by dev-me-OLD, 30 min ago], localDeviceId: 'dev-me-NEW')`. Result: `unseenPartnerThought != null`, `floorLampLit == true`.
@@ -146,7 +146,7 @@ The privacy test (`content_pack_security_test.dart:525`) only checks the snapsho
 
 ## 7. Plan updates (applied 2026-11-22)
 
-- `S2-SEC-01` third check ticked in `m3-operative-plan.md`, citing this report. A follow-up item tracks the fixes.
+- `S2-SEC-01` third check ticked in `../plans/m3-operative-plan.md`, citing this report. A follow-up item tracks the fixes.
 - `IR-01` noted as a precondition for the first micro-pack with a new `packId` (`S3-4` row). `IR-02` added to the `S3-3` design row.
 - `IR-09` accepted by the sponsor.
 
@@ -157,10 +157,10 @@ The fixes were implemented by a separate agent and re-verified by the reviewer o
 - `flutter analyze`: no issues.
 - `flutter test` (full suite, goldens included): 113 passed, no golden files changed.
 - `server/ ./mvnw test`: 47 run, 0 failures, 0 errors, 0 skipped.
-- `docs/content-pack-contract.md` bumped to v1.1 to match.
+- `../content-pack-contract.md` bumped to v1.1 to match.
 - Section 5 gap closed by the test `Review section 5 / P-07 / S-05: initialize -> replyToPartnerThought / sendThinkingOfYou never put … on the wire`. It also decrypts the uploaded envelopes.
 
 **Release notes:**
 
-- **`IR-N1`:** client and server now require the `keyId:base64` `.sig` envelope. `scripts/sign_content.py` has always produced it, but check the live `pack-checksums.json.sig` on the server's `pack_data` volume before releasing this APK.
+- **`IR-N1`:** client and server now require the `keyId:base64` `.sig` envelope. `../../scripts/sign_content.py` has always produced it, but check the live `pack-checksums.json.sig` on the server's `pack_data` volume before releasing this APK.
 - **`IR-06`:** re-sign the published packs with `sign_content.py` (it now emits `type`) at the next publish. Then make `type` mandatory in a later release.

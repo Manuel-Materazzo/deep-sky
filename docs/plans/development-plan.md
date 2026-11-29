@@ -28,13 +28,13 @@
 | **Sponsor** | Product owner: priorities, gate approvals, testing with partner | **\[Decided\]** decisions |
 | **Designer** | Identity, design system, screens, assets, scene manifest | Design Brief, deliverables DS-1 … DS-6 |
 | **Architect** | Technical coherence, contracts between components, decision records | Architecture document, API and format contracts |
-| **Backend developer** | APIs, database, push, packs | `server/` folder |
+| **Backend developer** | APIs, database, push, packs | `../../server` folder |
 | **Client developer** | Flutter app, scene, synchronization, client-side encryption | `app/` folder |
 | **Native Android developer** | Widget, APK installer, runtime Firebase, keystore | Kotlin code in `app/android/` |
 | **QA and testing** | Test strategy, automation, real-device testing | Test folder and acceptance criteria |
 | **Security reviewer** | Review of encryption, protocols, update supply chain | Review reports |
-| **Release and infrastructure** | CI, multi-arch images, signing, releases, backups | `deploy/`, pipelines |
-| **Technical writer** | Self-hosting guide, release notes, user documentation | `docs/` |
+| **Release and infrastructure** | CI, multi-arch images, signing, releases, backups | `../../deploy`, pipelines |
+| **Technical writer** | Self-hosting guide, release notes, user documentation | `..` |
 
 One agent can cover multiple roles, but security review and QA are not performed by whoever wrote the code they verify.
 
@@ -48,7 +48,7 @@ One agent can cover multiple roles, but security review and QA are not performed
 
 ### 2.3 Repository and Workflow
 
-**\[Proposal\]** Monorepo with `app/`, `server/`, `content/` (manifests, packs, assets), `deploy/`, `docs/` (documents and `docs/adr/`). Development with short-lived branches and pull requests; CI must be green to merge; conventional commit messages; board and issues on GitHub.
+**\[Proposal\]** Monorepo with `app/`, `../../server`, `content/` (manifests, packs, assets), `deploy/`, `docs/` (documents and `docs/adr/`). Development with short-lived branches and pull requests; CI must be green to merge; conventional commit messages; board and issues on GitHub.
 
 ### 2.4 Definition of Ready and Done
 

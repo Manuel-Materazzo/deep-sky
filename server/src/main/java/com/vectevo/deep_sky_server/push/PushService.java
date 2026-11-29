@@ -3,7 +3,9 @@ package com.vectevo.deep_sky_server.push;
 import com.vectevo.deep_sky_server.push.PushDtos.ClientConfig;
 import com.vectevo.deep_sky_server.push.PushDtos.TokenStatus;
 import com.vectevo.deep_sky_server.push.PushDtos.WakeupOutcome;
+import com.vectevo.deep_sky_server.shared.DeviceMemberSlotLookup;
 import com.vectevo.deep_sky_server.shared.PartnerWakeupRequestedEvent;
+import com.vectevo.deep_sky_server.shared.WakeupKeys;
 import com.vectevo.deep_sky_server.shared.RateLimitExceededException;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,7 +30,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Runtime push configuration, authenticated FCM token persistence, revocation cleanup,
- * throttled client wakeups, and post-commit partner wakeups (`SP-01`, `PR-M2-03`, `S-02`, `CA-07`, `CA-09`).
+ * throttled client wakeups, and post-commit partner wakeups (`SP-01`, `PR-M2-03`, `S-02`, `CA-07`, `CA-09`, `ADR-0013`).
  */
 @Service
 public class PushService {
@@ -37,27 +39,13 @@ public class PushService {
 	private static final long WAKEUP_WINDOW_MILLIS = 60_000L;
 	private static final int MAX_TRACKED_WAKEUP_DEVICES = 10_000;
 
-	public static final Set<String> CLIENT_TRIGGERABLE_KEYS = Set.of(
-			"wakeup.generic",
-			"wakeup.thinking_of_you",
-			"wakeup.new_moment",
-			"wakeup.capsule_ready",
-			"wakeup.daily_prompt");
-
-	public static final Set<String> SUPPORTED_KEYS = Set.of(
-			"wakeup.generic",
-			"wakeup.thinking_of_you",
-			"wakeup.new_moment",
-			"wakeup.capsule_ready",
-			"wakeup.daily_prompt",
-			"wakeup.pairing_request");
-
 	private final PushConfig config;
 	private final PushRegistrationRepository repository;
 	private final PushProvider pushProvider;
 	private final Clock clock;
 	private final int clientWakeupMaxPerMinute;
 	private final ApplicationEventPublisher eventPublisher;
+	private final DeviceMemberSlotLookup memberSlotLookup;
 	private final Map<UUID, Deque<Long>> clientWakeupWindows = new ConcurrentHashMap<>();
 
 	@Autowired
@@ -67,12 +55,14 @@ public class PushService {
 			PushProvider pushProvider,
 			Clock clock,
 			ApplicationEventPublisher eventPublisher,
+			Optional<DeviceMemberSlotLookup> memberSlotLookup,
 			@Value("${deepsky.push.client-wakeup-max-per-minute:5}") int clientWakeupMaxPerMinute) {
 		this.config = config;
 		this.repository = repository;
 		this.pushProvider = pushProvider;
 		this.clock = clock;
 		this.eventPublisher = eventPublisher;
+		this.memberSlotLookup = memberSlotLookup != null ? memberSlotLookup.orElse(null) : null;
 		this.clientWakeupMaxPerMinute = Math.max(1, clientWakeupMaxPerMinute);
 	}
 
@@ -81,8 +71,36 @@ public class PushService {
 			PushRegistrationRepository repository,
 			PushProvider pushProvider,
 			Clock clock,
+			ApplicationEventPublisher eventPublisher,
+			DeviceMemberSlotLookup memberSlotLookup,
 			int clientWakeupMaxPerMinute) {
-		this(config, repository, pushProvider, clock, null, clientWakeupMaxPerMinute);
+		this(
+				config,
+				repository,
+				pushProvider,
+				clock,
+				eventPublisher,
+				Optional.ofNullable(memberSlotLookup),
+				clientWakeupMaxPerMinute);
+	}
+
+	public PushService(
+			PushConfig config,
+			PushRegistrationRepository repository,
+			PushProvider pushProvider,
+			Clock clock,
+			ApplicationEventPublisher eventPublisher,
+			int clientWakeupMaxPerMinute) {
+		this(config, repository, pushProvider, clock, eventPublisher, Optional.empty(), clientWakeupMaxPerMinute);
+	}
+
+	public PushService(
+			PushConfig config,
+			PushRegistrationRepository repository,
+			PushProvider pushProvider,
+			Clock clock,
+			int clientWakeupMaxPerMinute) {
+		this(config, repository, pushProvider, clock, null, Optional.empty(), clientWakeupMaxPerMinute);
 	}
 
 	public PushService(
@@ -90,7 +108,7 @@ public class PushService {
 			PushRegistrationRepository repository,
 			PushProvider pushProvider,
 			Clock clock) {
-		this(config, repository, pushProvider, clock, null, 5);
+		this(config, repository, pushProvider, clock, null, Optional.empty(), 5);
 	}
 
 	public ClientConfig clientConfig() {
@@ -165,7 +183,7 @@ public class PushService {
 		String key = (localizationKey == null || localizationKey.isBlank())
 				? "wakeup.generic"
 				: localizationKey.trim();
-		if (!CLIENT_TRIGGERABLE_KEYS.contains(key)) {
+		if (!WakeupKeys.CLIENT_TRIGGERABLE_KEYS.contains(key)) {
 			throw new IllegalArgumentException("Unsupported localizationKey: " + key);
 		}
 		consumeClientWakeupQuota(senderDeviceId);
@@ -219,14 +237,29 @@ public class PushService {
 		String key = (localizationKey == null || localizationKey.isBlank())
 				? "wakeup.generic"
 				: localizationKey.trim();
-		if (!SUPPORTED_KEYS.contains(key)) {
+		if (!WakeupKeys.SUPPORTED_KEYS.contains(key)) {
 			throw new IllegalArgumentException("Unsupported localizationKey: " + key);
 		}
 		String senderIdStr = senderDeviceId.toString();
+		Map<UUID, String> memberSlots = memberSlotLookup != null
+				? memberSlotLookup.findMemberSlotsByCoupleId(coupleId)
+				: Map.of();
+		String senderSlot = memberSlots.get(senderDeviceId);
+		// ADR-0013: exclude sender's own secondary phones for gesture wakeups, but keep
+		// wakeup.pairing_request targeting all other devices so self-enrollment always wakes.
+		boolean filterBySlot = senderSlot != null && !"wakeup.pairing_request".equals(key);
+
 		List<PushRegistrationEntity> targets = repository
 				.findAllByCoupleIdOrderByUpdatedAtDesc(coupleId.toString())
 				.stream()
 				.filter(row -> !senderIdStr.equals(row.getDeviceId()))
+				.filter(row -> {
+					if (!filterBySlot) {
+						return true;
+					}
+					String targetSlot = resolveSlot(memberSlots, row.getDeviceId());
+					return targetSlot == null || !senderSlot.equals(targetSlot);
+				})
 				.toList();
 
 		int delivered = 0;
@@ -259,6 +292,17 @@ public class PushService {
 				tok.length(),
 				entity.getUpdatedAt(),
 				entity.getLastWakeupAt());
+	}
+
+	private static String resolveSlot(Map<UUID, String> memberSlots, String deviceId) {
+		if (deviceId == null || memberSlots.isEmpty()) {
+			return null;
+		}
+		try {
+			return memberSlots.get(UUID.fromString(deviceId));
+		} catch (IllegalArgumentException ex) {
+			return null;
+		}
 	}
 
 	private static String orEmpty(String v) {

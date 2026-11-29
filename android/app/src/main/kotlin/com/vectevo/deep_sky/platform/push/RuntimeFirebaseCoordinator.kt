@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -19,6 +20,8 @@ import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
+import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -55,9 +58,16 @@ class RuntimeFirebaseCoordinator(private val context: Context) {
         private const val KEY_LAST_WAKEUP_KEY = "last_wakeup_key"
         private const val KEY_LAST_WAKEUP_TS = "last_wakeup_ts"
         private const val KEY_RECEIVED_COUNT = "received_count"
+        private const val KEY_QUIET_HOURS_ENABLED = "quiet_hours_enabled"
+        private const val KEY_QUIET_HOURS_START_MIN = "quiet_hours_start_min"
+        private const val KEY_QUIET_HOURS_END_MIN = "quiet_hours_end_min"
+        private const val KEY_NOTIFICATION_LANGUAGE = "notification_language"
         private const val TOKEN_FETCH_TIMEOUT_MS = 15_000L
 
+        const val DEFAULT_QUIET_START_MINUTES = 22 * 60 + 30
+        const val DEFAULT_QUIET_END_MINUTES = 7 * 60 + 30
         const val UPDATES_CHANNEL_ID = "deep_sky_updates"
+        const val GENTLE_GESTURES_CHANNEL_ID = "deep_sky_gentle_gestures"
     }
 
     private val prefs by lazy {
@@ -78,16 +88,91 @@ class RuntimeFirebaseCoordinator(private val context: Context) {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val name = context.getString(com.vectevo.deep_sky.R.string.notification_channel_updates_name)
-        val desc = context.getString(com.vectevo.deep_sky.R.string.notification_channel_updates_desc)
+        val locCtx = localizedContext()
+        val name = locCtx.getString(com.vectevo.deep_sky.R.string.notification_channel_gentle_gestures_name)
+        val desc = locCtx.getString(com.vectevo.deep_sky.R.string.notification_channel_gentle_gestures_desc)
         val channel = NotificationChannel(
-            UPDATES_CHANNEL_ID,
+            GENTLE_GESTURES_CHANNEL_ID,
             name,
-            NotificationManager.IMPORTANCE_HIGH,
+            NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = desc
+            setShowBadge(false)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 70L, 90L, 50L)
         }
         manager.createNotificationChannel(channel)
+        // Migrate away from legacy high-importance channel cleanly.
+        if (manager.getNotificationChannel(UPDATES_CHANNEL_ID) != null) {
+            manager.deleteNotificationChannel(UPDATES_CHANNEL_ID)
+        }
+    }
+
+    fun setQuietHours(enabled: Boolean, startMinutes: Int, endMinutes: Int) {
+        val safeStart = startMinutes.coerceIn(0, 1439)
+        val safeEnd = endMinutes.coerceIn(0, 1439)
+        prefs.edit()
+            .putBoolean(KEY_QUIET_HOURS_ENABLED, enabled)
+            .putInt(KEY_QUIET_HOURS_START_MIN, safeStart)
+            .putInt(KEY_QUIET_HOURS_END_MIN, safeEnd)
+            .apply()
+    }
+
+    fun getQuietHours(): Map<String, Any> {
+        val enabled = prefs.getBoolean(KEY_QUIET_HOURS_ENABLED, false)
+        val start = prefs.getInt(KEY_QUIET_HOURS_START_MIN, DEFAULT_QUIET_START_MINUTES).coerceIn(0, 1439)
+        val end = prefs.getInt(KEY_QUIET_HOURS_END_MIN, DEFAULT_QUIET_END_MINUTES).coerceIn(0, 1439)
+        return mapOf(
+            "enabled" to enabled,
+            "startMinutes" to start,
+            "endMinutes" to end,
+        )
+    }
+
+    fun isQuietHoursActiveNow(nowMinutes: Int = currentLocalMinutes()): Boolean {
+        if (!prefs.getBoolean(KEY_QUIET_HOURS_ENABLED, false)) {
+            return false
+        }
+        val start = prefs.getInt(KEY_QUIET_HOURS_START_MIN, DEFAULT_QUIET_START_MINUTES).coerceIn(0, 1439)
+        val end = prefs.getInt(KEY_QUIET_HOURS_END_MIN, DEFAULT_QUIET_END_MINUTES).coerceIn(0, 1439)
+        if (start == end) {
+            return false
+        }
+        return if (start < end) {
+            nowMinutes in start until end
+        } else {
+            nowMinutes >= start || nowMinutes < end
+        }
+    }
+
+    private fun currentLocalMinutes(): Int {
+        val cal = Calendar.getInstance()
+        return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    }
+
+    fun setNotificationLanguage(languageCode: String?) {
+        val clean = languageCode?.trim()?.lowercase(Locale.ROOT)
+        if (clean == "it" || clean == "en") {
+            prefs.edit().putString(KEY_NOTIFICATION_LANGUAGE, clean).apply()
+        } else {
+            prefs.edit().remove(KEY_NOTIFICATION_LANGUAGE).apply()
+        }
+        ensureNotificationChannel()
+    }
+
+    fun getEffectiveLanguageCode(): String {
+        val stored = prefs.getString(KEY_NOTIFICATION_LANGUAGE, null)?.trim()?.lowercase(Locale.ROOT)
+        if (stored == "it" || stored == "en") {
+            return stored
+        }
+        return if (Locale.getDefault().language.equals("it", ignoreCase = true)) "it" else "en"
+    }
+
+    fun localizedContext(): Context {
+        val locale = Locale.forLanguageTag(getEffectiveLanguageCode())
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(locale)
+        return context.createConfigurationContext(config)
     }
 
     /** Persists runtime config, initializes FirebaseApp, and retrieves the current FCM token. */

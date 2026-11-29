@@ -21,8 +21,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Pairing, new-device enrollment, recovery, and device revocation orchestration (`SP-02`, `F-01`, `F-20`, `S-03`, `S-06`).
@@ -91,7 +93,16 @@ public class PairingService {
 				coupleRecoveryMaxAttempts);
 	}
 
-	public record CreateInviteResult(UUID coupleId, UUID deviceId, String inviteToken, Instant expiresAt) {}
+	public record CreateInviteResult(
+			UUID coupleId,
+			UUID deviceId,
+			String inviteToken,
+			Instant expiresAt,
+			String memberSlot) {
+		public CreateInviteResult(UUID coupleId, UUID deviceId, String inviteToken, Instant expiresAt) {
+			this(coupleId, deviceId, inviteToken, expiresAt, null);
+		}
+	}
 
 	public record AcceptInviteResult(
 			UUID coupleId,
@@ -99,7 +110,18 @@ public class PairingService {
 			UUID peerDeviceId,
 			String peerLabel,
 			String peerAuthPublicKeyB64,
-			String peerKemPublicKeyB64) {}
+			String peerKemPublicKeyB64,
+			String memberSlot) {
+		public AcceptInviteResult(
+				UUID coupleId,
+				UUID deviceId,
+				UUID peerDeviceId,
+				String peerLabel,
+				String peerAuthPublicKeyB64,
+				String peerKemPublicKeyB64) {
+			this(coupleId, deviceId, peerDeviceId, peerLabel, peerAuthPublicKeyB64, peerKemPublicKeyB64, null);
+		}
+	}
 
 	public record InviteStatusResult(
 			boolean accepted,
@@ -135,14 +157,26 @@ public class PairingService {
 			Instant createdAt,
 			Instant revokedAt,
 			String kemPublicKeyB64,
-			boolean approved) {
+			boolean approved,
+			String memberSlot) {
+		public DeviceView(
+				UUID deviceId,
+				String label,
+				String enrolledVia,
+				Instant createdAt,
+				Instant revokedAt,
+				String kemPublicKeyB64,
+				boolean approved) {
+			this(deviceId, label, enrolledVia, createdAt, revokedAt, kemPublicKeyB64, approved, null);
+		}
+
 		public DeviceView(
 				UUID deviceId,
 				String label,
 				String enrolledVia,
 				Instant createdAt,
 				Instant revokedAt) {
-			this(deviceId, label, enrolledVia, createdAt, revokedAt, null, false);
+			this(deviceId, label, enrolledVia, createdAt, revokedAt, null, false, null);
 		}
 	}
 
@@ -238,6 +272,7 @@ public class PairingService {
 		device.setAuthPublicKey(authPub);
 		device.setKemPublicKey(kemPub);
 		device.setEnrolledVia("INVITE_INIT");
+		device.setMemberSlot("A");
 		device.setCreatedAt(now);
 		device.setApprovedAt(now);
 		deviceRepository.save(device);
@@ -249,14 +284,26 @@ public class PairingService {
 		invite.setCreatorDeviceId(deviceId);
 		invite.setTokenHash(hashToken(rawToken));
 		invite.setInviteKind("INITIAL_PAIRING");
+		invite.setTargetMemberSlot("B");
 		invite.setExpiresAt(now.plus(INVITE_TTL));
 		inviteRepository.save(invite);
 
-		return new CreateInviteResult(coupleId, deviceId, rawToken, invite.getExpiresAt());
+		return new CreateInviteResult(coupleId, deviceId, rawToken, invite.getExpiresAt(), "A");
 	}
 
 	@Transactional
 	public CreateInviteResult createEnrollmentInvite(DevicePrincipal principal) {
+		return createEnrollmentInvite(principal, null);
+	}
+
+	@Transactional
+	public CreateInviteResult createEnrollmentInvite(DevicePrincipal principal, String requestedTargetMemberSlot) {
+		String targetSlot = normalizeMemberSlot(requestedTargetMemberSlot);
+		if (targetSlot == null) {
+			targetSlot = deviceRepository.findById(principal.deviceId())
+					.map(DeviceEntity::getMemberSlot)
+					.orElse(null);
+		}
 		Instant now = Instant.now();
 		String rawToken = generateToken();
 		PairingInviteEntity invite = new PairingInviteEntity();
@@ -265,9 +312,11 @@ public class PairingService {
 		invite.setCreatorDeviceId(principal.deviceId());
 		invite.setTokenHash(hashToken(rawToken));
 		invite.setInviteKind("DEVICE_ENROLLMENT");
+		invite.setTargetMemberSlot(targetSlot);
 		invite.setExpiresAt(now.plus(INVITE_TTL));
 		inviteRepository.save(invite);
-		return new CreateInviteResult(principal.coupleId(), principal.deviceId(), rawToken, invite.getExpiresAt());
+		return new CreateInviteResult(
+				principal.coupleId(), principal.deviceId(), rawToken, invite.getExpiresAt(), targetSlot);
 	}
 
 	@Transactional
@@ -298,6 +347,11 @@ public class PairingService {
 			throw new IllegalStateException("Invite is invalid, expired, or already used");
 		}
 
+		boolean isInitial = "INITIAL_PAIRING".equals(invite.getInviteKind());
+		String assignedSlot = isInitial
+				? "B"
+				: (invite.getTargetMemberSlot() != null ? invite.getTargetMemberSlot() : creatorDevice.getMemberSlot());
+
 		UUID newDeviceId = UUID.randomUUID();
 		DeviceEntity newDevice = new DeviceEntity();
 		newDevice.setId(newDeviceId);
@@ -305,7 +359,8 @@ public class PairingService {
 		newDevice.setLabel(sanitizeLabel(deviceLabel));
 		newDevice.setAuthPublicKey(authPub);
 		newDevice.setKemPublicKey(kemPub);
-		newDevice.setEnrolledVia("INITIAL_PAIRING".equals(invite.getInviteKind()) ? "INVITE_JOIN" : "ENROLLMENT");
+		newDevice.setEnrolledVia(isInitial ? "INVITE_JOIN" : "ENROLLMENT");
+		newDevice.setMemberSlot(assignedSlot);
 		newDevice.setCreatedAt(now);
 		newDevice.setApprovedAt(null);
 		deviceRepository.save(newDevice);
@@ -324,7 +379,8 @@ public class PairingService {
 				creatorDevice.getId(),
 				creatorDevice.getLabel(),
 				Ed25519SignatureVerifier.encodeBase64Url(creatorDevice.getAuthPublicKey()),
-				Ed25519SignatureVerifier.encodeBase64Url(creatorDevice.getKemPublicKey()));
+				Ed25519SignatureVerifier.encodeBase64Url(creatorDevice.getKemPublicKey()),
+				assignedSlot);
 	}
 
 	@Transactional(readOnly = true)
@@ -454,12 +510,34 @@ public class PairingService {
 
 	@Transactional
 	public DeviceView updateOwnDeviceLabel(DevicePrincipal principal, String deviceLabel) {
+		if (deviceLabel == null || deviceLabel.isBlank()) {
+			throw new IllegalArgumentException("deviceLabel must not be blank");
+		}
+		return updateOwnDevice(principal, deviceLabel, null);
+	}
+
+	@Transactional
+	public DeviceView updateOwnDevice(DevicePrincipal principal, String deviceLabel, String memberSlot) {
 		DeviceEntity device = deviceRepository.findById(principal.deviceId())
 				.orElseThrow(() -> new NoSuchElementException("Device not found"));
 		if (!device.getCoupleId().equals(principal.coupleId()) || device.getRevokedAt() != null) {
 			throw new NoSuchElementException("Device not found");
 		}
-		device.setLabel(sanitizeLabel(deviceLabel));
+		boolean hasLabel = deviceLabel != null && !deviceLabel.isBlank();
+		boolean hasSlot = memberSlot != null && !memberSlot.isBlank();
+		if (!hasLabel && !hasSlot) {
+			throw new IllegalArgumentException("At least one of deviceLabel or memberSlot is required");
+		}
+		if (hasSlot && !principal.approved()) {
+			// R34-01 / ADR-0013 amendment: only SAS-approved (or recovery) devices may choose a slot.
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Device approval required to set memberSlot");
+		}
+		if (hasLabel) {
+			device.setLabel(sanitizeLabel(deviceLabel));
+		}
+		if (hasSlot) {
+			device.setMemberSlot(normalizeMemberSlot(memberSlot));
+		}
 		deviceRepository.save(device);
 		return toDeviceView(device);
 	}
@@ -474,7 +552,8 @@ public class PairingService {
 				device.getKemPublicKey() == null
 						? null
 						: Ed25519SignatureVerifier.encodeBase64Url(device.getKemPublicKey()),
-				device.getApprovedAt() != null);
+				device.getApprovedAt() != null,
+				device.getMemberSlot());
 	}
 
 	@Transactional
@@ -785,6 +864,17 @@ public class PairingService {
 			throw new IllegalArgumentException("Invite token must not be blank");
 		}
 		return Ed25519SignatureVerifier.sha256(rawToken.trim().getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static String normalizeMemberSlot(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		String trimmed = raw.trim().toUpperCase(java.util.Locale.ROOT);
+		if (!"A".equals(trimmed) && !"B".equals(trimmed)) {
+			throw new IllegalArgumentException("memberSlot must be 'A' or 'B'");
+		}
+		return trimmed;
 	}
 
 	private static String sanitizeLabel(String label) {

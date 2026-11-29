@@ -117,7 +117,7 @@ IDs are stable and must be used in subsequent documents.
 | **F-01** | Pairing | Invite via link or QR, without public accounts. Procedure understandable by both. Ability for either person to break the pairing unilaterally. |
 | **F-02** | Home screen | Overview: active countdown, recent mood, latest drawing, next time capsule opening. |
 | **F-03** | Thinking of you | One tap, with optional short phrase and discreet notification. |
-| **F-04** | Mood of the day | Emoji or small status, optional note (including "today I could use..."), shared history. Always optional. |
+| **F-04** | Mood of the day | 6 gender-neutral presets or custom mood (emoji + short label, max 12 chars); no note field so it stays frictionless (`P-01`); encrypted history recorded in the event log (UI deferred to a future calendar view). Always optional. |
 | **F-05** | Turn-based drawing | One draws and sends; the other can draw on top of it; both can add messages. Asynchronous, no real-time canvas. Designed also for people who can't draw. |
 | **F-06** | Countdown | Date, title, description, todo list, images, and comments. Next meetup, anniversary, or custom event. |
 | **F-07** | Time capsule | Photo or letter sealed until a chosen date, which opens on the set day. |

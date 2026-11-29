@@ -1,6 +1,6 @@
 # Contributing to Deep Sky
 
-Thank you for your interest in **Deep Sky**. Before contributing, please read the [Project Brief](docs/project-brief.md) — in particular the product principles (`P-01` to `P-10`) — and [docs/development-plan.md](docs/development-plan.md).
+Thank you for your interest in **Deep Sky**. Before contributing, please read the [Project Brief](docs/project-brief.md) — in particular the product principles (`P-01` to `P-10`) — and [docs/development-plan.md](docs/plans/development-plan.md).
 
 ## Core Rules
 

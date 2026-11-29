@@ -4,12 +4,16 @@ import 'dart:math' as math;
 import 'package:deep_sky/data/couple_api_client.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/screens/settings_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/presentation/widgets/invite_verification_section.dart';
+import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
+import 'package:deep_sky/presentation/widgets/thought_composer_sheet.dart';
 import 'package:deep_sky/presentation/widgets/thought_history_sheet.dart';
+import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/hybrid_scene_canvas.dart';
 import 'package:deep_sky/scene/scene_manifest.dart';
 import 'package:flutter/semantics.dart';
@@ -38,14 +42,17 @@ class _HomeShellPageState extends State<HomeShellPage> {
   Timer? _skyRefreshTimer;
   Timer? _thoughtSentBannerTimer;
   int _handledThoughtSentSequence = 0;
+  int _handledHomeNavSequence = 0;
   int _navIndex = 0;
   bool _panCentered = false;
+  String? _enrollmentTargetSlot;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_syncThoughtSentTimer);
-    _syncThoughtSentTimer();
+    _handledHomeNavSequence = widget.controller.homeNavigationRequestSequence;
+    widget.controller.addListener(_syncControllerEvents);
+    _syncControllerEvents();
     if (widget.controller.enableSkyRefreshTimer) {
       _skyRefreshTimer = Timer.periodic(
         const Duration(seconds: 60),
@@ -69,10 +76,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
   void didUpdateWidget(covariant HomeShellPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_syncThoughtSentTimer);
-      widget.controller.addListener(_syncThoughtSentTimer);
+      oldWidget.controller.removeListener(_syncControllerEvents);
+      widget.controller.addListener(_syncControllerEvents);
       _handledThoughtSentSequence = 0;
-      _syncThoughtSentTimer();
+      _handledHomeNavSequence = widget.controller.homeNavigationRequestSequence;
+      _syncControllerEvents();
     }
   }
 
@@ -85,8 +93,20 @@ class _HomeShellPageState extends State<HomeShellPage> {
     widget.controller.markHomeBootSucceeded();
   }
 
-  void _syncThoughtSentTimer() {
+  void _syncControllerEvents() {
     final DeepSkyController c = widget.controller;
+    if (c.homeNavigationRequestSequence != _handledHomeNavSequence) {
+      _handledHomeNavSequence = c.homeNavigationRequestSequence;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+        if (_navIndex != 0) {
+          setState(() => _navIndex = 0);
+        }
+      });
+    }
     if (!c.showThoughtSentBanner) {
       _thoughtSentBannerTimer?.cancel();
       _thoughtSentBannerTimer = null;
@@ -120,7 +140,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   @override
   void dispose() {
-    widget.controller.removeListener(_syncThoughtSentTimer);
+    widget.controller.removeListener(_syncControllerEvents);
     _skyRefreshTimer?.cancel();
     _thoughtSentBannerTimer?.cancel();
     _noteController.dispose();
@@ -148,6 +168,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
       context: context,
       events: c.events,
       myDeviceId: c.identity?.deviceId,
+      myMemberSlot: c.identity?.memberSlot,
+      deviceMemberSlots: c.deviceMemberSlots,
       myDisplayName: c.identity?.deviceLabel,
       partnerDisplayName: c.partnerDisplayLabel,
       nowLocal: c.nowLocal,
@@ -406,11 +428,24 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         children: <Widget>[
                           if (c.shouldShowPushOptInPrompt)
                             _buildPushOptInCard(context, c, s, tokens),
-                          if (c.showWelcomeBackBanner)
-                            _buildWelcomeBackCard(context, c, s, tokens),
+                          if (c.shouldShowHomeUpdateBanner)
+                            _buildHomeUpdateBanner(context, c, s, tokens),
                           Semantics(
                             sortKey: const OrdinalSortKey(0),
                             child: _buildDualStateThoughtCard(
+                              context: context,
+                              c: c,
+                              s: s,
+                              tokens: tokens,
+                              canWrite: canWrite,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Semantics(
+                            sortKey: const OrdinalSortKey(0.5),
+                            button: true,
+                            label: s.moodBarSemanticsLabel,
+                            child: _buildHomeMoodBar(
                               context: context,
                               c: c,
                               s: s,
@@ -440,6 +475,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               isNight: c.isNight,
                               reduceMotion: c.reduceMotion,
                               slotStates: c.sceneState.slotStates,
+                              activeMoods: c.sceneState.activeRoomMoods,
                               overrides: c.assetOverrides,
                               languageCode: c.languageCode,
                               onActiveLayersResolved: c.activePackIsFileSystem
@@ -448,6 +484,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               expandFloorDownward: true,
                               extraFloorHeight: extraFloorH,
                               floorBaseColor: tokens.floorParquetBase,
+                              lightSendTrigger: c.thoughtSentEventSequence,
                               onSlotTapped: (SceneSlot slot) =>
                                   _handleSceneSlotTap(slot, c, canWrite),
                             ),
@@ -467,11 +504,13 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             isNight: c.isNight,
                             reduceMotion: c.reduceMotion,
                             slotStates: c.sceneState.slotStates,
+                            activeMoods: c.sceneState.activeRoomMoods,
                             overrides: c.assetOverrides,
                             languageCode: c.languageCode,
                             onActiveLayersResolved: c.activePackIsFileSystem
                                 ? _onActiveLayersResolved
                                 : null,
+                            lightSendTrigger: c.thoughtSentEventSequence,
                             onSlotTapped: (SceneSlot slot) =>
                                 _handleSceneSlotTap(slot, c, canWrite),
                           ),
@@ -488,14 +527,41 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   void _handleSceneSlotTap(SceneSlot slot, DeepSkyController c, bool canWrite) {
     if (slot.id == 'floor_lamp') {
-      if (c.sceneState.hasUnseenRecentPartnerThought && canWrite) {
-        _submitReplyThought(c);
-      } else if (canWrite) {
-        if (c.showThoughtSentBanner) {
-          c.dismissThoughtSentBanner();
-        }
-        _noteFocusNode.requestFocus();
-      }
+      final bool effectiveCanWrite =
+          !c.busy &&
+          !c.isOffline &&
+          !c.isDeviceRevoked &&
+          (c.identity?.recoverySavedConfirmed ?? false);
+      final DeepSkyStrings s = DeepSkyStrings(c.languageCode);
+      final CachedEventEntry? unseen = c.sceneState.unseenPartnerThought;
+      final bool isReply = unseen != null;
+      final Object? rawIncoming = unseen?.payload.body['note'];
+      final String? incomingNote =
+          rawIncoming is String && rawIncoming.trim().isNotEmpty
+          ? rawIncoming.trim()
+          : null;
+      final String partnerName = c.partnerDisplayLabel ?? s.partnerFallbackName;
+
+      showThoughtComposerSheet(
+        context: context,
+        isReply: isReply,
+        partnerName: partnerName,
+        incomingNote: incomingNote,
+        canWrite: effectiveCanWrite,
+        strings: s,
+        onSend: (String? note) async {
+          if (isReply) {
+            await c.replyToPartnerThought(note: note);
+          } else {
+            await c.sendThinkingOfYou(note: note);
+          }
+          return c.errorNotice == null;
+        },
+      );
+      return;
+    }
+    if (slot.id == 'couple_on_couch') {
+      _openMoodComposer(context, c, DeepSkyStrings(c.languageCode), canWrite);
       return;
     }
     if (slot.id == 'pet') {
@@ -503,46 +569,343 @@ class _HomeShellPageState extends State<HomeShellPage> {
     }
   }
 
-  Widget _buildWelcomeBackCard(
+  Future<void> _openMoodComposer(
+    BuildContext context,
+    DeepSkyController c,
+    DeepSkyStrings s,
+    bool canWrite,
+  ) {
+    final bool effectiveCanWrite =
+        canWrite &&
+        !c.busy &&
+        !c.isOffline &&
+        !c.isDeviceRevoked &&
+        (c.identity?.recoverySavedConfirmed ?? false);
+    final String partnerName = c.partnerDisplayLabel ?? s.partnerFallbackName;
+    return showMoodComposerSheet(
+      context: context,
+      myTodayMood: c.sceneState.myTodayMood,
+      partnerTodayMood: c.sceneState.partnerTodayMood,
+      partnerName: partnerName,
+      nowUtc: c.nowUtc,
+      canWrite: effectiveCanWrite,
+      reduceMotion: c.reduceMotion,
+      strings: s,
+      onSave:
+          ({
+            MoodPreset? preset,
+            String? customEmoji,
+            String? customLabel,
+          }) async {
+            await c.setMoodOfTheDay(
+              preset: preset,
+              customEmoji: customEmoji,
+              customLabel: customLabel,
+            );
+            return c.errorNotice == null;
+          },
+    );
+  }
+
+  Widget _buildHomeMoodBar({
+    required BuildContext context,
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required DeepSkyTokens tokens,
+    required bool canWrite,
+  }) {
+    final SharedMoodArtifact? myMood = c.sceneState.myTodayMood;
+    final SharedMoodArtifact? partnerMood = c.sceneState.partnerTodayMood;
+    final String partnerName = c.partnerDisplayLabel ?? s.partnerFallbackName;
+    final String partnerInitial = partnerName.trim().isNotEmpty
+        ? partnerName.trim().substring(0, 1).toUpperCase()
+        : 'P';
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextStyle baseStyle =
+        Theme.of(context).textTheme.bodySmall ?? const TextStyle(fontSize: 13);
+
+    Widget leadingBadge;
+    if (partnerMood != null) {
+      leadingBadge = Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scheme.primaryContainer.withValues(alpha: 0.2),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          partnerInitial,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: tokens.blushPetal, fontWeight: FontWeight.w700),
+        ),
+      );
+    } else if (myMood != null) {
+      leadingBadge = Text(myMood.emoji, style: const TextStyle(fontSize: 16));
+    } else {
+      leadingBadge = Icon(
+        Icons.spa_outlined,
+        size: 18,
+        color: tokens.blushPetal,
+      );
+    }
+
+    final List<Widget> inlinePieces;
+    if (partnerMood != null && myMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '$partnerName: ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text:
+                    '${partnerMood.resolvedLabel(s.languageCode)} ${partnerMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.blushPetal,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '${s.moodBarSelfCompactPrefix} ',
+                style: baseStyle.copyWith(color: tokens.mutedInk),
+              ),
+              TextSpan(
+                text: '${myMood.resolvedLabel(s.languageCode)} ${myMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    } else if (partnerMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '$partnerName: ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text:
+                    '${partnerMood.resolvedLabel(s.languageCode)} ${partnerMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.blushPetal,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.edit_note_rounded, size: 15, color: tokens.amberGlow),
+            const SizedBox(width: 4),
+            Text(
+              s.moodBarActionForYours,
+              style: baseStyle.copyWith(
+                color: tokens.accentText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ];
+    } else if (myMood != null) {
+      inlinePieces = <Widget>[
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(
+                text: '${s.moodBarSelfTodayPrefix} ',
+                style: baseStyle.copyWith(color: scheme.onSurface),
+              ),
+              TextSpan(
+                text: '${myMood.resolvedLabel(s.languageCode)} ${myMood.emoji}',
+                style: baseStyle.copyWith(
+                  color: tokens.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text(
+          s.moodBarActionUpdate,
+          style: baseStyle.copyWith(color: tokens.mutedInk),
+        ),
+      ];
+    } else {
+      inlinePieces = <Widget>[
+        Text(
+          s.moodBarPromptEmpty,
+          style: baseStyle.copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text('•', style: baseStyle.copyWith(color: tokens.mutedInk)),
+        Text(
+          s.moodBarActionChoose,
+          style: baseStyle.copyWith(color: tokens.accentText),
+        ),
+      ];
+    }
+
+    return Material(
+      color: tokens.elevatedSurface.withValues(alpha: 0.84),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DeepSkyTheme.radiusMd),
+        side: BorderSide(
+          color: scheme.primaryContainer.withValues(alpha: 0.22),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('home-mood-bar'),
+        onTap: () => _openMoodComposer(context, c, s, canWrite),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                leadingBadge,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: inlinePieces,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: tokens.blushPetal,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomeUpdateBanner(
     BuildContext context,
     DeepSkyController c,
     DeepSkyStrings s,
     DeepSkyTokens tokens,
   ) {
+    final update = c.availableUpdate!;
+    final String channelLabel = c.updateChannel.localizedLabel(c.languageCode);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
-        key: const Key('welcome-back-card'),
-        color: tokens.cardSurface.withValues(alpha: 0.92),
+        key: const Key('home-update-banner'),
+        color: tokens.cardSurface.withValues(alpha: 0.94),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DeepSkyTheme.radiusXl),
+          side: BorderSide(color: tokens.cardBorder.withValues(alpha: 0.4)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Icon(Icons.wb_twilight_rounded, color: tokens.warmGlow, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      s.welcomeBackTitle,
-                      style: Theme.of(context).textTheme.titleSmall,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.system_update_outlined,
+                      color: tokens.calmAccent,
+                      size: 20,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.welcomeBackSubtitle,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: tokens.mutedInk),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          s.homeUpdateBannerTitle(update.versionName),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.homeUpdateBannerSubtitle(channelLabel),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: tokens.mutedInk),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    key: const Key('dismiss-home-update-banner-button'),
+                    tooltip: s.homeUpdateBannerDismissTooltip,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: c.busy ? null : c.dismissHomeUpdateBanner,
+                    icon: Icon(Icons.close_rounded, color: tokens.mutedInk),
+                  ),
+                ],
               ),
-              IconButton(
-                key: const Key('dismiss-welcome-back-button'),
-                tooltip: s.dismissWelcomeBackTooltip,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: c.dismissWelcomeBackBanner,
-                icon: Icon(Icons.close_rounded, color: tokens.mutedInk),
+              if (c.updateDownloadProgress != null) ...<Widget>[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: c.updateDownloadProgress),
+                const SizedBox(height: 4),
+                Text(
+                  s.updateDownloadProgress(
+                    (c.updateDownloadProgress! * 100).round(),
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: tokens.mutedInk),
+                ),
+              ],
+              if (c.updateFeedback != null) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  c.updateFeedback!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: tokens.mutedInk),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonalIcon(
+                  key: const Key('home-update-install-button'),
+                  onPressed: c.busy
+                      ? null
+                      : () => c.downloadAndInstallUpdate(
+                          source: c.defaultUpdateSource,
+                        ),
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: Text(s.homeUpdateBannerAction),
+                ),
               ),
             ],
           ),
@@ -1029,9 +1392,124 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       ?.copyWith(color: tokens.mutedInk),
                 ),
                 const SizedBox(height: 12),
+                if (c.needsMemberSlotFallback) ...<Widget>[
+                  Container(
+                    key: const Key('member-slot-fallback-card'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: tokens.surfaceHigh.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(
+                        DeepSkyTheme.radiusLg,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          s.memberSlotFallbackTitle,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          s.memberSlotFallbackBody,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: tokens.mutedInk),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            for (final String slot in <String>['A', 'B'])
+                              OutlinedButton(
+                                key: Key('fallback-assign-slot-$slot'),
+                                onPressed: canMutateServer
+                                    ? () => c.assignOwnMemberSlot(slot)
+                                    : null,
+                                child: Text(
+                                  s.spaceSetupSlotOption(
+                                    _labelForSlot(c, slot),
+                                    slot,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        for (final String slot in <String>['A', 'B'])
+                          if (c.slotConflictLabel(
+                                slot,
+                                c.identity?.deviceLabel ?? '',
+                              ) !=
+                              null) ...<Widget>[
+                            const SizedBox(height: 8),
+                            Text(
+                              s.memberSlotConflictWarning(
+                                c.slotConflictLabel(
+                                  slot,
+                                  c.identity?.deviceLabel ?? '',
+                                )!,
+                              ),
+                              key: Key('fallback-slot-conflict-warning-$slot'),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: tokens.mutedInk),
+                            ),
+                          ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (c.activeInvite == null &&
+                    id.memberSlot != null) ...<Widget>[
+                  Text(
+                    s.enrollmentTargetTitle,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: tokens.mutedInk),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      ChoiceChip(
+                        key: const Key('enrollment-target-self'),
+                        label: Text(s.enrollmentTargetMyPhone),
+                        selected:
+                            (_enrollmentTargetSlot ?? id.memberSlot!) ==
+                            id.memberSlot!,
+                        onSelected: canMutateServer
+                            ? (_) => setState(
+                                () => _enrollmentTargetSlot = id.memberSlot!,
+                              )
+                            : null,
+                      ),
+                      ChoiceChip(
+                        key: const Key('enrollment-target-partner'),
+                        label: Text(
+                          s.enrollmentTargetPartnerPhone(partnerLabel),
+                        ),
+                        selected:
+                            (_enrollmentTargetSlot ?? id.memberSlot!) ==
+                            (id.memberSlot == 'A' ? 'B' : 'A'),
+                        onSelected: canMutateServer
+                            ? (_) => setState(
+                                () => _enrollmentTargetSlot =
+                                    id.memberSlot == 'A' ? 'B' : 'A',
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 FilledButton.tonalIcon(
                   key: const Key('create-enrollment-invite-button'),
-                  onPressed: canMutateServer ? c.createEnrollmentInvite : null,
+                  onPressed: canMutateServer
+                      ? () => c.createEnrollmentInvite(
+                          targetMemberSlot:
+                              _enrollmentTargetSlot ?? id.memberSlot,
+                        )
+                      : null,
                   icon: const Icon(Icons.devices),
                   label: Text(
                     c.languageCode == 'it'
@@ -1206,5 +1684,16 @@ class _HomeShellPageState extends State<HomeShellPage> {
     if (confirmed == true) {
       await onConfirm();
     }
+  }
+
+  static String _labelForSlot(DeepSkyController c, String slot) {
+    for (final DeviceSummary dev in c.devices) {
+      if (dev.memberSlot == slot &&
+          dev.revokedAt == null &&
+          dev.label.trim().isNotEmpty) {
+        return dev.label.trim();
+      }
+    }
+    return '';
   }
 }

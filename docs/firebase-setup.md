@@ -127,7 +127,7 @@ The container image runs as a non-root `deepsky` user (`server/Dockerfile`). Mou
 3. On Phone A (`device-a`) and Phone B (`device-b`), using the same `Couple ID`:
    - Tap **1. Fetch Runtime Config from Server** -> confirms runtime options populate without `google-services.json`.
    - Tap **2. Init Runtime Firebase & Register Token** -> grants Android 13+ notification permission, initializes `FirebaseApp`, fetches the FCM token, and saves it via `PUT /api/v1/push/token`.
-4. Send test wakeups across the SP-01 matrix (`SP01-04` in [m0-m1-operative-plan.md](m0-m1-operative-plan.md)):
+4. Send test wakeups across the SP-01 matrix (`SP01-04` in [m0-m1-operative-plan.md](plans/m0-m1-operative-plan.md)):
    - App in foreground, background, **swiped away from recent apps**, after **device reboot** (without opening the app first), long screen-off / Battery Saver, and **Settings -> Force Stop** (confirming Android suppresses delivery until reopened).
 
 ---

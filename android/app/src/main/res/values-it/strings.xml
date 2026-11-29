@@ -2,11 +2,13 @@
 <resources>
     <string name="notification_channel_updates_name">Aggiornamenti del cielo</string>
     <string name="notification_channel_updates_desc">Notifiche generiche risolte localmente sul dispositivo</string>
+    <string name="notification_channel_gentle_gestures_name">Gesti gentili</string>
+    <string name="notification_channel_gentle_gestures_desc">Notifiche discrete per pensieri e gesti di coppia</string>
     <string name="push_title_generic">Deep Sky</string>
     <string name="push_body_generic">C\'è un aggiornamento tranquillo che ti aspetta.</string>
-    <string name="push_body_thinking_of_you">Hai un pensiero in arrivo.</string>
+    <string name="push_body_thinking_of_you">C\'è una luce accesa nella vostra casa.</string>
     <string name="push_body_new_moment">Qualcosa di nuovo è apparso sotto il vostro cielo.</string>
     <string name="push_body_capsule_ready">Una capsula del tempo potrebbe essere pronta.</string>
     <string name="push_body_daily_prompt">La domanda di oggi è pronta.</string>
-    <string name="push_body_pairing_request">Un nuovo dispositivo chiede di entrare nel vostro cielo.</string>
+    <string name="push_body_pairing_request">Una richiesta di collegamento attende la tua conferma.</string>
 </resources>

@@ -22,7 +22,7 @@ Concise operational document in plain language for handling real incidents durin
 ---
 
 ## 2. Faulty Update Released on the *Stable* or *Preview* Channel
-**Android Rule (`m3-operative-plan.md` ch. 3):** Android **does not allow** downgrading to a `versionCode` less than or equal to the installed one.
+**Android Rule (`plans/m3-operative-plan.md` ch. 3):** Android **does not allow** downgrading to a `versionCode` less than or equal to the installed one.
 
 1. If only the phone on the **preview** channel has a bug:
    - Switch the phone back to the **stable** channel in Settings if needed for future releases.

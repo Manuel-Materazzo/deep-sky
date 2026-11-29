@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (decision deferred to the external security review `G-5`; technical request prepared in `M2` / `G-2`)
 - **Date:** 2026-11-15
-- **Reference IDs:** `G5-09`, `S-01`, `S-06`, `N-06`, `AD-01`, `AD-06`, [Architecture](../architecture.md) §7.1, [Development plan](../development-plan.md) ch. 6.3 / 6.7
+- **Reference IDs:** `G5-09`, `S-01`, `S-06`, `N-06`, `AD-01`, `AD-06`, [Architecture](../architecture.md) §7.1, [Development plan](../plans/development-plan.md) ch. 6.3 / 6.7
 
 ## Context
 

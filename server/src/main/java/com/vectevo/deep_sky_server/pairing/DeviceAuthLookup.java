@@ -1,16 +1,20 @@
 package com.vectevo.deep_sky_server.pairing;
 
+import com.vectevo.deep_sky_server.shared.DeviceMemberSlotLookup;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Public boundary exposed by `pairing` for `config.DeviceAuthFilter` (`ADR-0004`).
+ * Public boundary exposed by `pairing` for `config.DeviceAuthFilter` (`ADR-0004`)
+ * and `push.PushService` (`ADR-0013`).
  */
 @Service
-public class DeviceAuthLookup {
+public class DeviceAuthLookup implements DeviceMemberSlotLookup {
 
 	private final DeviceRepository deviceRepository;
 	private final CoupleRepository coupleRepository;
@@ -26,6 +30,18 @@ public class DeviceAuthLookup {
 	}
 
 	public record ActiveDeviceKey(UUID coupleId, UUID deviceId, byte[] authPublicKey, boolean approved) {}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<UUID, String> findMemberSlotsByCoupleId(UUID coupleId) {
+		Map<UUID, String> slots = new HashMap<>();
+		for (DeviceEntity device : deviceRepository.findAllByCoupleIdOrderByCreatedAtAsc(coupleId)) {
+			if (device.getMemberSlot() != null) {
+				slots.put(device.getId(), device.getMemberSlot());
+			}
+		}
+		return Map.copyOf(slots);
+	}
 
 	@Transactional(readOnly = true)
 	public Optional<ActiveDeviceKey> findActiveDevice(UUID deviceId) {

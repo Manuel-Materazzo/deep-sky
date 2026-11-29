@@ -18,7 +18,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// S3-2 QA test suite covering real v1.1.0 Home, wall-backdrop time bands,
-/// dual-state `< 6h` "Ti penso" card, welcome-back notice, TalkBack semantics,
+/// dual-state `< 6h` "Ti penso" card, TalkBack semantics,
 /// 200% text scaling, hot graphics reload, and S3-1 -> S3-2 `PD-19` compatibility
 /// (`S2-QA-01`, `ADR-0007`, `V-07`, `PD-19`).
 void main() {
@@ -34,7 +34,6 @@ void main() {
   );
 
   Future<InMemorySecureKeyStore> buildPairedStore({
-    DateTime? previousOpenedAt,
     List<CachedEventEntry> cachedEvents = const <CachedEventEntry>[],
     bool nameSetupCompleted = true,
   }) async {
@@ -65,10 +64,6 @@ void main() {
     );
     await store.write('deep_sky.device_identity.v1', jsonEncode(id.toJson()));
 
-    if (previousOpenedAt != null) {
-      await LocalSceneViewStateStore(store)
-          .save(LocalSceneViewState(lastOpenedAtLocal: previousOpenedAt));
-    }
     if (cachedEvents.isNotEmpty) {
       final Uint8List rootKey = await crypto.deriveCoupleRootKey(seed);
       await EncryptedLocalCache(keyStore: store).saveEvents(
@@ -235,15 +230,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final InMemorySecureKeyStore store = await buildPairedStore(
-          previousOpenedAt: DateTime.utc(
-            2026,
-            11,
-            16,
-            10,
-            0,
-          ), // > 3 days ago -> welcome-back
-        );
+        final InMemorySecureKeyStore store = await buildPairedStore();
         final DeepSkyController controller = DeepSkyController(
           keyStore: store,
           httpClient: buildMockServer(),
@@ -274,7 +261,6 @@ void main() {
         expect(find.byKey(const Key('home-wall-backdrop')), findsOneWidget);
         expect(find.byKey(const Key('open-settings-button')), findsOneWidget);
         expect(find.byKey(const Key('ds2-scene-canvas')), findsOneWidget);
-        expect(find.byKey(const Key('welcome-back-card')), findsOneWidget);
 
         // Exactly 2 tabs in S3-2 (`Casa`, `Noi` / `Home`, `Us`)
         final NavigationBar navBar = tester.widget<NavigationBar>(
@@ -292,14 +278,6 @@ void main() {
         expect(find.byKey(const Key('scene-slot-couch')), findsOneWidget);
         expect(find.byKey(const Key('scene-slot-floor_lamp')), findsOneWidget);
         expect(find.byKey(const Key('scene-slot-floor')), findsNothing);
-
-        // Welcome-back banner dismisses cleanly
-        await tester.ensureVisible(
-          find.byKey(const Key('dismiss-welcome-back-button')),
-        );
-        await tester.tap(find.byKey(const Key('dismiss-welcome-back-button')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('welcome-back-card')), findsNothing);
       },
     );
   }
@@ -726,19 +704,13 @@ void main() {
       expect(find.byKey(const Key('thought-sent-banner')), findsNothing);
       expect(find.byKey(const Key('ds2-thought-action-card')), findsOneWidget);
 
-      // 5) Tapping floor_lamp while calm focuses the quick-send composer
+      // 5) Tapping floor_lamp while calm opens ThoughtComposerSheet (S3-3 / S2-D10)
       final Finder lampSlot = find.byKey(const Key('scene-slot-floor_lamp'));
       expect(lampSlot, findsOneWidget);
       await tester.ensureVisible(lampSlot);
       await tester.tap(lampSlot);
       await tester.pumpAndSettle();
-      final EditableText noteEditable = tester.widget<EditableText>(
-        find.descendant(
-          of: find.byKey(const Key('thought-note-field')),
-          matching: find.byType(EditableText),
-        ),
-      );
-      expect(noteEditable.focusNode.hasFocus, isTrue);
+      expect(find.byKey(const Key('thought-composer-sheet')), findsOneWidget);
     },
   );
 
