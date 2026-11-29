@@ -78,3 +78,9 @@ Two architectural gaps were deferred from earlier audits to `S3-3`:
 - **Privacy & Security (`S-01`, `S-02`, `P-07`):** `memberSlot` is an opaque `'A'`/`'B'` tag with no personal identifiers or names on the server. `authorMemberSlot` lives inside the AEAD ciphertext. `wakeupHint` is validated against `CLIENT_TRIGGERABLE_KEYS` and exposes only the generic wakeup category (never plaintext notes or sender names).
 - **Backward Compatibility (`PD-19`):** Existing `S3-2` clients (`n-1`) omit `targetMemberSlot`, `memberSlot`, `authorMemberSlot`, and `wakeupHint`, and continue functioning without breakage.
 - **Follow-up Tasks (`S3-3`):** Implement in `S3-SRV-01` (`V7__device_member_slot.sql`, `PairingService`, `PushService`, `SyncController`/`SyncService`) and `S3-APP-01` (client models, attribution, enrollment/recovery UI, single-push cleanup), verified by `S3-SEC-01` and `S3-QA-01`.
+
+## Amendment (2026-11-29, R34-01)
+
+`PATCH /api/v1/pairing/devices/me` stays on `ROLE_DEVICE` so an enrolled device can still update its **label** before SAS approval. A request that carries a non-blank `memberSlot` from a device that is not yet approved (`DevicePrincipal.approved() == false`) is now rejected with `403 Forbidden` and changes nothing. Approved devices (including `RECOVERY_KEY` devices, which are approved immediately) may still set or change their slot; this is the deliberate correction path used by the in-app "This phone belongs to ..." setting (`R34-02`). Rejecting duplicate slots remains non-viable, because a person's second phone legitimately shares the slot. `PD-19`: no `n-1` client (`9ed1102`) sends `memberSlot` at all, and the current client only sends it from the post-recovery chooser (device already approved).
+
+The wakeup key allowlists (`CLIENT_TRIGGERABLE_KEYS`, `SUPPORTED_KEYS`) moved from `push.PushService` to `shared.WakeupKeys` so `sync` no longer depends on `push` (`R34-I5`); behavior is unchanged.

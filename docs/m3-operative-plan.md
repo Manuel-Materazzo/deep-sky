@@ -1,6 +1,6 @@
 # M3 Operative Plan: Deep Sky
 
-**Version:** 0.6 (S3-3 & S3-4 implemented, pending physical QA & non-author review) · **Date:** November 28, 2026 · **Depends on:** Development Plan
+**Version:** 0.6 (S3-3 & S3-4 implemented, non-author security review passed 2026-11-29, pending physical QA) · **Date:** November 28, 2026 · **Depends on:** Development Plan
 (ch. 6.4 and 6.5), M2 Operative Plan, Architecture Document v0.2
 
 **Audience:** sponsor (who oversees everything, PD-11) and executing agents.
@@ -570,7 +570,7 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 - [x] Sequential Flyway migration `V7__device_member_slot.sql` adding `devices.member_slot` and `pairing_invites.target_member_slot` (`CHECK (IN ('A','B'))`) with conservative backfill (`INVITE_INIT -> 'A'`, `INVITE_JOIN -> 'B'`, `ENROLLMENT -> creator slot`, ambiguous/recovered -> `NULL`)
 - [x] Assign/propagate `memberSlot` in `PairingService` (`createInitialInvite`, `createEnrollmentInvite` with optional `targetMemberSlot`, `acceptInvite`, `completeRecovery` leaving `NULL`); expose in `DeviceView`, `CreateInviteResult`, `AcceptInviteResult`; allow updating own `memberSlot` via `PATCH /api/v1/pairing/devices/me` with couple isolation
 - [x] Update `PushService.dispatchPartnerWakeup` (via `shared.DeviceMemberSlotLookup` implemented by `pairing.DeviceAuthLookup`) to exclude target devices sharing sender's non-null `memberSlot` for gesture wakeups while keeping `!deviceId.equals(senderDeviceId)` for `wakeup.pairing_request`
-- [x] Add validated optional `wakeupHint` (`null` -> default `"wakeup.thinking_of_you"` for `EVENT`, `"none"` -> suppress, or `CLIENT_TRIGGERABLE_KEYS`) to `SyncController.UploadEnvelopeRequest` and `SyncService.storeEnvelope`; verified with unit, WebMvc, and ArchUnit tests *(Testcontainers Postgres integration tests pending Docker runtime)*
+- [x] Add validated optional `wakeupHint` (`null` -> default `"wakeup.thinking_of_you"` for `EVENT`, `"none"` -> suppress, or `CLIENT_TRIGGERABLE_KEYS`) to `SyncController.UploadEnvelopeRequest` and `SyncService.storeEnvelope`; verified with unit, WebMvc, and ArchUnit tests, plus Testcontainers Postgres 17 integration tests (`./mvnw -B verify` green on 2026-11-29, `V1`..`V7` applied; `audits/s3-3-s3-4-independent-review-2026-11-29.md`)
 
 **S3-AND-01 · Gentle notification channel, `S2-D10` copy, quiet hours, language sync, and tap routing** — Role: native Android developer · Ref.: `F-16`, `S-02`, `N-07`, `V-08`, `ADR-0006` · Depends on: `S3-DES-01`
 
@@ -600,8 +600,9 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 
 **S3-SEC-01 · Security & privacy verification on `S3-3`** — Role: security reviewer (not the author of `S3-SRV-01` / `S3-APP-01` / `S3-APP-02`) · Ref.: `P-07`, `S-02`, `S-05`, `CA-15`, `IR-02` · Depends on: `S3-SRV-01`, `S3-AND-01`, `S3-APP-01`, `S3-APP-02`
 
-- [ ] Verify quiet hours, `languageCode`, and `dismissedUpdateVersionCode` never leave the device (`P-07`, `S-05`)
-- [ ] Verify `wakeupHint` allowlist rejects `wakeup.pairing_request` and arbitrary strings (`CA-15`), FCM payloads remain data-only without names/notes (`S-02`), and `memberSlot` updates are couple-isolated
+- [x] Verify quiet hours, `languageCode`, and `dismissedUpdateVersionCode` never leave the device (`P-07`, `S-05`) *(independent non-author review passed on 2026-11-29: `audits/s3-3-s3-4-independent-review-2026-11-29.md`)*
+- [x] Verify `wakeupHint` allowlist rejects `wakeup.pairing_request` and arbitrary strings (`CA-15`), FCM payloads remain data-only without names/notes (`S-02`), and `memberSlot` updates are couple-isolated *(passed 2026-11-29, `audits/s3-3-s3-4-independent-review-2026-11-29.md`)*
+- [x] Review findings `R34-01`, `R34-02`, `R34-03`, `R34-I1`, `R34-I3`, `R34-I5` fixed on 2026-11-29 and re-verified by the reviewer (sponsor chose option (a) for `R34-01`: unapproved devices get `403` on `memberSlot`; `R34-02`: "This phone belongs to …" correction row in Settings plus chooser warning; `ADR-0013` amended). See [S3-3/S3-4 review §8](audits/s3-3-s3-4-independent-review-2026-11-29.md). The new `R34-02` UI still needs sponsor design sign-off and a check on the phones during `S3-QA-01`
 
 **S3-QA-01 · Automated tests and two-phone verification** — Role: QA · Ref.: `F-03`, `F-16`, `F-19`, `IR-02`, `PD-18`, `PD-19`, `V-07`, `ADR-0006`, `ADR-0008` · Depends on: `S3-SRV-01`, `S3-AND-01`, `S3-APP-01`, `S3-APP-02`
 
@@ -617,7 +618,7 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 ### 7.4 Exit from S3-3
 
 - [ ] All `S3-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
-- [ ] `IR-02` and `CA-15` closed and verified by non-author security review (`S3-SEC-01`)
+- [x] `IR-02` and `CA-15` closed and verified by non-author security review (`S3-SEC-01`, `audits/s3-3-s3-4-independent-review-2026-11-29.md`)
 - [ ] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
 - [x] Design for `S3-4` (*Mood of the day*, `S3-DES-02`) approved and ready to start
 
@@ -679,7 +680,7 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 
 **S4-SEC-01 · Security & privacy verification on `S3-4`** — Role: security reviewer (not the author of `S4-APP-01` / `S4-APP-02`) · Ref.: `S-01`, `S-02`, `P-02`, `P-07`, `PD-19` · Depends on: `S4-APP-01`, `S4-APP-02`
 
-- [ ] Verify mood preset, emoji, and custom label exist strictly inside AEAD ciphertext (`S-01`), `wakeup.new_moment` exposes zero mood content on the lock screen (`S-02`), no read receipts or streak/absence counters are introduced (`P-02`, `P-07`), and `n-1` compatibility holds (`PD-19`)
+- [x] Verify mood preset, emoji, and custom label exist strictly inside AEAD ciphertext (`S-01`), `wakeup.new_moment` exposes zero mood content on the lock screen (`S-02`), no read receipts or streak/absence counters are introduced (`P-02`, `P-07`), and `n-1` compatibility holds (`PD-19`) *(independent non-author review passed on 2026-11-29: `audits/s3-3-s3-4-independent-review-2026-11-29.md`)*
 
 **S4-QA-01 · Automated tests, goldens, and two-phone verification** — Role: QA · Ref.: `F-04`, `V-07`, `PD-19`, `ADR-0007` · Depends on: `S4-APP-01`, `S4-APP-02`
 
@@ -694,9 +695,9 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 ### 8.4 Exit from S3-4
 
 - [ ] All `S4-*` tasks closed with green CI, passing tests/goldens, and sponsor review (`PD-11`)
-- [ ] Non-author security & privacy review (`S4-SEC-01`) passed
+- [x] Non-author security & privacy review (`S4-SEC-01`) passed (`audits/s3-3-s3-4-independent-review-2026-11-29.md`)
 - [ ] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
-- [ ] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
+- [x] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
 
 ## 9. Sprints S3-5 … S3-8
 
