@@ -1,10 +1,10 @@
 package com.vectevo.deep_sky_server.sync;
 
 import com.vectevo.deep_sky_server.pairing.DeviceAuthLookup;
-import com.vectevo.deep_sky_server.push.PushService;
 import com.vectevo.deep_sky_server.shared.DevicePrincipal;
 import com.vectevo.deep_sky_server.shared.Ed25519SignatureVerifier;
 import com.vectevo.deep_sky_server.shared.PartnerWakeupRequestedEvent;
+import com.vectevo.deep_sky_server.shared.WakeupKeys;
 import com.vectevo.deep_sky_server.shared.StaleKeyEpochException;
 import com.vectevo.deep_sky_server.shared.StorageQuotaExceededException;
 import java.time.Instant;
@@ -215,7 +215,7 @@ public class SyncService {
 			return null;
 		}
 		String trimmed = rawHint.trim();
-		if ("none".equals(trimmed) || PushService.CLIENT_TRIGGERABLE_KEYS.contains(trimmed)) {
+		if ("none".equals(trimmed) || WakeupKeys.CLIENT_TRIGGERABLE_KEYS.contains(trimmed)) {
 			return trimmed;
 		}
 		throw new IllegalArgumentException("Unsupported wakeupHint");

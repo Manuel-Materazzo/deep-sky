@@ -496,4 +496,38 @@ class PairingServiceUnitTest {
 				new DevicePrincipal(init.coupleId(), recRes.deviceId(), true), null, "X"))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void unapprovedDeviceCannotSetMemberSlotButCanStillUpdateLabel() {
+		UUID coupleId = UUID.randomUUID();
+		UUID deviceId = UUID.randomUUID();
+		DeviceEntity pending = new DeviceEntity();
+		pending.setId(deviceId);
+		pending.setCoupleId(coupleId);
+		pending.setLabel("Pending phone");
+		pending.setEnrolledVia("INVITE_JOIN");
+		pending.setMemberSlot("B");
+		when(deviceRepository.findById(deviceId)).thenReturn(Optional.of(pending));
+
+		DevicePrincipal unapproved = new DevicePrincipal(coupleId, deviceId, false);
+
+		// R34-01: unapproved + memberSlot -> 403, nothing changes (not even the label).
+		assertThatThrownBy(() -> pairingService.updateOwnDevice(unapproved, "Hijack", "A"))
+				.isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, ex ->
+						assertThat(ex.getStatusCode().value()).isEqualTo(403));
+		assertThatThrownBy(() -> pairingService.updateOwnDevice(unapproved, null, "A"))
+				.isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+		assertThat(pending.getMemberSlot()).isEqualTo("B");
+		assertThat(pending.getLabel()).isEqualTo("Pending phone");
+
+		// Label-only update stays available before SAS approval.
+		var labelView = pairingService.updateOwnDevice(unapproved, "Renamed", null);
+		assertThat(labelView.label()).isEqualTo("Renamed");
+		assertThat(labelView.memberSlot()).isEqualTo("B");
+
+		// Approved devices may still correct their slot (R34-02 correction path).
+		pending.setApprovedAt(Instant.now());
+		var corrected = pairingService.updateOwnDevice(new DevicePrincipal(coupleId, deviceId, true), null, "a");
+		assertThat(corrected.memberSlot()).isEqualTo("A");
+	}
 }

@@ -5,6 +5,7 @@ import com.vectevo.deep_sky_server.push.PushDtos.TokenStatus;
 import com.vectevo.deep_sky_server.push.PushDtos.WakeupOutcome;
 import com.vectevo.deep_sky_server.shared.DeviceMemberSlotLookup;
 import com.vectevo.deep_sky_server.shared.PartnerWakeupRequestedEvent;
+import com.vectevo.deep_sky_server.shared.WakeupKeys;
 import com.vectevo.deep_sky_server.shared.RateLimitExceededException;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,21 +38,6 @@ public class PushService {
 	private static final Logger log = LoggerFactory.getLogger(PushService.class);
 	private static final long WAKEUP_WINDOW_MILLIS = 60_000L;
 	private static final int MAX_TRACKED_WAKEUP_DEVICES = 10_000;
-
-	public static final Set<String> CLIENT_TRIGGERABLE_KEYS = Set.of(
-			"wakeup.generic",
-			"wakeup.thinking_of_you",
-			"wakeup.new_moment",
-			"wakeup.capsule_ready",
-			"wakeup.daily_prompt");
-
-	public static final Set<String> SUPPORTED_KEYS = Set.of(
-			"wakeup.generic",
-			"wakeup.thinking_of_you",
-			"wakeup.new_moment",
-			"wakeup.capsule_ready",
-			"wakeup.daily_prompt",
-			"wakeup.pairing_request");
 
 	private final PushConfig config;
 	private final PushRegistrationRepository repository;
@@ -197,7 +183,7 @@ public class PushService {
 		String key = (localizationKey == null || localizationKey.isBlank())
 				? "wakeup.generic"
 				: localizationKey.trim();
-		if (!CLIENT_TRIGGERABLE_KEYS.contains(key)) {
+		if (!WakeupKeys.CLIENT_TRIGGERABLE_KEYS.contains(key)) {
 			throw new IllegalArgumentException("Unsupported localizationKey: " + key);
 		}
 		consumeClientWakeupQuota(senderDeviceId);
@@ -251,7 +237,7 @@ public class PushService {
 		String key = (localizationKey == null || localizationKey.isBlank())
 				? "wakeup.generic"
 				: localizationKey.trim();
-		if (!SUPPORTED_KEYS.contains(key)) {
+		if (!WakeupKeys.SUPPORTED_KEYS.contains(key)) {
 			throw new IllegalArgumentException("Unsupported localizationKey: " + key);
 		}
 		String senderIdStr = senderDeviceId.toString();

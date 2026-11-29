@@ -21,8 +21,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Pairing, new-device enrollment, recovery, and device revocation orchestration (`SP-02`, `F-01`, `F-20`, `S-03`, `S-06`).
@@ -525,6 +527,10 @@ public class PairingService {
 		boolean hasSlot = memberSlot != null && !memberSlot.isBlank();
 		if (!hasLabel && !hasSlot) {
 			throw new IllegalArgumentException("At least one of deviceLabel or memberSlot is required");
+		}
+		if (hasSlot && !principal.approved()) {
+			// R34-01 / ADR-0013 amendment: only SAS-approved (or recovery) devices may choose a slot.
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Device approval required to set memberSlot");
 		}
 		if (hasLabel) {
 			device.setLabel(sanitizeLabel(deviceLabel));
