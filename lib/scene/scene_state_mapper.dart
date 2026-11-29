@@ -1,4 +1,5 @@
 import 'package:deep_sky/data/encrypted_local_cache.dart';
+import 'package:deep_sky/domain/mood/mood_emoji_utils.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
@@ -266,9 +267,13 @@ class SceneStateMapper {
     final String presetKey = rawPreset.trim();
     final MoodPreset? matchedPreset = MoodPreset.fromWireKey(presetKey);
     final Object? rawEmoji = entry.payload.body['emoji'];
-    final String emoji = (rawEmoji is String && rawEmoji.trim().isNotEmpty)
-        ? rawEmoji.trim()
-        : (matchedPreset?.emoji ?? '');
+    // R34-03: never trust the wire length; keep a single emoji grapheme only.
+    final String emoji =
+        (rawEmoji is String
+            ? MoodEmojiUtils.extractSingleEmoji(rawEmoji.trim())
+            : null) ??
+        matchedPreset?.emoji ??
+        '';
     if (emoji.isEmpty) {
       return null;
     }

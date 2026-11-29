@@ -691,6 +691,12 @@ class DeepSkyController extends ChangeNotifier {
     }
   }
 
+  /// Minimum spacing between silent resume syncs (`force == false`).
+  static const Duration silentSyncMinInterval = Duration(seconds: 10);
+
+  /// Minimum spacing that still applies to forced syncs (`R34-I3`).
+  static const Duration silentSyncForcedMinInterval = Duration(seconds: 3);
+
   /// Throttled silent sync triggered on app resume or foreground push wakeup (`AU-18`).
   Future<void> syncOnResumeSilently({bool force = false}) async {
     if (phase != AppBootPhase.paired ||
@@ -702,9 +708,12 @@ class DeepSkyController extends ChangeNotifier {
       return;
     }
     final DateTime now = _clockUtc();
-    if (!force &&
-        _lastSilentSyncUtc != null &&
-        now.difference(_lastSilentSyncUtc!) < const Duration(seconds: 10)) {
+    // R34-I3: even forced syncs keep a short floor so repeated intents cannot hammer the server.
+    final Duration minInterval = force
+        ? silentSyncForcedMinInterval
+        : silentSyncMinInterval;
+    if (_lastSilentSyncUtc != null &&
+        now.difference(_lastSilentSyncUtc!) < minInterval) {
       return;
     }
     _silentSyncInFlight = true;
@@ -890,6 +899,76 @@ class DeepSkyController extends ChangeNotifier {
       identity != null &&
       identity!.memberSlot == null &&
       devices.any((DeviceSummary d) => d.memberSlot != null);
+
+  /// Whether the in-app "This phone belongs to ..." correction row may be shown (`R34-02`):
+  /// paired, slot already known, not revoked, and this device approved on the server.
+  bool get canCorrectOwnMemberSlot {
+    final LocalDeviceIdentity? id = identity;
+    if (phase != AppBootPhase.paired ||
+        id == null ||
+        id.memberSlot == null ||
+        isDeviceRevoked) {
+      return false;
+    }
+    for (final DeviceSummary d in devices) {
+      if (d.deviceId == id.deviceId) {
+        return d.approved && d.revokedAt == null;
+      }
+    }
+    return true;
+  }
+
+  static bool _isPlaceholderDeviceLabel(String raw) {
+    final String lower = raw.trim().toLowerCase();
+    return lower.isEmpty ||
+        lower == 'telefono principale' ||
+        lower == 'primary phone' ||
+        lower == 'android device';
+  }
+
+  /// Person-facing name for [slot]: the label of another non-revoked device holding that slot
+  /// (so a wrong choice stays visible), falling back to this phone's own label for its own slot.
+  /// Empty when unknown (`R34-02`).
+  String slotDisplayLabel(String slot) {
+    final LocalDeviceIdentity? id = identity;
+    for (final DeviceSummary dev in devices) {
+      if (dev.deviceId != id?.deviceId &&
+          dev.memberSlot == slot &&
+          dev.revokedAt == null &&
+          !_isPlaceholderDeviceLabel(dev.label)) {
+        return dev.label.trim();
+      }
+    }
+    if (id != null &&
+        id.memberSlot == slot &&
+        !_isPlaceholderDeviceLabel(id.deviceLabel)) {
+      return id.deviceLabel.trim();
+    }
+    return '';
+  }
+
+  /// Label of another non-revoked device that already holds [slot] when it differs from
+  /// [enteredName] (the name typed or currently set on this phone); `null` when there is
+  /// nothing to warn about (`R34-02`).
+  String? slotConflictLabel(String slot, String enteredName) {
+    final String entered = enteredName.trim().toLowerCase();
+    if (entered.isEmpty) {
+      return null;
+    }
+    final String? myId = identity?.deviceId;
+    for (final DeviceSummary dev in devices) {
+      if (dev.deviceId == myId ||
+          dev.memberSlot != slot ||
+          dev.revokedAt != null ||
+          _isPlaceholderDeviceLabel(dev.label)) {
+        continue;
+      }
+      if (dev.label.trim().toLowerCase() != entered) {
+        return dev.label.trim();
+      }
+    }
+    return null;
+  }
 
   String? get partnerDisplayLabel {
     final String? myId = identity?.deviceId;
@@ -1444,6 +1523,8 @@ class DeepSkyController extends ChangeNotifier {
       } catch (_) {}
     }
     _recomputeSceneState();
+    statusNotice = DeepSkyStrings(languageCode)
+        .memberSlotChangedNotice(slotDisplayLabel(memberSlot));
   });
 
   Future<void> updateDeviceLabelFromSettings(String rawName) =>

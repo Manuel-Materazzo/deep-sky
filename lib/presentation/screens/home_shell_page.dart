@@ -1436,6 +1436,25 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               ),
                           ],
                         ),
+                        for (final String slot in <String>['A', 'B'])
+                          if (c.slotConflictLabel(
+                                slot,
+                                c.identity?.deviceLabel ?? '',
+                              ) !=
+                              null) ...<Widget>[
+                            const SizedBox(height: 8),
+                            Text(
+                              s.memberSlotConflictWarning(
+                                c.slotConflictLabel(
+                                  slot,
+                                  c.identity?.deviceLabel ?? '',
+                                )!,
+                              ),
+                              key: Key('fallback-slot-conflict-warning-$slot'),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: tokens.mutedInk),
+                            ),
+                          ],
                       ],
                     ),
                   ),

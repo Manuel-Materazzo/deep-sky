@@ -70,6 +70,103 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// Deliberate slot correction (`R34-02`, `IR-02`): chooser, then a plain-language confirmation.
+  Future<void> _changeMemberSlot(
+    BuildContext context,
+    DeepSkyController c,
+    DeepSkyStrings s,
+  ) async {
+    final String? current = c.identity?.memberSlot;
+    final String? picked = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          _MemberSlotChooserDialog(controller: c, current: current),
+    );
+    if (picked == null || picked == current || !context.mounted) {
+      return;
+    }
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        key: const Key('member-slot-confirm-dialog'),
+        title: Text(s.memberSlotConfirmTitle(c.slotDisplayLabel(picked))),
+        content: Text(s.memberSlotConfirmBody),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('member-slot-confirm-cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const Key('member-slot-confirm-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(s.memberSlotConfirmButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await c.assignOwnMemberSlot(picked);
+    }
+  }
+
+  Widget _buildMemberSlotRow(
+    BuildContext context,
+    DeepSkyController c,
+    DeepSkyStrings s,
+    DeepSkyTokens tokens,
+  ) {
+    final String mine = c.identity!.memberSlot!;
+    final String title = s.settingsMemberSlotTitle(c.slotDisplayLabel(mine));
+    return Container(
+      key: const Key('settings-member-slot-row'),
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.surfaceHigh.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(DeepSkyTheme.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            container: true,
+            label: '$title. ${s.settingsMemberSlotSubtitle}',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                Text(
+                  s.settingsMemberSlotSubtitle,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: tokens.mutedInk),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              button: true,
+              label: '${s.settingsMemberSlotChangeButton}. $title',
+              excludeSemantics: true,
+              child: OutlinedButton(
+                key: const Key('settings-member-slot-change-button'),
+                onPressed: c.busy || c.isOffline || c.isDeviceRevoked
+                    ? null
+                    : () => _changeMemberSlot(context, c, s),
+                child: Text(s.settingsMemberSlotChangeButton),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -134,6 +231,8 @@ class _SettingsPageState extends State<SettingsPage> {
                         icon: const Icon(Icons.check_rounded, size: 18),
                         label: Text(s.settingsSaveNameButton),
                       ),
+                      if (c.canCorrectOwnMemberSlot)
+                        _buildMemberSlotRow(context, c, s, tokens),
                       if (c.statusNotice != null) ...<Widget>[
                         const SizedBox(height: 8),
                         Text(
@@ -565,6 +664,86 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _MemberSlotChooserDialog extends StatefulWidget {
+  const _MemberSlotChooserDialog({
+    required this.controller,
+    required this.current,
+  });
+
+  final DeepSkyController controller;
+  final String? current;
+
+  @override
+  State<_MemberSlotChooserDialog> createState() =>
+      _MemberSlotChooserDialogState();
+}
+
+class _MemberSlotChooserDialogState extends State<_MemberSlotChooserDialog> {
+  late String? _selected = widget.current;
+
+  @override
+  Widget build(BuildContext context) {
+    final DeepSkyController c = widget.controller;
+    final DeepSkyStrings s = DeepSkyStrings(c.languageCode);
+    final DeepSkyTokens tokens = DeepSkyTheme.tokensOf(context);
+    final String? selected = _selected;
+    final String? warningName = selected != null && selected != widget.current
+        ? c.slotConflictLabel(selected, c.identity?.deviceLabel ?? '')
+        : null;
+    return AlertDialog(
+      key: const Key('member-slot-chooser-dialog'),
+      title: Text(s.memberSlotChooserTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final String slot in <String>['A', 'B'])
+                ChoiceChip(
+                  key: Key('member-slot-choice-$slot'),
+                  label: Text(
+                    s.spaceSetupSlotOption(c.slotDisplayLabel(slot), slot),
+                  ),
+                  selected: selected == slot,
+                  onSelected: (_) => setState(() => _selected = slot),
+                ),
+            ],
+          ),
+          if (warningName != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                s.memberSlotConflictWarning(warningName),
+                key: const Key('member-slot-conflict-warning'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: tokens.mutedInk),
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          key: const Key('member-slot-chooser-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          key: const Key('member-slot-chooser-continue'),
+          onPressed: selected == null || selected == widget.current
+              ? null
+              : () => Navigator.of(context).pop(selected),
+          child: Text(s.memberSlotChooserContinue),
+        ),
+      ],
     );
   }
 }

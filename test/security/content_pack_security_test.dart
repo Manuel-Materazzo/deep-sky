@@ -1551,14 +1551,13 @@ void main() {
     controller.dispose();
   });
 
-  test('S3-SEC-01 / P-07 / S-05: quietHours*, languageCode, and dismissedUpdateVersionCode stay strictly device-local and never touch server or CoupleRoomSnapshot', () async {
-    int httpCalls = 0;
+  // R34-I1: the old `httpCalls == 0` check ran on an unpaired, uninitialized controller and was
+  // vacuous. The real network/ciphertext regression lives in
+  // test/security/local_prefs_privacy_regression_test.dart (paired controller, recorded requests,
+  // decrypted uploads). This test only covers the CoupleRoomSnapshot projection.
+  test('S3-SEC-01 / P-07 / S-05: quietHours*, languageCode, and dismissedUpdateVersionCode never appear in the shared CoupleRoomSnapshot', () async {
     final DeepSkyController controller = DeepSkyController(
       keyStore: InMemorySecureKeyStore(),
-      httpClient: MockClient((_) async {
-        httpCalls++;
-        return http.Response('{}', 200);
-      }),
       enableSkyRefreshTimer: false,
     );
 
@@ -1569,7 +1568,6 @@ void main() {
     );
     await controller.setLanguageCode('en');
 
-    expect(httpCalls, 0);
     expect(controller.localSceneViewState.quietHoursEnabled, isTrue);
     expect(controller.localSceneViewState.quietHoursStartMinutes, 1320);
     expect(controller.localSceneViewState.quietHoursEndMinutes, 420);

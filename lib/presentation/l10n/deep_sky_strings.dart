@@ -637,6 +637,52 @@ class DeepSkyStrings {
       ? 'Scegli il tuo profilo per mantenere accurato lo storico dei pensieri.'
       : 'Pick your profile so shared thought history stays accurate.';
 
+  // Slot correction path (`R34-02`, `IR-02`, `ADR-0013`): calm, no urgency (`P-02`, `V-08`).
+  String settingsMemberSlotTitle(String name) {
+    final String who = name.trim().isEmpty
+        ? (isIt ? 'te' : 'you')
+        : name.trim();
+    return isIt ? 'Questo telefono è di $who' : 'This phone belongs to $who';
+  }
+
+  String get settingsMemberSlotSubtitle => isIt
+      ? 'Serve per riconoscere i tuoi pensieri e per non far suonare i tuoi stessi telefoni.'
+      : 'Helps recognise your own thoughts and keeps your own phones quiet.';
+
+  String get settingsMemberSlotChangeButton => isIt ? 'Cambia' : 'Change';
+
+  String get memberSlotChooserTitle =>
+      isIt ? 'Di chi è questo telefono?' : 'Whose phone is this?';
+
+  String get memberSlotChooserContinue => isIt ? 'Continua' : 'Continue';
+
+  String memberSlotConfirmTitle(String name) {
+    final String who = name.trim().isEmpty
+        ? (isIt ? 'questa persona' : 'this person')
+        : name.trim();
+    return isIt ? 'Questo telefono è di $who?' : 'Is this phone $who\'s?';
+  }
+
+  String get memberSlotConfirmBody => isIt
+      ? 'Se scegli la persona sbagliata, i pensieri e gli umori inviati da questo telefono risulteranno dell\'altra persona e le notifiche tra voi due smetteranno di arrivare. Puoi sempre tornare indietro da qui.'
+      : 'If you pick the wrong person, what this phone sends will appear as theirs and notifications between you two will stop arriving. You can always switch back from here.';
+
+  String get memberSlotConfirmButton => isIt ? 'Conferma' : 'Confirm';
+
+  String memberSlotChangedNotice(String name) {
+    final String who = name.trim();
+    if (who.isEmpty) {
+      return isIt ? 'Fatto. Profilo aggiornato.' : 'Done. Profile updated.';
+    }
+    return isIt
+        ? 'Fatto. Questo telefono ora è di $who.'
+        : 'Done. This phone now belongs to $who.';
+  }
+
+  String memberSlotConflictWarning(String name) => isIt
+      ? '$name usa già questo profilo su un altro telefono. Se non sei tu, scegli l\'altro.'
+      : '$name already uses this profile on another phone. If that is not you, pick the other one.';
+
   String get settingsQuietHoursTitle => isIt ? 'Ore di quiete' : 'Quiet hours';
 
   String get settingsQuietHoursSubtitle => isIt

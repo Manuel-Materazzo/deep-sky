@@ -320,10 +320,21 @@ void main() {
     expect(uploadedEnvelopes, hasLength(1));
     expect(uploadedEnvelopes.single['wakeupHint'], 'wakeup.new_moment');
     expect(legacyPushCalls, 0);
-    expect(
-      uploadedEnvelopes.single['ciphertextB64'].toString(),
-      isNot(contains('cuddly')),
-    );
+    // R34-I1: base64 ciphertext can never contain the plaintext, so verify by decrypting.
+    final DecryptedEnvelopePayload firstPlain = await DeepSkyCrypto()
+        .decryptEnvelope(
+          rootKey: paired.rootKey,
+          expectedCoupleId: 'couple-s34',
+          envelope: EncryptedEnvelope.fromJson(uploadedEnvelopes.single),
+        );
+    expect(firstPlain.eventType, 'mood_of_the_day');
+    expect(firstPlain.authorMemberSlot, 'A');
+    expect(firstPlain.body, <String, Object?>{
+      'presetKey': MoodPreset.cuddly.wireKey,
+      'emoji': MoodPreset.cuddly.emoji,
+    });
+    expect(uploadedEnvelopes.single.containsKey('presetKey'), isFalse);
+    expect(uploadedEnvelopes.single.containsKey('emoji'), isFalse);
     expect(ctrl.sceneState.myTodayMood?.preset, MoodPreset.cuddly);
 
     // Update mood on the same local day with custom emoji + >12-char label
@@ -348,6 +359,99 @@ void main() {
     expect(ctrl.sceneState.myTodayMood, isNull);
     expect(ctrl.sceneState.activeRoomMood, isNull);
     expect(ctrl.events, hasLength(2));
+  });
+
+  test('R34-03: SceneStateMapper normalizes received mood emoji to one grapheme, falls back to the preset emoji, and drops unusable moods', () {
+    const SceneStateMapper mapper = SceneStateMapper();
+    final DateTime nowUtc = DateTime(2026, 11, 28, 12, 0).toUtc();
+    final DateTime nowLocal = DateTime(2026, 11, 28, 13, 0);
+
+    SceneStateSnapshot derive(List<CachedEventEntry> events) => mapper.derive(
+      events: events,
+      localDeviceId: 'dev-a-1',
+      coupleId: 'couple-s34',
+      localMemberSlot: 'A',
+      nowUtc: nowUtc,
+      nowLocal: nowLocal,
+    );
+
+    CachedEventEntry partner(String presetKey, Object? emoji, {String? label}) {
+      final CachedEventEntry base = moodEntry(
+        envelopeId: 'env-$presetKey',
+        seq: 1,
+        authorDeviceId: 'dev-b-1',
+        authorMemberSlot: 'B',
+        createdAtUtc: nowUtc,
+        presetKey: presetKey,
+        emoji: '',
+        customLabel: label,
+      );
+      return CachedEventEntry(
+        envelopeId: base.envelopeId,
+        coupleId: base.coupleId,
+        senderDeviceId: base.senderDeviceId,
+        channel: base.channel,
+        keyEpoch: base.keyEpoch,
+        seq: base.seq,
+        createdAtServer: base.createdAtServer,
+        payload: DecryptedEnvelopePayload(
+          schemaVersion: 1,
+          eventType: 'mood_of_the_day',
+          createdAtClient: nowUtc,
+          authorDeviceId: 'dev-b-1',
+          authorMemberSlot: 'B',
+          body: <String, Object?>{
+            'presetKey': presetKey,
+            'emoji': ?emoji,
+            'customLabel': ?label,
+          },
+        ),
+      );
+    }
+
+    // Valid cases are unchanged.
+    final SceneStateSnapshot valid = derive(<CachedEventEntry>[
+      partner(MoodPreset.cuddly.wireKey, MoodPreset.cuddly.emoji),
+    ]);
+    expect(valid.partnerTodayMood?.emoji, MoodPreset.cuddly.emoji);
+    final SceneStateSnapshot validCustom = derive(<CachedEventEntry>[
+      partner(MoodPreset.customWireKey, '🦊', label: 'Volpina'),
+    ]);
+    expect(validCustom.partnerTodayMood?.emoji, '🦊');
+    expect(validCustom.partnerTodayMood?.customLabel, 'Volpina');
+
+    // A 260-character emoji string collapses to one grapheme.
+    final SceneStateSnapshot longEmoji = derive(<CachedEventEntry>[
+      partner(MoodPreset.customWireKey, '🦊' * 130, label: 'Volpina'),
+    ]);
+    expect(longEmoji.partnerTodayMood?.emoji, '🦊');
+
+    // Multi-emoji string keeps the first grapheme only.
+    final SceneStateSnapshot multi = derive(<CachedEventEntry>[
+      partner(MoodPreset.customWireKey, '🦊☕🌙', label: 'Volpina'),
+    ]);
+    expect(multi.partnerTodayMood?.emoji, '🦊');
+
+    // Preset with a junk emoji falls back to the preset emoji.
+    final SceneStateSnapshot junkPreset = derive(<CachedEventEntry>[
+      partner(MoodPreset.cuddly.wireKey, 'x' * 260),
+    ]);
+    expect(junkPreset.partnerTodayMood?.preset, MoodPreset.cuddly);
+    expect(junkPreset.partnerTodayMood?.emoji, MoodPreset.cuddly.emoji);
+
+    // Custom mood with no valid emoji and no preset fallback is dropped.
+    expect(
+      derive(<CachedEventEntry>[
+        partner(MoodPreset.customWireKey, 'x' * 260, label: 'Volpina'),
+      ]).partnerTodayMood,
+      isNull,
+    );
+    expect(
+      derive(<CachedEventEntry>[
+        partner(MoodPreset.customWireKey, null, label: 'Volpina'),
+      ]).partnerTodayMood,
+      isNull,
+    );
   });
 
   testWidgets(

@@ -414,6 +414,31 @@ class _SpaceSetupPageState extends State<SpaceSetupPage> {
                                           ),
                                       ],
                                     ),
+                                    if (_selectedMemberSlot != null &&
+                                        c.slotConflictLabel(
+                                              _selectedMemberSlot!,
+                                              _nameController.text,
+                                            ) !=
+                                            null) ...<Widget>[
+                                      const SizedBox(height: 10),
+                                      Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          s.memberSlotConflictWarning(
+                                            c.slotConflictLabel(
+                                              _selectedMemberSlot!,
+                                              _nameController.text,
+                                            )!,
+                                          ),
+                                          key: const Key(
+                                            'space-setup-slot-conflict-warning',
+                                          ),
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: tokens.mutedInk,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

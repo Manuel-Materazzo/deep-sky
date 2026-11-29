@@ -866,7 +866,12 @@ class PairingAndSyncRepository {
           ? true
           : current.nameSetupCompleted,
     );
-    await saveIdentity(updated);
+    // R34-02: a deliberate slot change must not diverge locally if the server refuses it,
+    // so persist only after the server accepted (or could not know about) the new slot.
+    final bool persistAfterRemote = memberSlot != null && !bestEffortRemote;
+    if (!persistAfterRemote) {
+      await saveIdentity(updated);
+    }
 
     try {
       await _clientFactory(updated.serverUrl).updateMyDeviceLabel(
@@ -878,6 +883,9 @@ class PairingAndSyncRepository {
       rethrow;
     } on ApiRequestException catch (ex) {
       if (bestEffortRemote || ex.statusCode == 404 || ex.statusCode == 405) {
+        if (persistAfterRemote) {
+          await saveIdentity(updated);
+        }
         return updated;
       }
       rethrow;
@@ -887,6 +895,9 @@ class PairingAndSyncRepository {
       if (!bestEffortRemote) rethrow;
     } on TimeoutException {
       if (!bestEffortRemote) rethrow;
+    }
+    if (persistAfterRemote) {
+      await saveIdentity(updated);
     }
     return updated;
   }
