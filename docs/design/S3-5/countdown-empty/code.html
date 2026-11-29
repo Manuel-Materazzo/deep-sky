@@ -1,0 +1,398 @@
+<!DOCTYPE html><html class="dark" lang="it"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"><meta content="mobile_tab" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,300..800;1,6..12,300..800&amp;family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-fixed-dim": "#ffafd3", "on-primary-fixed": "#3d0026", "night-surface": "#231832", "on-background": "#eedcfa", "inverse-surface": "#eedcfa", "background": "#190f24", "on-tertiary-fixed": "#261a00", "tertiary": "#f9bd22", "tertiary-container": "#ca9700", "secondary-container": "#891933", "inverse-on-surface": "#372c42", "surface-tint": "#ffafd3", "surface-container-highest": "#3b3047", "on-surface-variant": "#dac0c9", "on-secondary-fixed": "#400010", "blush-petal": "#fda4af", "blush-core": "#f472b6", "lantern-amber-soft": "#fde68a", "surface-variant": "#3b3047", "secondary-fixed-dim": "#ffb2b9", "secondary-fixed": "#ffdadc", "lantern-glow": "#fbbf24", "tertiary-fixed": "#ffdf9f", "on-secondary-container": "#ff97a3", "inverse-primary": "#a43073", "surface-container-high": "#30253c", "on-tertiary-fixed-variant": "#5c4300", "on-error-container": "#ffdad6", "night-elevated": "#2f2242", "blush-soft": "#fbcfe8", "primary": "#ffafd3", "surface": "#190f24", "on-primary": "#620040", "secondary": "#ffb2b9", "on-surface": "#eedcfa", "night-plum": "#1a1025", "surface-bright": "#40344c", "rose-vivid": "#fb7185", "primary-container": "#f472b6", "error-container": "#93000a", "on-primary-container": "#6d0047", "tertiary-fixed-dim": "#f9bd22", "on-error": "#690005", "on-tertiary": "#402d00", "blush-mist": "#fff1f2", "night-indigo": "#130d1e", "primary-fixed": "#ffd8e7", "surface-container": "#251b31", "on-primary-fixed-variant": "#85145a", "outline": "#a28a93", "on-tertiary-container": "#473300", "on-secondary-fixed-variant": "#891933", "error": "#ffb4ab", "outline-variant": "#544249", "surface-dim": "#190f24", "surface-container-lowest": "#13091e", "on-secondary": "#67001f", "surface-container-low": "#21172c" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-xs": "0.25rem", "margin-mobile": "1rem", "space-xl": "2rem", "gutter": "1rem", "space-sm": "0.5rem", "margin": "1.25rem", "space-lg": "1.5rem", "gutter-mobile": "0.75rem", "space-md": "1rem" }, fontFamily: { "headline-xl": ["Plus Jakarta Sans"], "body-sm": ["Nunito Sans"], "label-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "body-lg": ["Nunito Sans"], "headline-sm": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "headline-lg": ["Plus Jakarta Sans"], "headline-xl-mobile": ["Plus Jakarta Sans"], "body-md": ["Nunito Sans"], "label-md": ["Plus Jakarta Sans"] }, fontSize: { "headline-xl": ["36px", { lineHeight: "44px", letterSpacing: "-0.02em", fontWeight: "700" }], "body-sm": ["13px", { lineHeight: "18px", fontWeight: "400" }], "label-lg": ["14px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "600" }], "headline-md": ["20px", { lineHeight: "28px", fontWeight: "600" }], "body-lg": ["17px", { lineHeight: "26px", fontWeight: "400" }], "headline-sm": ["18px", { lineHeight: "24px", fontWeight: "600" }], "label-sm": ["11px", { lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500" }], "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "600" }], "headline-xl-mobile": ["28px", { lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "700" }], "body-md": ["15px", { lineHeight: "22px", fontWeight: "400" }], "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }] } } } };</script><style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100%;background-color:#190f24;color:#eedcfa;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}
+@keyframes floatGentle { 0%, 100% { transform: translateY(0px) rotate(0deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+@keyframes pulseSubtle { 0%, 100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.75); } 50% { opacity: 1; transform: scale(1.2); } }
+@keyframes lampBreathe { 0%, 100% { opacity: 0.55; transform: scale(0.96); filter: blur(22px); } 50% { opacity: 0.95; transform: scale(1.08); filter: blur(28px); } }
+@keyframes moonGlow { 0%, 100% { opacity: 0.4; filter: blur(14px); } 50% { opacity: 0.75; filter: blur(20px); } }
+@keyframes petBreathe { 0%, 100% { transform: scaleY(1) translateY(0); } 50% { transform: scaleY(1.08) translateY(-1.5px); } }
+@keyframes petReaction { 0% { transform: scale(1) rotate(0deg); } 25% { transform: scale(1.18) rotate(-4deg); } 60% { transform: scale(1.12) rotate(4deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes bannerGlideIn { 0% { opacity: 0; transform: translateY(-8px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes borderShimmer { 0%, 100% { border-color: rgba(244,114,182,0.25); box-shadow: 0 0 16px rgba(244,114,182,0.12); } 50% { border-color: rgba(244,114,182,0.55); box-shadow: 0 0 24px rgba(244,114,182,0.28); } }
+@keyframes letterGlint { 0%, 100% { opacity: 0.3; transform: translateX(-100%) rotate(25deg); } 40%, 60% { opacity: 0.85; transform: translateX(200%) rotate(25deg); } }
+@keyframes floatUpFade { 0% { opacity: 1; transform: translateY(0) scale(0.8); } 100% { opacity: 0; transform: translateY(-60px) scale(1.3); } }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+.anim-float { animation: floatGentle 4.5s ease-in-out infinite; }
+.anim-twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+.anim-twinkle-delay { animation: twinkle 3.4s ease-in-out infinite 1.1s; }
+.anim-twinkle-fast { animation: twinkle 1.9s ease-in-out infinite 0.5s; }
+.anim-lamp { animation: lampBreathe 5s ease-in-out infinite; }
+.anim-moon { animation: moonGlow 6s ease-in-out infinite; }
+.anim-pet { animation: petBreathe 3.6s ease-in-out infinite; transform-origin: bottom center; }
+.anim-banner { animation: bannerGlideIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards, borderShimmer 4s ease-in-out infinite; }
+.anim-live { animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+.vignette-overlay {
+  background: radial-gradient(ellipse at center, rgba(25,15,36,0) 45%, rgba(25,15,36,0.65) 80%, rgba(25,15,36,1) 100%),
+              linear-gradient(to bottom, rgba(25,15,36,0.95) 0%, rgba(25,15,36,0) 14%, rgba(25,15,36,0) 86%, rgba(25,15,36,0.95) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style></head><body class="bg-[#190f24] font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 w-full z-50 pt-safe bg-[#190f24]/85 backdrop-blur-xl shadow-[0_1px_16px_rgba(19,9,30,0.5)] border-b border-primary/10"><div class="h-16 px-space-md flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/15 border border-primary/30 shadow-[0_0_14px_rgba(244,114,182,0.4)] transition-transform duration-300 hover:scale-105 active:scale-95"><span class="material-symbols-outlined text-[19px] text-blush-petal" style="font-variation-settings: &quot;FILL&quot; 1;">home</span><span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-lantern-glow animate-ping opacity-85"></span><span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-lantern-glow"></span></div><div class="flex flex-col"><div class="flex items-center gap-1.5"><h1 class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Casa</h1></div></div></div><div class="flex items-center gap-2.5"><button aria-label="Lume notturno" class="w-9 h-9 flex items-center justify-center rounded-full bg-night-elevated/70 border border-white/5 text-lantern-amber-soft hover:text-lantern-glow active:scale-90 transition-all shadow-[0_0_12px_rgba(251,191,36,0.2)]" id="nightLightBtn"><span class="material-symbols-outlined text-[19px] transition-transform duration-300 group-hover:rotate-45">flare</span></button><a class="relative w-9 h-9 rounded-full bg-gradient-to-tr from-primary/30 to-blush-soft/20 flex items-center justify-center ring-1 ring-blush-core/40 hover:ring-blush-core transition-all active:scale-95" data-path="noi" href="#"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-inner"><span class="material-symbols-outlined text-on-primary text-[18px]">favorite</span></div><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#190f24]"></span></a></div></div></header><main class="flex flex-col relative w-full min-h-screen pt-16 pb-24 bg-[#190f24] px-0"><div class="flex flex-col w-full">
+<!-- 1. BANNER SUPERIORE ESSENZIALE E MORBIDO -->
+<section class="flex flex-col gap-2 w-full px-space-md pt-3 z-20">
+<!-- Card Ti Penso animata con shimmer e click ripple -->
+<div class="anim-banner relative overflow-hidden w-full bg-surface-container/90 backdrop-blur-xl rounded-2xl p-3 flex items-center justify-between border border-primary/25 shadow-[0_8px_24px_-4px_rgba(10,13,24,0.6)]" id="thoughtBanner">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="relative flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-primary-container/30 to-rose-vivid/20 text-blush-soft border border-primary/30 shrink-0 shadow-[0_0_18px_rgba(244,114,182,0.35)] transition-transform duration-300 group-hover:scale-105">
+<span class="material-symbols-outlined text-[20px] text-blush-petal" style="font-variation-settings: &quot;FILL&quot; 1;">volunteer_activism</span>
+</div>
+<div class="flex flex-col min-w-0" id="thoughtTextContainer">
+<p class="font-headline-sm text-[15px] font-semibold text-blush-mist truncate flex items-center gap-1.5" id="thoughtHeading">Anna ti ha pensato</p>
+<p class="font-label-sm text-[12px] text-on-surface-variant/90 flex items-center gap-1.5" id="thoughtSubtext">
+<span class="w-1.5 h-1.5 rounded-full bg-blush-core animate-pulse"></span>
+1h fa • Vibrazione sul cuore
+</p>
+</div>
+</div>
+<!-- Tasto ricambia -->
+<button class="relative overflow-hidden flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-primary-container to-rose-vivid text-on-primary-container font-label-md text-label-md active:scale-95 transition-all shadow-[0_0_16px_rgba(244,114,182,0.45)] hover:shadow-[0_0_22px_rgba(244,114,182,0.6)] shrink-0 font-semibold cursor-pointer" id="replyThoughtBtn">
+<span class="material-symbols-outlined text-[16px] transition-transform duration-300 group-hover:scale-110" id="replyIcon" style="font-variation-settings: &quot;FILL&quot; 1;">favorite</span>
+<span id="replyLabel">Ricambia</span>
+</button>
+</div>
+<!-- Umore di Anna / Marta -->
+<button class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-night-elevated/80 border border-primary/20 text-on-surface-variant backdrop-blur-md shadow-sm hover:border-primary/40 active:scale-[0.99] transition-all text-left cursor-pointer group" id="moodBarBtn" type="button"><div class="flex items-center gap-2 min-w-0"><span class="flex items-center justify-center w-5 h-5 rounded-full bg-blush-core/20 text-blush-petal text-[12px] shrink-0 font-semibold">A</span><span class="font-body-sm text-[13px] text-on-surface truncate" id="partnerMoodDisplay">Anna: <strong class="font-semibold text-blush-petal">Serena 🌸</strong></span><span class="text-outline-variant text-[11px] select-none">•</span><span class="font-label-sm text-[12px] text-blush-soft/80 group-hover:text-blush-soft flex items-center gap-1 shrink-0"><span class="material-symbols-outlined text-[14px] text-lantern-glow">edit_note</span><span id="myMoodStatus">Tocca per il tuo</span></span></div><span class="material-symbols-outlined text-[16px] text-blush-petal/70 group-hover:text-blush-petal shrink-0 ml-1 transition-transform group-hover:translate-x-0.5">expand_more</span></button>
+</section>
+<!-- 2. IL SALOTTO ILLUSTRATO - COMPLETAMENTE INTEGRATO E IMMERSIVO -->
+<section class="relative w-full overflow-hidden -mt-1 select-none" id="livingRoomSection">
+<!-- Contenitore particelle fluttuanti interattive da codice -->
+<div class="absolute inset-0 pointer-events-none z-25 overflow-hidden" id="particleCanvas"></div>
+<!-- Contenitore immagine con dissolvenze organiche -->
+<div class="relative w-full aspect-square max-w-[460px] mx-auto">
+<!-- L'immagine del salotto -->
+<img alt="Il nostro salotto intimo di sera" class="w-full h-full object-cover select-none pointer-events-none" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAQmff8ykr4kWO-_Fd-_UdW-MaYGjUgjBJoVse0BYO-ddUa5EPGXLxbC5kQ_32WQEdTql-ba1O8QvDGuE_ABhJGPAbXsdHcKiXEQdcNMNjCNXe-1cGy_Upsikg5gEhRx_FefkdwzFjbsbLc7YAUKVsweyzivwB_WHGWJt4VIIrpK5H5Ykfz-tYzMnl2s-FDq-p0uiYgGEYZK917GbnzdollZgUL8IR_W_e6zk11dLhgmEuZv-bwcIjD">
+<!-- Dissolvenza a gradient mask continua sui 4 lati per fondersi con lo sfondo #190f24 -->
+<div class="absolute inset-0 vignette-overlay pointer-events-none"></div>
+<!-- GLOW DIFFUSO LAMPADA DA TERRA (a destra) - effetto respiro e luce lasciata accesa -->
+<div class="absolute top-[54%] right-[6%] w-28 h-28 rounded-full bg-gradient-to-tr from-lantern-glow/45 via-tertiary/30 to-rose-vivid/20 blur-2xl pointer-events-none anim-lamp"></div>
+<!-- GLOW LUNARE DIETRO LA FINESTRA -->
+<div class="absolute top-[10%] left-[20%] w-16 h-16 rounded-full bg-lantern-amber-soft/30 blur-xl pointer-events-none anim-moon"></div>
+<!-- OVERLAY 1: FINESTRA ASTRONOMICA (in alto a sinistra, sovrapposta all'arco della finestra) -->
+<div class="absolute top-[5%] left-[7%] w-[34%] h-[43%] cursor-pointer group rounded-t-full focus:outline-none transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98]" id="windowZone" role="button" tabindex="0" title="Guarda il cielo insieme">
+<!-- Stelle pulsanti vive e delicate -->
+<div class="absolute top-[22%] left-[38%] text-lantern-amber-soft text-[10px] anim-twinkle select-none pointer-events-none">✦</div>
+<div class="absolute top-[34%] right-[28%] text-blush-soft text-[8px] anim-twinkle-delay select-none pointer-events-none">✧</div>
+<div class="absolute bottom-[44%] left-[24%] text-lantern-glow text-[11px] anim-twinkle-fast select-none pointer-events-none">★</div>
+<div class="absolute top-[48%] right-[42%] text-white text-[7px] anim-twinkle-delay select-none pointer-events-none">✦</div>
+<div class="absolute top-[16%] left-[64%] text-lantern-amber-soft text-[9px] anim-twinkle select-none pointer-events-none">✧</div>
+<div class="absolute bottom-[58%] right-[22%] text-blush-mist text-[8px] anim-twinkle-fast select-none pointer-events-none">✦</div>
+<!-- Linee costellazione eterea interattiva con bagliore -->
+<svg class="absolute inset-0 w-full h-full opacity-45 group-hover:opacity-95 transition-opacity duration-500 pointer-events-none" viewBox="0 0 100 130">
+<circle class="animate-pulse" cx="38" cy="30" fill="#fde68a" r="1.6"></circle>
+<circle class="animate-pulse" cx="68" cy="22" fill="#fde68a" r="1.6" style="animation-delay: 0.6s;"></circle>
+<circle class="animate-pulse" cx="80" cy="40" fill="#fde68a" r="1.6" style="animation-delay: 1.2s;"></circle>
+<line stroke="rgba(253,230,138,0.5)" stroke-dasharray="2,2" stroke-width="0.85" x1="38" x2="68" y1="30" y2="22"></line>
+<line stroke="rgba(253,230,138,0.5)" stroke-dasharray="2,2" stroke-width="0.85" x1="68" x2="80" y1="22" y2="40"></line>
+</svg>
+<!-- Pillola discreta info meteo/cielo naturale con transizione -->
+
+</div>
+<!-- OVERLAY 2: BACHECA DEI RICORDI IN SUGHERO (in alto a destra, fisicamente sulla bacheca) -->
+<div class="absolute top-[4%] right-[7%] w-[38%] h-[34%] cursor-pointer group focus:outline-none transition-transform duration-300 hover:rotate-1 active:scale-[0.98]" id="corkboardZone" role="button" tabindex="0" title="Apri i ricordi">
+
+</div>
+<!-- OVERLAY 3: SULLA MENSOLA DI LEGNO (Lettera con ceralacca & Diario delle domande a due) -->
+<div class="absolute top-[46.5%] right-[9%] w-[42%] h-[8%] flex items-end justify-center gap-3 px-1 cursor-pointer group focus:outline-none" id="shelfZone" role="button" tabindex="0" title="Capsula del tempo &amp; Diario">
+<!-- Busta chiusa con ceralacca rosa/oro (Capsula del tempo) con bagliore shimmer -->
+<div class="relative flex items-center justify-center group-hover:scale-110 active:scale-95 transition-transform duration-200">
+
+<!-- Ombra proiettata sulla mensola -->
+<div class="absolute -bottom-1 inset-x-1 h-1 bg-black/50 blur-[2px] rounded-full pointer-events-none"></div>
+</div>
+<!-- Piccolo diario/libro delle domande a due appoggiato sulla mensola -->
+<div class="relative flex items-center justify-center group-hover:scale-110 active:scale-95 transition-transform duration-200">
+
+<!-- Ombra proiettata -->
+<div class="absolute -bottom-1 inset-x-0.5 h-1 bg-black/50 blur-[2px] rounded-full pointer-events-none"></div>
+</div>
+<!-- Micro etichetta mensola -->
+<div class="absolute -bottom-4 right-1 px-1.5 py-0.2 rounded-full bg-[#190f24]/90 border border-primary/20 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+<span class="text-[9px] text-blush-petal font-medium">Capsula &amp; Diario</span>
+</div>
+</div>
+<!-- OVERLAY 4: COPPIA E PET SUL DIVANO -->
+<div class="absolute bottom-[8%] left-[22%] right-[22%] h-[38%] cursor-pointer group focus:outline-none" id="couchZone" role="button" tabindex="0" title="Coccole sul divano">
+<!-- Cuoricini animati fluttuanti e delicati attorno alla coppia -->
+<div class="absolute top-[8%] left-[45%] text-rose-vivid text-[14px] anim-float opacity-80" style="font-variation-settings: &quot;FILL&quot; 1;">♥</div>
+<div class="absolute top-[22%] left-[28%] text-blush-petal text-[10px] anim-twinkle opacity-70">♥</div>
+<div class="absolute top-[18%] right-[30%] text-blush-soft text-[11px] anim-float opacity-75">♥</div>
+<div class="absolute top-[34%] left-[48%] text-lantern-amber-soft text-[9px] anim-twinkle-delay opacity-65">✧</div>
+<!-- Spot interattivo sul cagnolino che dorme sereno con respiro e micro-reazione tap -->
+<div class="absolute bottom-[2%] left-[36%] w-[28%] h-[20%] cursor-pointer group/dog focus:outline-none flex items-center justify-center" id="petZone" role="button" tabindex="0" title="Accarezza Biscuit">
+<!-- Area sagoma invisibile calibrata sopra il cagnolino bianco a terra -->
+<div class="relative w-full h-full anim-pet flex items-center justify-center" id="petDogVisual">
+<!-- Piccole Zzz che fluttuano dolcemente -->
+<div class="absolute -top-3 right-1 flex flex-col items-center pointer-events-none select-none" id="petSleepZzz">
+<span class="text-[9px] text-blush-petal/80 font-bold anim-float" style="animation-duration: 3s;">z</span>
+<span class="text-[7px] text-blush-soft/70 font-semibold anim-float -mt-1 ml-1.5" style="animation-duration: 2.4s;">z</span>
+</div>
+<!-- Cerchio di interazione morbido su hover/active -->
+<div class="w-8 h-5 rounded-full bg-blush-petal/10 group-hover/dog:bg-blush-petal/25 transition-colors border border-transparent group-hover/dog:border-blush-petal/30"></div>
+</div>
+</div>
+</div>
+<!-- Feedback Toast integrato e non invasivo -->
+<div class="absolute bottom-2 inset-x-6 py-2 px-3 rounded-2xl bg-[#13091e]/95 border border-primary/30 backdrop-blur-2xl flex items-center justify-between shadow-[0_12px_28px_rgba(0,0,0,0.6)] transform transition-all duration-300 pointer-events-none z-30 translate-y-0 opacity-100" id="roomFeedback">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-blush-petal shrink-0">
+<span class="material-symbols-outlined text-[15px]" id="feedbackIcon" style="font-variation-settings: &quot;FILL&quot; 1;">push_pin</span>
+</div>
+<p class="font-body-sm text-[12px] text-blush-mist truncate" id="feedbackText">Bacheca: 4 biglietti d'amore e la foto del lago</p>
+</div>
+<span class="text-[11px] text-blush-petal font-medium shrink-0 ml-2" id="feedbackTag">Ricordi</span>
+</div>
+</div>
+</section>
+<!-- 3. COUNTDOWN & AZIONE PRIMARIA (TONI ROSA E BLU NOTTE) -->
+<section class="flex flex-col gap-3 w-full px-space-md pb-4 z-20 pt-3">
+<!-- Card del Countdown Essenziale con battito live delicato -->
+<div class="group relative w-full overflow-hidden rounded-3xl border border-dashed border-primary/30 bg-surface-container/90 p-5 shadow-[0_8px_24px_-4px_rgba(10,13,24,0.6)] backdrop-blur-xl transition-all duration-300 hover:border-blush-core/60 active:scale-[0.99] cursor-pointer" id="reunionCard"><div class="flex flex-col items-center justify-center text-center gap-3 w-full"><div class="relative flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-container/20 to-lantern-glow/10 border border-primary/25 text-blush-petal shrink-0 shadow-[0_0_16px_rgba(244,114,182,0.25)] transition-transform duration-300 group-hover:scale-105"><span class="material-symbols-outlined text-[24px] text-blush-petal">calendar_today</span><span class="absolute -top-1 -right-1 text-lantern-glow text-[11px] animate-pulse">✨</span></div><div class="flex flex-col items-center justify-center text-center w-full"><div class="flex items-center justify-center gap-2"><h3 class="font-headline-sm text-[16px] font-semibold text-blush-mist tracking-tight text-center">Prossimo momento insieme</h3></div><p class="font-body-sm text-[12px] text-on-surface-variant/90 mt-1 leading-relaxed text-center">Contiamo i giorni fino al prossimo abbraccio.</p></div></div></div>
+</section>
+</div>
+<!-- Modal Bottom Sheet per l'umore -->
+<div class="fixed inset-0 z-50 flex flex-col justify-end pointer-events-none transition-all duration-300 opacity-0" id="moodBottomSheet"><div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 opacity-0" id="moodBackdrop"></div><div class="relative w-full max-w-[460px] mx-auto bg-[#190f24] border-t border-blush-petal/25 rounded-t-3xl p-5 pb-8 shadow-[0_-8px_32px_rgba(10,13,24,0.85)] z-10 transform translate-y-full transition-transform duration-300 flex flex-col gap-4" id="moodDrawer"><div class="w-10 h-1 bg-surface-variant rounded-full mx-auto -mt-1 mb-1 opacity-70"></div><div class="flex items-start justify-between"><div class="flex flex-col"><div class="flex items-center gap-1.5"><span class="text-lantern-glow text-[14px]">✨</span><h3 class="font-headline-sm text-headline-sm font-semibold text-blush-mist">Come ti senti oggi, amore?</h3></div><p class="font-body-sm text-[13px] text-on-surface-variant mt-0.5">Condividi un soffio del tuo mondo, solo se ne hai voglia.</p></div><button aria-label="Chiudi" class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-blush-soft transition-colors shrink-0" id="closeMoodSheet" type="button"><span class="material-symbols-outlined text-[18px]">close</span></button></div><div class="flex flex-col gap-2"><label class="font-label-sm text-[11px] text-blush-petal/80 font-medium tracking-wide uppercase">Il tuo stato d'animo</label><div class="flex flex-wrap gap-2" id="moodOptions"><button class="mood-pill px-3 py-1.5 rounded-full border border-primary/20 bg-surface-container-high/60 text-blush-mist text-[12px] font-label-md flex items-center gap-1.5 hover:border-blush-core/60 transition-all" data-mood="Sereno 🌸" type="button"><span>Sereno</span><span>🌸</span></button><button class="mood-pill px-3 py-1.5 rounded-full border border-primary/20 bg-surface-container-high/60 text-blush-mist text-[12px] font-label-md flex items-center gap-1.5 hover:border-blush-core/60 transition-all" data-mood="Bisogno di coccole 🧸" type="button"><span>Coccole</span><span>🧸</span></button><button class="mood-pill px-3 py-1.5 rounded-full border border-primary/20 bg-surface-container-high/60 text-blush-mist text-[12px] font-label-md flex items-center gap-1.5 hover:border-blush-core/60 transition-all" data-mood="Un po' stanco 🌙" type="button"><span>Un po' stanco</span><span>🌙</span></button><button class="mood-pill px-3 py-1.5 rounded-full border border-primary/20 bg-surface-container-high/60 text-blush-mist text-[12px] font-label-md flex items-center gap-1.5 hover:border-blush-core/60 transition-all" data-mood="Felice e grintoso ✨" type="button"><span>Grintoso</span><span>✨</span></button><button class="mood-pill px-3 py-1.5 rounded-full border border-primary/20 bg-surface-container-high/60 text-blush-mist text-[12px] font-label-md flex items-center gap-1.5 hover:border-blush-core/60 transition-all" data-mood="Pensieroso 💭" type="button"><span>Pensieroso</span><span>💭</span></button></div></div><div class="flex flex-col gap-1.5"><label class="font-label-sm text-[11px] text-blush-petal/80 font-medium tracking-wide uppercase" for="moodNoteInput">Un piccolo pensiero (facoltativo)</label><div class="relative"><input class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container border border-primary/20 text-on-surface placeholder:text-on-surface-variant/50 text-[13px] font-body-sm focus:outline-none focus:border-blush-core/60 transition-all" id="moodNoteInput" maxlength="60" placeholder="Es. Avrei voglia di stringerti stasera..." type="text"></div></div><div class="flex items-center gap-2 pt-1"><button class="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gradient-to-r from-primary-container to-rose-vivid text-on-primary-container font-label-md text-label-md font-semibold active:scale-[0.98] transition-all shadow-[0_0_16px_rgba(244,114,182,0.35)]" id="saveMoodBtn" type="button"><span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &quot;FILL&quot; 1;">favorite</span><span>Condividi nella nostra Casa</span></button></div><p class="text-center text-[11px] text-on-surface-variant/70 -mt-1">Senza obblighi né fretta: Anna lo vedrà quando entrerà a Casa.</p></div></div>
+<!-- Script Vanilla per Micro-Interazioni e Animazioni Rich -->
+<script>
+  (function() {
+    // 1. Toast Feedback Manager
+    const feedbackBox = document.getElementById('roomFeedback');
+    const feedbackText = document.getElementById('feedbackText');
+    const feedbackIcon = document.getElementById('feedbackIcon');
+    const feedbackTag = document.getElementById('feedbackTag');
+    let timer = null;
+
+    function showFeedback(text, iconName, tag) {
+      if (!feedbackBox) return;
+      feedbackText.textContent = text;
+      feedbackIcon.textContent = iconName || 'favorite';
+      if (feedbackTag) feedbackTag.textContent = tag || 'Sentito ♥';
+      feedbackBox.classList.remove('translate-y-12', 'opacity-0');
+      feedbackBox.classList.add('translate-y-0', 'opacity-100');
+
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        feedbackBox.classList.remove('translate-y-0', 'opacity-100');
+        feedbackBox.classList.add('translate-y-12', 'opacity-0');
+      }, 3000);
+    }
+
+    // 2. Particelle Cuori e Scintille Fluttuanti
+    function spawnFloatingSparkles(startX, startY, count, type) {
+      const container = document.getElementById('particleCanvas');
+      if (!container) return;
+
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement('span');
+        const isHeart = type === 'heart' || Math.random() > 0.4;
+        span.textContent = isHeart ? '♥' : (Math.random() > 0.5 ? '✨' : '✦');
+        span.style.position = 'absolute';
+        span.style.left = (startX + (Math.random() * 80 - 40)) + 'px';
+        span.style.top = (startY + (Math.random() * 40 - 20)) + 'px';
+        span.style.fontSize = (Math.random() * 12 + 10) + 'px';
+        span.style.color = isHeart ? (Math.random() > 0.5 ? '#fda4af' : '#f472b6') : '#fde68a';
+        span.style.pointerEvents = 'none';
+        span.style.opacity = '1';
+        span.style.transform = `scale(${Math.random() * 0.5 + 0.7})`;
+        span.style.transition = 'all ' + (1.8 + Math.random() * 1.2) + 's cubic-bezier(0.2, 0.8, 0.4, 1)';
+        container.appendChild(span);
+
+        // trigger animazione
+        requestAnimationFrame(() => {
+          const deltaX = (Math.random() - 0.5) * 90;
+          const deltaY = -(Math.random() * 100 + 60);
+          span.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(1.3) rotate(${Math.random() * 30 - 15}deg)`;
+          span.style.opacity = '0';
+        });
+
+        setTimeout(() => {
+          span.remove();
+        }, 3200);
+      }
+    }
+
+    // 3. Interazione 'Ricambia'
+    const replyBtn = document.getElementById('replyThoughtBtn');
+    const thoughtHeading = document.getElementById('thoughtHeading');
+    const thoughtSubtext = document.getElementById('thoughtSubtext');
+    let replied = false;
+
+    replyBtn?.addEventListener('click', function(e) {
+      if (replied) {
+        showFeedback('Hai già risposto ad Anna con amore', 'done_all', 'Già inviato');
+        return;
+      }
+      replied = true;
+      const rect = replyBtn.getBoundingClientRect();
+      const parentRect = document.getElementById('livingRoomSection')?.getBoundingClientRect() || rect;
+      const startX = rect.left - parentRect.left + rect.width / 2;
+      const startY = 30;
+
+      // Ripple e shower di particelle
+      spawnFloatingSparkles(startX, startY, 14, 'heart');
+
+      // Animazione testo
+      replyBtn.classList.remove('from-primary-container', 'to-rose-vivid');
+      replyBtn.classList.add('bg-surface-container-highest', 'text-blush-soft', 'border', 'border-primary/40');
+      replyBtn.innerHTML = '<span class="material-symbols-outlined text-[16px] text-lantern-glow">done</span><span>Inviato!</span>';
+      
+      if (thoughtHeading) {
+        thoughtHeading.innerHTML = 'Gesto inviato ad Anna <span class="text-lantern-glow text-[14px]">✨</span>';
+      }
+      if (thoughtSubtext) {
+        thoughtSubtext.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Proprio ora • Cuore connesso';
+      }
+
+      showFeedback('Pensiero inviato ad Anna con amore', 'volunteer_activism', 'Connessi');
+    });
+
+    // 4. Interazione Pet Cane (Biscuit)
+    const petZone = document.getElementById('petZone');
+    const petVisual = document.getElementById('petDogVisual');
+    petZone?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (petVisual) {
+        petVisual.style.animation = 'petReaction 0.65s ease-out';
+        setTimeout(() => {
+          petVisual.style.animation = '';
+        }, 700);
+      }
+      const rect = petZone.getBoundingClientRect();
+      const section = document.getElementById('livingRoomSection')?.getBoundingClientRect() || rect;
+      spawnFloatingSparkles(rect.left - section.left + rect.width / 2, rect.top - section.top, 5, 'heart');
+      showFeedback('Biscuit scodinzola e sogna le vostre passeggiate 🐾', 'pets', 'Wuf ♥');
+    });
+
+    // 5. Interazione Finestra
+    document.getElementById('windowZone')?.addEventListener('click', () => {
+      showFeedback('Sotto lo stesso cielo: 14°C e stelle visibili', 'nightlight_round', 'Milano');
+      const win = document.getElementById('windowZone');
+      if (win) {
+        const rect = win.getBoundingClientRect();
+        const section = document.getElementById('livingRoomSection')?.getBoundingClientRect() || rect;
+        spawnFloatingSparkles(rect.left - section.left + 50, rect.top - section.top + 50, 4, 'star');
+      }
+    });
+
+    // 6. Interazione Bacheca
+    document.getElementById('corkboardZone')?.addEventListener('click', () => {
+      showFeedback('Bacheca: 4 biglietti d\'amore e la foto del lago', 'push_pin', 'Ricordi');
+    });
+
+    // 7. Interazione Mensola
+    document.getElementById('shelfZone')?.addEventListener('click', () => {
+      showFeedback('Capsula del tempo: sigillata con ceralacca fino a Natale', 'mail', 'Segreto');
+    });
+
+    // 8. Interazione Divano
+    document.getElementById('couchZone')?.addEventListener('click', () => {
+      showFeedback('Siete accoccolati insieme sul divano', 'favorite', 'Intimità');
+      const couch = document.getElementById('couchZone');
+      if (couch) {
+        const rect = couch.getBoundingClientRect();
+        const section = document.getElementById('livingRoomSection')?.getBoundingClientRect() || rect;
+        spawnFloatingSparkles(rect.left - section.left + rect.width / 2, rect.top - section.top + rect.height / 3, 6, 'heart');
+      }
+    });
+
+    // 9. Lume notturno interattivo
+    document.getElementById('nightLightBtn')?.addEventListener('click', () => {
+      showFeedback('Lume notturno acceso: una luce che vi aspetta', 'flare', 'Calore');
+    });
+
+    // 10. Reunion card feedback
+    document.getElementById('reunionCard')?.addEventListener('click', () => {
+      showFeedback('Biglietti confermati: Stazione di Giovinazzo 🚆', 'train', 'Mancano 3 giorni');
+    });
+
+    // 11. Live Seconds Tick sul Countdown
+    const cdSecs = document.getElementById('cdSecs');
+    let secs = 48;
+    setInterval(() => {
+      secs--;
+      if (secs < 0) secs = 59;
+      if (cdSecs) cdSecs.textContent = secs.toString().padStart(2, '0');
+    }, 1000);
+
+    // 12. Modal Umore Drawer
+    const sheet = document.getElementById('moodBottomSheet');
+    const drawer = document.getElementById('moodDrawer');
+    const backdrop = document.getElementById('moodBackdrop');
+    const openBtn = document.getElementById('moodBarBtn');
+    const closeBtn = document.getElementById('closeMoodSheet');
+    const saveBtn = document.getElementById('saveMoodBtn');
+    const pills = document.querySelectorAll('.mood-pill');
+    const myMoodStatus = document.getElementById('myMoodStatus');
+    let selectedMood = '';
+
+    function openSheet() {
+      sheet?.classList.remove('pointer-events-none', 'opacity-0');
+      backdrop?.classList.remove('opacity-0');
+      drawer?.classList.remove('translate-y-full');
+    }
+
+    function closeSheet() {
+      backdrop?.classList.add('opacity-0');
+      drawer?.classList.add('translate-y-full');
+      setTimeout(() => {
+        sheet?.classList.add('pointer-events-none', 'opacity-0');
+      }, 300);
+    }
+
+    openBtn?.addEventListener('click', openSheet);
+    closeBtn?.addEventListener('click', closeSheet);
+    backdrop?.addEventListener('click', closeSheet);
+
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        pills.forEach(p => {
+          p.classList.remove('bg-blush-core/25', 'border-blush-core', 'text-blush-mist', 'font-semibold');
+          p.classList.add('bg-surface-container-high/60', 'border-primary/20');
+        });
+        pill.classList.remove('bg-surface-container-high/60', 'border-primary/20');
+        pill.classList.add('bg-blush-core/25', 'border-blush-core', 'text-blush-mist', 'font-semibold');
+        selectedMood = pill.getAttribute('data-mood') || '';
+      });
+    });
+
+    saveBtn?.addEventListener('click', () => {
+      const customNote = document.getElementById('moodNoteInput')?.value?.trim();
+      const finalMood = selectedMood || customNote || 'Coccolato 🌸';
+      if (myMoodStatus) {
+        myMoodStatus.innerHTML = '<span class="text-blush-petal font-medium truncate">Tu: ' + finalMood + '</span>';
+      }
+      closeSheet();
+      showFeedback('Il tuo umore è ora custodito a Casa con Anna', 'favorite', 'Condiviso');
+    });
+
+    // 13. Bottom Navigation Smooth Bounce
+    const navLinks = document.querySelectorAll('nav a');
+    navLinks.forEach(link => {
+      link.addEventListener('click', function(e) {
+        navLinks.forEach(l => {
+          l.classList.remove('text-blush-core', 'font-semibold', 'scale-105');
+          l.classList.add('text-on-surface-variant');
+          const icon = l.querySelector('.material-symbols-outlined');
+          if (icon) icon.style.fontVariationSettings = '"FILL" 0';
+        });
+        this.classList.remove('text-on-surface-variant');
+        this.classList.add('text-blush-core', 'font-semibold', 'scale-105');
+        const icon = this.querySelector('.material-symbols-outlined');
+        if (icon) icon.style.fontVariationSettings = '"FILL" 1';
+      });
+    });
+
+  })();
+</script>
+</main>
+<nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#151a2a]/90 backdrop-blur-2xl border-t border-primary/15 shadow-[0_-4px_24px_rgba(10,13,24,0.7)]" data-active-classes="text-blush-core font-semibold scale-105"><div class="flex justify-around items-center h-16 px-space-sm"><a aria-current="page" class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 transition-all duration-200 text-blush-core font-semibold scale-105" data-path="casa" href="#"><span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &quot;FILL&quot; 1;">cottage</span><span class="font-label-sm text-label-sm">Casa</span></a><a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="gesti" href="#"><span class="material-symbols-outlined text-[24px]">favorite</span><span class="font-label-sm text-label-sm">Gesti</span></a><a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="ricordi" href="#"><span class="material-symbols-outlined text-[24px]">photo_album</span><span class="font-label-sm text-label-sm">Ricordi</span></a><a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="noi" href="#"><span class="material-symbols-outlined text-[24px]">family_restroom</span><span class="font-label-sm text-label-sm">Noi</span></a></div></nav>
+
+
+</body></html>
