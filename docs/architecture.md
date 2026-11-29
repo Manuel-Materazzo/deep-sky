@@ -91,7 +91,7 @@ This table explicitly updates architectural decisions `AR-xx` at the end of mile
 
 ### 4.2 Adaptations Required for Promotion into M2
 
-Joint review of the five prototype branches (`proto/sp-01`–`proto/sp-05`) highlights four integration points to resolve cleanly in the M2 PRs (detailed in [M2 Operative Plan](m2-operative-plan.md)):
+Joint review of the five prototype branches (`proto/sp-01`–`proto/sp-05`) highlights four integration points to resolve cleanly in the M2 PRs (detailed in [M2 Operative Plan](plans/m2-operative-plan.md)):
 
 1. **Single Flyway migration sequence:** in the isolated prototypes, `sp-02`, `sp-01`, and `sp-05` each created a `V2__*` migration. In `development`/M2 they must be ordered sequentially (`V2` pairing/sync, `V3` `push_registrations`), keeping `sp05_benchmark` out of the production schema.
 2. **Uniform protection with `DeviceAuthFilter`:** in `proto/sp-01`, `PushController` was isolated without the per-device authentication of `proto/sp-02`. In M2 `GET /api/v1/push/config` can remain public (it contains only non-secret client options), whereas `POST /api/v1/push/register` and push sends must sit behind `DeviceAuthFilter`, verifying that `deviceId` belongs to the couple.
@@ -102,7 +102,7 @@ Joint review of the five prototype branches (`proto/sp-01`–`proto/sp-05`) high
 
 ## 5. Checklist of Items for Independent Review (`G-5`)
 
-Before inviting any couple other than the promoter and his partner (**`G-5`**, [Project Brief](project-brief.md) `P-06`, [Development Plan](development-plan.md) `3.1` and `6.5`), a security reviewer independent from the code authors (ch. `2.1` of the Development Plan) must examine the following critical items that emerged from M1:
+Before inviting any couple other than the promoter and his partner (**`G-5`**, [Project Brief](project-brief.md) `P-06`, [Development Plan](plans/development-plan.md) `3.1` and `6.5`), a security reviewer independent from the code authors (ch. `2.1` of the Development Plan) must examine the following critical items that emerged from M1:
 
 | # | Area | Components / Contracts Involved | What to Verify in the Independent Review |
 | :--- | :--- | :--- | :--- |

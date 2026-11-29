@@ -127,7 +127,7 @@ The reviewer added `test/security/zz_review_probe_test.dart`, ran it (`flutter t
 
 ## 7. Plan updates (applied 2026-11-29)
 
-- `S3-SEC-01` and `S4-SEC-01` checks ticked in `../m3-operative-plan.md`, citing this report.
+- `S3-SEC-01` and `S4-SEC-01` checks ticked in `../plans/m3-operative-plan.md`, citing this report.
 - The `S3-SRV-01` note on Testcontainers was updated: the integration run is now green.
 - `R34-01`/`R34-02` were added as a sponsor decision item under `S3-SEC-01`. The two-phone physical tests and the release tasks stay open.
 

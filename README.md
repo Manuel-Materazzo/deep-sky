@@ -4,7 +4,7 @@
 
 **Deep Sky** is a private digital home for two people — a mobile-first, end-to-end encrypted, self-hosted app for couples to leave small traces of presence in each other's day without ads, streaks, coins, or pressure.
 
-> **Project status:** Early foundations (**M0**). Not ready for real personal data yet (see [Development Plan](docs/development-plan.md), `PD-05`).
+> **Project status:** Early foundations (**M0**). Not ready for real personal data yet (see [Development Plan](docs/plans/development-plan.md), `PD-05`).
 
 ## Repository Structure
 
@@ -24,8 +24,8 @@ Start from [docs/README.md](docs/README.md) for the full documentation index, in
 - [Project Brief](docs/project-brief.md)
 - [Design Brief](docs/design-brief.md)
 - [Considerazioni tecniche](docs/technical-considerations.md)
-- [Piano di sviluppo](docs/development-plan.md)
-- [Piano operativo M0 e M1](docs/m0-m1-operative-plan.md)
+- [Piano di sviluppo](docs/plans/development-plan.md)
+- [Piano operativo M0 e M1](docs/plans/m0-m1-operative-plan.md)
 - [Architecture Decision Records (ADRs)](docs/adr/README.md)
 
 ## Quick Start

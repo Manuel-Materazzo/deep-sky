@@ -15,8 +15,8 @@ Read these before making product, design, or architectural changes:
 - [docs/project-brief.md](docs/project-brief.md) — Vision, product principles (`P-01`..`P-10`), features (`F-01`..`F-20`), security (`S-01`..`S-07`), NFRs (`N-01`..`N-10`), and open decisions (`D-01`..`D-15`)
 - [docs/design-brief.md](docs/design-brief.md) — Emotional intent, visual rules (`V-01`..`V-09`), asset rules (`A-xx`), and design decisions (`DD-xx`)
 - [docs/architecture.md](docs/architecture.md) — Post-M1 architecture (`AR-01`..`AR-11`, `AD-01`..`AD-10`, `G5-01`..`G5-09`)
-- [docs/development-plan.md](docs/development-plan.md) — Milestones (`M0`..`M8`), roles, engagement rules (`PD-01`..`PD-13`), and definition of done
-- Operative & Audit Docs: [docs/audits/audit-exclusions.md](docs/audits/audit-exclusions.md), [docs/adr/README.md](docs/adr/README.md), milestone specific plan documents such as [m3-operative-plan.md](docs/m3-operative-plan.md)
+- [docs/development-plan.md](docs/plans/development-plan.md) — Milestones (`M0`..`M8`), roles, engagement rules (`PD-01`..`PD-13`), and definition of done
+- Operative & Audit Docs: [docs/audits/audit-exclusions.md](docs/audits/audit-exclusions.md), [docs/adr/README.md](docs/adr/README.md), milestone specific plan documents such as [m3-operative-plan.md](docs/plans/m3-operative-plan.md)
 
 ---
 

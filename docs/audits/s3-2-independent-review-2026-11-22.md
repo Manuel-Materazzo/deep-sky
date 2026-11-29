@@ -38,7 +38,7 @@
 | ID | Severity | Status | Finding |
 | :-- | :-- | :-- | :-- |
 | IR-01 | Medium | Fixed (`packIdMismatch`; tests `IR-01: …` in `content_pack_security_test.dart`) | Pack identity (`packId`) is not pinned on the client, so a foreign pack is accepted and corrupts the anti-downgrade floor |
-| IR-02 | Medium | Deferred to `S3-3` design (sponsor, 2026-11-22; `../m3-operative-plan.md` ch. 7) | *Thinking of you* authorship is device-based: after a phone replacement (`F-20`), the user's own thoughts are shown as the partner's |
+| IR-02 | Medium | Deferred to `S3-3` design (sponsor, 2026-11-22; `../plans/m3-operative-plan.md` ch. 7) | *Thinking of you* authorship is device-based: after a phone replacement (`F-20`), the user's own thoughts are shown as the partner's |
 | IR-03 | Low | Fixed (`HybridSceneCanvas.onActiveLayersResolved`; tests `IR-03: …` in `s3_2_home_and_scene_test.dart`) | The "last known good pack" guard resets before pack images are decoded, so it cannot catch a broken asset |
 | IR-04 | Low | (a) Excluded (`audit-exclusions.md`); (b) Fixed (`rejectsPackBelowConfiguredMinPackVersionAndKeepsPrevious`) | Server-side defence in depth fails open (a) and does not enforce its own `minPackVersion` (b) |
 | IR-05 | Low | Fixed (test group `IR-05: stale ETag is cleared…`) | A stale `ETag` survives a discarded staged pack, so silent updates stall on `304` |
@@ -146,7 +146,7 @@ The privacy test (`content_pack_security_test.dart:525`) only checks the snapsho
 
 ## 7. Plan updates (applied 2026-11-22)
 
-- `S2-SEC-01` third check ticked in `../m3-operative-plan.md`, citing this report. A follow-up item tracks the fixes.
+- `S2-SEC-01` third check ticked in `../plans/m3-operative-plan.md`, citing this report. A follow-up item tracks the fixes.
 - `IR-01` noted as a precondition for the first micro-pack with a new `packId` (`S3-4` row). `IR-02` added to the `S3-3` design row.
 - `IR-09` accepted by the sponsor.
 
