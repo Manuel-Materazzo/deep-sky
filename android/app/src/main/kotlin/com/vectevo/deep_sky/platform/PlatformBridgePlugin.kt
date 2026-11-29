@@ -89,9 +89,17 @@ class PlatformBridgePlugin(
     }
 
     fun handleIntent(intent: Intent?) {
-        val notificationRoute = intent
-            ?.getStringExtra(DeepSkyFirebaseMessagingService.EXTRA_NOTIFICATION_ROUTE)
-            ?.trim()
+        // R34-I3: MainActivity is exported, so honor the route extra only for the notification-tap
+        // action that DeepSkyFirebaseMessagingService sets on its own PendingIntent.
+        val notificationRoute = if (
+            intent?.action == DeepSkyFirebaseMessagingService.ACTION_NOTIFICATION_TAP
+        ) {
+            intent
+                .getStringExtra(DeepSkyFirebaseMessagingService.EXTRA_NOTIFICATION_ROUTE)
+                ?.trim()
+        } else {
+            null
+        }
         if (!notificationRoute.isNullOrEmpty()) {
             pendingNotificationRoute = notificationRoute
             mainHandler.post {
