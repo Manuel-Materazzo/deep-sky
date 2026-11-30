@@ -15,11 +15,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import com.vectevo.deep_sky.platform.installer.ApkInstallerCoordinator
+import com.vectevo.deep_sky.platform.media.CountdownPhotoProcessor
 import com.vectevo.deep_sky.platform.push.DeepSkyFirebaseMessagingService
 import com.vectevo.deep_sky.platform.push.RuntimeFirebaseCoordinator
+import com.vectevo.deep_sky.platform.reminders.CountdownReminderCoordinator
 import com.vectevo.deep_sky.platform.scanner.QrScannerActivity
 import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
 import java.util.concurrent.Executors
@@ -38,12 +41,14 @@ class PlatformBridgePlugin(
     private val installerCoordinator: ApkInstallerCoordinator = ApkInstallerCoordinator(context),
     private val widgetCoordinator: HomeWidgetCoordinator = HomeWidgetCoordinator(context),
     private val pushCoordinator: RuntimeFirebaseCoordinator = RuntimeFirebaseCoordinator(context),
+    private val reminderCoordinator: CountdownReminderCoordinator = CountdownReminderCoordinator(context),
 ) : MethodChannel.MethodCallHandler {
 
     companion object {
         const val CHANNEL_NAME = "com.vectevo.deep_sky/platform"
         private const val REQ_POST_NOTIFICATIONS = 4102
         private const val REQ_SCAN_QR = 4104
+        private const val REQ_PICK_COUNTDOWN_PHOTO = 4105
 
         @Volatile
         private var activePluginRef: WeakReference<PlatformBridgePlugin>? = null
@@ -59,6 +64,7 @@ class PlatformBridgePlugin(
     private var methodChannel: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
+    private var pendingPickPhotoResult: MethodChannel.Result? = null
     private var pendingDeepLink: String? = null
     private var pendingNotificationRoute: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -237,6 +243,19 @@ class PlatformBridgePlugin(
                 }
                 result.success(dir.absolutePath)
             }
+            "getBlobCacheRootDir" -> {
+                val dir = File(context.cacheDir, "deep_sky_blobs")
+                if (!dir.exists()) {
+                    dir.mkdirs()
+                }
+                result.success(dir.absolutePath)
+            }
+            "pickCountdownCoverPhoto" -> handlePickCountdownCoverPhoto(result)
+            "syncCountdownReminders" -> handleSyncCountdownReminders(call, result)
+            "clearCountdownReminders" -> {
+                reminderCoordinator.cancelAll()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -397,7 +416,85 @@ class PlatformBridgePlugin(
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun handlePickCountdownCoverPhoto(result: MethodChannel.Result) {
+        val hostActivity = activity
+        if (hostActivity == null) {
+            result.error("picker_unavailable", "No host activity available to launch photo picker.", null)
+            return
+        }
+        pendingPickPhotoResult?.success(null)
+        pendingPickPhotoResult = result
+
+        val pickerIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+        }
+        try {
+            hostActivity.startActivityForResult(pickerIntent, REQ_PICK_COUNTDOWN_PHOTO)
+        } catch (_: Exception) {
+            pendingPickPhotoResult = null
+            result.error("picker_unavailable", "Unable to start system photo picker.", null)
+        }
+    }
+
+    private fun handleSyncCountdownReminders(call: MethodCall, result: MethodChannel.Result) {
+        val rawItems = call.argument<List<Map<String, Any?>>>("reminders").orEmpty()
+        val specs = rawItems.mapNotNull { entry ->
+            val id = (entry["id"] as? String)?.trim().orEmpty()
+            val triggerAt = (entry["triggerAtEpochMs"] as? Number)?.toLong() ?: 0L
+            val kind = (entry["kind"] as? String)?.trim().orEmpty()
+            if (id.isNotEmpty() && triggerAt > 0L && kind.isNotEmpty()) {
+                CountdownReminderCoordinator.ReminderSpec(
+                    id = id,
+                    triggerAtEpochMs = triggerAt,
+                    kind = kind,
+                )
+            } else {
+                null
+            }
+        }
+        reminderCoordinator.syncReminders(specs)
+        result.success(null)
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQ_PICK_COUNTDOWN_PHOTO) {
+            val callback = pendingPickPhotoResult ?: return true
+            pendingPickPhotoResult = null
+            if (resultCode != Activity.RESULT_OK) {
+                callback.success(null)
+                return true
+            }
+            val uri = data?.data
+            if (uri == null) {
+                callback.success(null)
+                return true
+            }
+            ioExecutor.execute {
+                val processed = runCatching {
+                    CountdownPhotoProcessor.processToExifStripped16x9Jpeg(context, uri)
+                }
+                mainHandler.post {
+                    processed
+                        .onSuccess { bytes -> callback.success(bytes) }
+                        .onFailure { err ->
+                            callback.error(
+                                "photo_processing_failed",
+                                err.message ?: "Unable to process selected photo.",
+                                null,
+                            )
+                        }
+                }
+            }
+            return true
+        }
         if (requestCode != REQ_SCAN_QR) {
             return false
         }

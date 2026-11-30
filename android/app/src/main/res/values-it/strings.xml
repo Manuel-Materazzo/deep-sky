@@ -11,4 +11,6 @@
     <string name="push_body_capsule_ready">Una capsula del tempo potrebbe essere pronta.</string>
     <string name="push_body_daily_prompt">La domanda di oggi è pronta.</string>
     <string name="push_body_pairing_request">Una richiesta di collegamento attende la tua conferma.</string>
+    <string name="countdown_reminder_day_before">Manca un giorno a un momento che aspettate.</string>
+    <string name="countdown_reminder_event_time">Il momento che aspettavate è arrivato ✨</string>
 </resources>

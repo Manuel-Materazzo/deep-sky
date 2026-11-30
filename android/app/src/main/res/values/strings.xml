@@ -11,4 +11,6 @@
     <string name="push_body_capsule_ready">A time capsule may be ready to open.</string>
     <string name="push_body_daily_prompt">Today\'s quiet prompt is ready.</string>
     <string name="push_body_pairing_request">A pairing request is waiting for your confirmation.</string>
+    <string name="countdown_reminder_day_before">One day left until a moment you\'re waiting for.</string>
+    <string name="countdown_reminder_event_time">The moment you\'ve been waiting for is here ✨</string>
 </resources>
