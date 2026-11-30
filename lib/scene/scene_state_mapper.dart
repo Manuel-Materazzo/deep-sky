@@ -218,6 +218,7 @@ class SceneStateMapper {
             authoritativeList: parsed.todos,
             otherList: existing.countdown!.todos,
             deletedTodoIds: deletedTodos,
+            keepMissingFromOther: _declaresTodoTombstones(entry),
           );
           countdownLog[parsed.countdownId] = (
             entry: entry,
@@ -237,6 +238,7 @@ class SceneStateMapper {
             authoritativeList: existing.countdown!.todos,
             otherList: parsed.todos,
             deletedTodoIds: deletedTodos,
+            keepMissingFromOther: _declaresTodoTombstones(existing.entry),
           );
           countdownLog[parsed.countdownId] = (
             entry: existing.entry,
@@ -523,12 +525,26 @@ class SceneStateMapper {
     );
   }
 
-  /// Merges per-item todo state by `updatedAtUtc`, preserving concurrently added
-  /// partner items while respecting explicit [deletedTodoIds] (`R35-08`).
+  /// Whether a `countdown_upsert` was written by a client that records todo
+  /// removals as explicit `deletedTodoIds` tombstones (`R35-15`, `PD-19`).
+  ///
+  /// Earlier S3-5 builds removed a todo by omitting it, so for their events the
+  /// omission itself must still be read as a removal.
+  static bool _declaresTodoTombstones(CachedEventEntry entry) =>
+      entry.payload.body['deletedTodoIds'] is List;
+
+  /// Merges per-item todo state by `updatedAtUtc` while respecting explicit
+  /// [deletedTodoIds] (`R35-08`).
+  ///
+  /// When [keepMissingFromOther] is `true` (the authoritative event declares
+  /// tombstones), items present only in [otherList] are concurrent partner
+  /// additions and are kept. When `false` (legacy event), [authoritativeList]
+  /// defines membership so legacy removals are not resurrected (`R35-15`).
   static List<CountdownTodoItem> _mergeTodosByUpdatedAtUtc({
     required List<CountdownTodoItem> authoritativeList,
     required List<CountdownTodoItem> otherList,
     required Set<String> deletedTodoIds,
+    required bool keepMissingFromOther,
   }) {
     final Map<String, CountdownTodoItem> otherById =
         <String, CountdownTodoItem>{
@@ -548,6 +564,9 @@ class SceneStateMapper {
       } else {
         merged.add(item);
       }
+    }
+    if (!keepMissingFromOther) {
+      return List<CountdownTodoItem>.unmodifiable(merged);
     }
     for (final CountdownTodoItem otherItem in otherList) {
       if (!seenIds.contains(otherItem.id) &&

@@ -246,7 +246,9 @@ class SharedCountdown {
     'todos': todos
         .map((CountdownTodoItem t) => t.toJson())
         .toList(growable: false),
-    if (deletedTodoIds.isNotEmpty) 'deletedTodoIds': deletedTodoIds,
+    // Always present (even empty) so receivers know this event records removals
+    // as tombstones rather than by omission (`R35-15`, `PD-19`).
+    'deletedTodoIds': deletedTodoIds,
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
   };
 

@@ -603,5 +603,110 @@ void main() {
       );
       expect(afterDelete.countdowns, isEmpty);
     });
+
+    test('SceneStateMapper does not resurrect todos removed by legacy events without deletedTodoIds, and new events always declare tombstones (R35-15, PD-19)', () {
+      final DateTime t0 = DateTime.utc(2026, 11, 29, 10, 0);
+      final DateTime t1 = DateTime.utc(2026, 11, 29, 10, 5);
+      final DateTime t2 = DateTime.utc(2026, 11, 29, 10, 6);
+      final DateTime target = DateTime.utc(2026, 12, 20, 18, 0);
+
+      Map<String, Object?> todo(String id, DateTime at) => <String, Object?>{
+        'id': id,
+        'text': 'Todo $id',
+        'done': false,
+        'updatedAtUtc': at.toIso8601String(),
+      };
+      Map<String, Object?> body(
+        List<Map<String, Object?>> todos,
+        DateTime at, {
+        List<String>? deletedTodoIds,
+      }) => <String, Object?>{
+        'countdownId': 'c-legacy',
+        'title': 'Gita',
+        'emoji': '⛰️',
+        'targetAtUtc': target.toIso8601String(),
+        'updatedAtUtc': at.toIso8601String(),
+        'todos': todos,
+        'deletedTodoIds': ?deletedTodoIds,
+      };
+
+      // Legacy (pre-4e985db) removal: todo `x` omitted, no `deletedTodoIds` key.
+      final SceneStateSnapshot legacy = const SceneStateMapper().derive(
+        events: <CachedEventEntry>[
+          _countdownEvent(
+            envelopeId: 'l1',
+            seq: 1,
+            eventType: 'countdown_upsert',
+            createdAt: t0,
+            body: body(<Map<String, Object?>>[
+              todo('x', t0),
+              todo('y', t0),
+            ], t0),
+          ),
+          _countdownEvent(
+            envelopeId: 'l2',
+            seq: 2,
+            eventType: 'countdown_upsert',
+            createdAt: t1,
+            body: body(<Map<String, Object?>>[todo('y', t0)], t1),
+          ),
+        ],
+        localDeviceId: 'dev-a',
+        nowUtc: t2,
+        nowLocal: t2,
+      );
+      expect(
+        legacy.countdowns.single.todos.map((CountdownTodoItem t) => t.id),
+        <String>['y'],
+      );
+
+      // A newer tombstone-aware event (empty `deletedTodoIds`) still keeps a
+      // concurrently added partner todo that it did not know about.
+      final SceneStateSnapshot modern = const SceneStateMapper().derive(
+        events: <CachedEventEntry>[
+          _countdownEvent(
+            envelopeId: 'm1',
+            seq: 1,
+            eventType: 'countdown_upsert',
+            createdAt: t0,
+            body: body(
+              <Map<String, Object?>>[todo('y', t0), todo('partner', t0)],
+              t0,
+              deletedTodoIds: const <String>[],
+            ),
+          ),
+          _countdownEvent(
+            envelopeId: 'm2',
+            seq: 2,
+            eventType: 'countdown_upsert',
+            createdAt: t1,
+            body: body(
+              <Map<String, Object?>>[todo('y', t0)],
+              t1,
+              deletedTodoIds: const <String>[],
+            ),
+          ),
+        ],
+        localDeviceId: 'dev-a',
+        nowUtc: t2,
+        nowLocal: t2,
+      );
+      expect(
+        modern.countdowns.single.todos.map((CountdownTodoItem t) => t.id),
+        unorderedEquals(<String>['y', 'partner']),
+      );
+
+      // Outgoing events always carry the key, even with no removals.
+      final Map<String, Object?> outgoing = SharedCountdown(
+        countdownId: 'c-out',
+        title: 'Gita',
+        emoji: '⛰️',
+        targetAtUtc: target,
+        updatedAtUtc: t0,
+        authorDeviceId: 'dev-a',
+      ).toEventBodyJson();
+      expect(outgoing['deletedTodoIds'], isA<List<Object?>>());
+      expect(outgoing['deletedTodoIds'], isEmpty);
+    });
   });
 }

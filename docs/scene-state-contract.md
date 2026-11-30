@@ -118,6 +118,7 @@ Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`):
   }
   ```
   - `title` is required and trimmed to **at most 60 characters**; `location` is optional manual text trimmed to **at most 80 characters** (zero GPS `S-05`); `coverBlob` is optional (`null` renders the twilight-blush gradient fallback); `todos` is an ordered list of shared checklist items (each item text trimmed to at most 120 characters).
+  - **Todo removals (`R35-08`, `R35-15`, `PD-19`):** `deletedTodoIds` (array of todo `id`s, **always present**, possibly empty) lists the items this save removed. Receivers keep these tombstones per `countdownId` across the whole log. When the newer event carries `deletedTodoIds`, todos are merged as the union of both versions (per item by `updatedAtUtc`) minus all tombstones, so a partner's concurrent addition survives. When the newer event has no `deletedTodoIds` key (S3-5 builds before `4e985db`), its `todos` list defines membership, so removals by omission are not resurrected.
   - **Wakeup hint (`F-16`, `P-02`, `ADR-0013`):** Creating or editing countdown metadata sends `wakeupHint: "wakeup.new_moment"` (1 discreet partner push). Toggling a todo item without metadata changes sends `wakeupHint: "none"` to avoid noisy notifications.
 - **`eventType = "countdown_delete"`:**
   ```json
