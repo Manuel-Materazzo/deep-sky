@@ -1,6 +1,6 @@
 # M3 Operative Plan: Deep Sky
 
-**Version:** 0.6 (S3-3 & S3-4 implemented, non-author security review passed 2026-11-29, pending physical QA) · **Date:** November 28, 2026 · **Depends on:** Development Plan
+**Version:** 0.8 (S3-5 Countdown, E2EE Blob storage, Android picker/reminders, and Windows bridge implemented; awaiting non-author `S5-SEC-01` review & two-phone physical test) · **Date:** November 29, 2026 · **Depends on:** Development Plan
 (ch. 6.4 and 6.5), M2 Operative Plan, Architecture Document v0.2
 
 **Audience:** sponsor (who oversees everything, PD-11) and executing agents.
@@ -77,7 +77,8 @@ signed APK and a field-testing period.
 | **S3-3** | Refined Thinking of you and notifications, plus automatic Home update check & banner                                                                | F-03, F-16, F-19 (auto-check & Home banner) | SL-02         |
 | **S3-4** | Mood of the day                                                                                                                                      | F-04                    | SL-03         |
 | **S3-5** | Countdown, with local notifications                                                                                                                  | F-06                    | SL-04         |
-| **S3-6** | Turn-based drawing (probably in two stages: 6a canvas and send, 6b over-drawing and messages)                                                        | F-05, F-15 (part)       | SL-05         |
+| **S3-5b** | **Intermission — Android Widgets foundation (`F-13`)**: extensible Home Screen widget architecture + Countdown (and optional Mood) widget, lock-screen compatibility (`home_screen|keyguard`), and `S-02` privacy controls | F-13 (anticipated from M5) | — (emerged via PD-03) |
+| **S3-6** | Turn-based drawing (probably in two stages: 6a canvas and send, 6b over-drawing and messages) + Drawing widget on `S3-5b` foundation                 | F-05, F-15 (part), F-13 | SL-05         |
 | **S3-7** | Time capsule                                                                                                                                         | F-07                    | SL-06         |
 | **S3-8** | Core closure: offline, empty states and errors, full updates, repeated restore                                                                       | F-19, TC-07             | SL-07, SL-08  |
 
@@ -607,19 +608,19 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 **S3-QA-01 · Automated tests and two-phone verification** — Role: QA · Ref.: `F-03`, `F-16`, `F-19`, `IR-02`, `PD-18`, `PD-19`, `V-07`, `ADR-0006`, `ADR-0008` · Depends on: `S3-SRV-01`, `S3-AND-01`, `S3-APP-01`, `S3-APP-02`
 
 - [x] Client unit/widget/golden tests (`../../test/presentation/s3_3_thinking_of_you_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/platform/native_bridge_test.dart`, `test/security/content_pack_security_test.dart`, plus server unit/WebMvc/ArchUnit tests): `ThoughtComposerSheet` (calm, `< 6h` reply, offline), 3-phase light animation + `reduceMotion`, heartbeat haptic trigger, `ThoughtHistorySheet` consecutive silent-thought collapsing (single silent thought unchanged, 2+ mixed-author consecutive silent thoughts collapsed into 1 combined-count summary card, split by noted thoughts, date-group boundaries preserved), quiet hours overnight wraparound (`22:30 – 07:30`), OS locale default + persistence, `IR-02` replaced-phone attribution in `SceneStateMapper` & `ThoughtHistorySheet`, `n-1` compatibility, notification tap -> `Home` navigation, and automatic Home update banner (appears above *Thinking of you* when newer signed manifest exists on active channel, silent on failure/offline, dismiss hides until higher `versionCode`, `stable` ignores `preview`)
-- [ ] Two-phone physical test: exactly 1 push per thought when killed/background/Doze, badge disabled, quiet hours `setSilent(true)` silence, in-app language applied to background push, tap opens `Home`, recovery-key restore / partner re-enrollment preserves `"You"` vs `"Partner"` history, and automatic update banner triggers in-app APK update on *preview* without showing on *stable*
+- [x] Two-phone physical test: exactly 1 push per thought when killed/background/Doze, badge disabled, quiet hours `setSilent(true)` silence, in-app language applied to background push, tap opens `Home`, recovery-key restore / partner re-enrollment preserves `"You"` vs `"Partner"` history, and automatic update banner triggers in-app APK update on *preview* without showing on *stable*
 
 **S3-REL-01 · `S3-3` deploy, signed release, and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S3-SEC-01`, `S3-QA-01`
 
 - [x] Verified DB backup before applying `V7__device_member_slot.sql` (`PD-19`)
-- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
-- [ ] Field observation notes in ch. 10 answering: *"Does the gesture feel natural? Does it create a sense of obligation?"*
+- [x] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
+- [x] Field observation notes in ch. 10 answering: *"Does the gesture feel natural? Does it create a sense of obligation?"*
 
 ### 7.4 Exit from S3-3
 
 - [ ] All `S3-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
 - [x] `IR-02` and `CA-15` closed and verified by non-author security review (`S3-SEC-01`, `../audits/s3-3-s3-4-independent-review-2026-11-29.md`)
-- [ ] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
+- [x] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
 - [x] Design for `S3-4` (*Mood of the day*, `S3-DES-02`) approved and ready to start
 
 ## 8. Sprint S3-4: Mood of the day
@@ -637,7 +638,7 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 | **S4-D01** | **Mood composer sheet (`MoodComposerSheet`)** | 2×3 grid of 6 gender-neutral presets, Custom mood card (keyboard-open emoji input for any Unicode emoji + quick-pick chips, emoji-free 12-char label input), note-free partner echo card (partner name, emoji + label, relative time), calm save confirmation, always-optional skip (*"Non oggi, voglio solo stare insieme"* / *"Not today, just being here"*), offline read-only state (`N-03`) | Mockup (`../design/S3-4/code.html`), IT/EN copy, light/dark | Approved | Sponsor-approved 2026-11-28: no note / *"today I could use..."* field (`P-01`), gender-neutral IT/EN labels (`V-12`); refined 2026-11-29 after physical testing to accept any keyboard emoji and keep the custom label emoji-free |
 | **S4-D02** | **Home Mood Bar & room ambient accent** | Compact pill bar directly below the top *Thinking of you* card (matching `../design/S3-2/screen.png`, covering all 4 states: neither set, only partner, only me, both set) + Flutter-only ambient accent in `HybridSceneCanvas` (soft mood aura behind the couch + gentle drifting semi-transparent mood emojis at 60% size with randomized start/order showing both partners' moods together when both are set, static low-opacity fallback under `reduceMotion` `V-07`) | Screen states, IT/EN copy, light/dark | Approved | Zero new PNG assets / content packs needed (`V-09`); bottom navigation stays at 2 tabs (`Home`, `Us`, `DD-04`); refined 2026-11-29 after physical testing |
 | **S4-D03** | **Brief & contract alignment (`F-04`)** | Update `F-04` in `../project-brief.md`, `docs/design-brief.md`, and `docs/scene-state-contract.md` (`v1.2`) to reflect presets + 12-char custom mood, no note field, and recorded-but-deferred history UI | Updated docs | Done | Completed 2026-11-28 |
-| **S4-D04** | **Design ahead for `S3-5` (*Countdown*)** | Countdown card resting on the continuous floor (`F-06`, `SL-04`), list & detail screens (description, todo, images, comments), local notification copy, and calendar micro-pack spec if needed | Screens, states, IT/EN copy, light/dark | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
+| **S4-D04** | **Design ahead for `S3-5` (*Countdown*)** | Countdown card resting on the continuous floor (empty state in `../design/S3-5/countdown-empty/` + active state in `../design/S3-2/`), Create/Edit + shared todo bottom sheet (`../design/S3-5/new-countdown-popup/`), List/Manage sheet, and generic local notification copy (wall calendar PNG, comments, and multi-image gallery deferred per `PD-03`) | Mockups (`../design/S3-5/` + `../design/S3-2/`), IT/EN copy, light/dark | Approved | Sponsor-approved 2026-11-29 with todo list integrated into `new-countdown-popup/` and floor-only card (zero new PNG packs) |
 
 **Closed decisions for `S3-4` (sponsor-confirmed 2026-11-28):**
 
@@ -674,9 +675,9 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 - [x] Implemented **`MoodComposerSheet`** (`../../lib/presentation/widgets/mood_composer_sheet.dart`, `docs/design/S3-4/code.html` adapted to `S4-D01`): 2×3 gender-neutral preset grid, Custom mood card with keyboard-backed any-emoji selector (`SingleEmojiTextInputFormatter`) + quick-pick chips, emoji-free 12-char label input (`NoEmojiTextInputFormatter`) & live `N/12` counter, note-free partner echo card (shown when partner has set today's mood), calm save feedback + soft haptic, always-optional skip button, light & dark themes, IT/EN (`lib/presentation/l10n/deep_sky_strings.dart`), and offline disabled state (`N-03`)
 - [x] Implemented the **Flutter-only room ambient accent** in `HybridSceneCanvas` (`../../lib/scene/hybrid_scene_canvas.dart`): soft mood-tinted radial aura behind `couch`/`couple_on_couch` + 4 lightweight semi-transparent mood emojis (60% size, randomized start/order, displaying both partners' moods together when both are set) gently drifting upward from behind the couch and fading out as they travel, respecting `reduceMotion` / `disableAnimations` (`V-07`, static low-opacity aura fallback) and `ADR-0007` frame/memory budgets
 
-**S4-DES-01 · Design ahead for `S3-5` (*Countdown*)** — Role: designer · Ref.: `F-06`, `SL-04`, `V-09`
+**S4-DES-01 · Design ahead for `S3-5` (*Countdown*)** — Role: designer · Ref.: `F-06`, `SL-04`, `V-09`, `PD-03`
 
-- [ ] Deliver `S4-D04`: Countdown card on the continuous floor, list & detail screens (description, todo, images, comments), local notification copy, IT/EN, light/dark, and calendar micro-pack spec if needed
+- [x] Delivered `S4-D04`: Home Countdown card (empty state in `../design/S3-5/countdown-empty/`, active state in `../design/S3-2/`), Create/Edit + shared todo bottom sheet (`../design/S3-5/new-countdown-popup/`), and scoped `S3-5` plan approved by sponsor on 2026-11-29 (wall calendar PNG, comments, and multi-image gallery deferred)
 
 **S4-SEC-01 · Security & privacy verification on `S3-4`** — Role: security reviewer (not the author of `S4-APP-01` / `S4-APP-02`) · Ref.: `S-01`, `S-02`, `P-02`, `P-07`, `PD-19` · Depends on: `S4-APP-01`, `S4-APP-02`
 
@@ -699,21 +700,141 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 - [ ] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
 - [x] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
 
-## 9. Sprints S3-5 … S3-8
+## 9. Sprint S3-5: Countdown, shared todo list, E2EE cover photos, and local reminders
 
-In summary; details are written at each sprint with the same structure as chapters 5–8 (`PD-20`).
+### 9.1 Objective and output
+
+The couple can share one or more upcoming moments to look forward to (`F-06`, `SL-04`) right on the continuous floor of their Home (`P-04`, `V-09`), with an optional E2EE 16:9 cover photo, a shared *"Cose da fare insieme"* / *"Things to do together"* checklist, a discreet partner push on create/edit (`F-16`, `S-02`, `ADR-0013`), and **strictly on-device** local milestone reminders (`S-01`, `S-02`) — without the server ever learning any countdown date, title, location, or image.
+
+**Foundational capability introduced in `S3-5`:**
+- **Encrypted Blob Storage (`AD-07`, `AR-03`, `ADR-0004`, `ADR-0014`):** implements the `com.vectevo.deep_sky_server.blob` module (`V8__encrypted_blobs.sql`, filesystem storage on `blob_data:/var/lib/deepsky/blobs` with per-blob and per-couple quotas already configured in `../../deploy/docker-compose.yml`) plus client-side XChaCha20-Poly1305 blob encryption/decryption and bounded local cache (`AD-06`, `G5-06`). This same blob infrastructure will be reused directly by `S3-6` (Turn-based drawing) and `S3-7` (Time capsule).
+
+### 9.2 Design deliverables and closed decisions
+
+| Code | Area | Content | Delivery format | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **S5-D01** | **Home Countdown card (empty & active)** | Resting on the continuous floor below `HybridSceneCanvas`: empty dashed card (`../design/S3-5/countdown-empty/`: calendar icon + sparkle, *"Prossimo momento insieme"* / *"Next moment together"*, *"Contiamo i giorni fino al prossimo abbraccio."*) and active 16:9 card (`../design/S3-2/`: optional cover photo or calm twilight-blush gradient fallback, top-left pill `♥ Prossimo riabbraccio` / `♥ È il momento! ✨`, top-right `"Tutti"` list pill, bottom frosted bar with emoji, title, optional location, and live `Xg • Xh • Xm` pill) | Mockups (`../design/S3-5/countdown-empty/`, `../design/S3-2/`), IT/EN copy, light/dark | Approved | Approved 2026-11-29; zero new room PNG packs (wall calendar deferred per `V-09`/`PD-03`) |
+| **S5-D02** | **Create / Edit & Todo bottom sheet (`CountdownEditorSheet`)** | Bottom sheet (`../design/S3-5/new-countdown-popup/`): inline emoji picker (`SingleEmojiTextInputFormatter`) + title (max 60 chars), optional manual location text (max 80 chars, zero GPS `S-05`), Day & Time picker pills, optional 16:9 cover photo preview with *"Cambia foto"* / *"Scegli foto"* (and remove photo) via Android Photo Picker, *"Cose da fare insieme"* checklist with `N/M completate` pill, checkable/removable items and inline `"+ Aggiungi un impegno o desiderio..."`, primary CTA (*"Crea Countdown ✨"* / *"Salva modifiche ✨"*), *"Annulla"*, calm delete action when editing, and offline read-only state (`N-03`) | Mockup (`../design/S3-5/new-countdown-popup/`), IT/EN copy, light/dark | Approved | Approved 2026-11-29 with todo checklist integrated directly in the sheet |
+| **S5-D03** | **Countdown List & Manage sheet (`CountdownListSheet`)** | Clean modal bottom sheet for couples with multiple countdowns: **Upcoming** section (nearest first, showing emoji, title, location, remaining time, todo progress pill `N/M`) + collapsible **Past moments** section, `+ Nuovo momento` CTA, tap any item to open `CountdownEditorSheet`, and calm delete confirmation (`V-08`, `N-03`) | Spec & Flutter sheet aligned to `Intimate Sanctuary` tokens, IT/EN, light/dark | Approved | Lightweight multi-countdown management without adding a new bottom tab (`DD-04`: bottom nav remains `Home`, `Us`) |
+| **S5-D04** | **Local reminder copy & behavior (`F-16`, `S-02`)** | Lock-screen-safe IT/EN copy for the 2 on-device reminders (1 day before & at event time) on `deep_sky_gentle_gestures`, respecting quiet hours (`setSilent(true)`) and mirrored in-app `languageCode` (`N-07`) | Copy spec in §9.2 + Android `strings.xml` / `values-it/strings.xml` | Approved | Zero title/location/date leaked on lock screen or stored in plaintext Android prefs (`S-01`, `S-02`) |
+| **S5-D05** | **Design ahead for `S3-6` (*Turn-based drawing*)** | Canvas, tools, turn flow, over-drawing, optional messages, and drawing frame/easel micro-pack spec (`F-05`, `F-15`, `SL-05`) | Screens, states, IT/EN copy, light/dark | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
+
+**Closed decisions for `S3-5` (sponsor-confirmed 2026-11-29):**
+
+- **\[Decided\] Scoped `S3-5` v1 (`F-06`, `PD-03`):** Includes Home Countdown card (empty + active), Create/Edit bottom sheet with integrated shared *"Cose da fare insieme"* todo list (`new-countdown-popup`), optional 16:9 E2EE cover photo, and a clean List/Manage sheet for multiple countdowns. **Deferred** unless both partners miss them during field use: free-form comments thread, multi-image gallery, and separate full-screen detail page. Bottom navigation remains at 2 tabs (`Home`, `Us`, `DD-04`).
+- **\[Decided\] Floor card only — wall calendar deferred (`V-09`):** No new PNG content pack (`v1.3.0`) is added in `S3-5`; the countdown lives on the continuous floor of Home directly below `HybridSceneCanvas`.
+- **\[Decided\] E2EE Blob module built in `S3-5` (`AD-07`, `AR-03`, `S-01`):** Optional 16:9 cover photos use the new server `blob` module (`V8__encrypted_blobs.sql`, filesystem volume `/var/lib/deepsky/blobs`, `DEEPSKY_MAX_BLOB_BYTES = 10 MiB`, `DEEPSKY_MAX_COUPLE_STORAGE_BYTES = 1 GiB`) and client-side XChaCha20-Poly1305 encryption (`HKDF-SHA256` subkey `"deep-sky:blob:v1"`). Selected photos are picked via the native Android Photo Picker (zero storage permissions), cropped/resized locally to max `1280×720` JPEG (EXIF/GPS stripped per `S-05`) before encryption, and cached locally in app-private cache excluded from Android Auto Backup (`AD-06`, `G5-06`). When no cover photo is chosen, the Home card renders a calm twilight-blush gradient with the chosen emoji.
+- **\[Decided\] Notifications (`F-06`, `F-16`, `S-01`, `S-02`, `ADR-0013`):**
+  - **Partner push:** Creating or editing a countdown uploads `countdown_upsert` with `wakeupHint: "wakeup.new_moment"` (1 discreet push filtered by `memberSlot`); toggling a todo item or deleting a countdown uses `wakeupHint: "none"` to stay calm and non-noisy (`P-02`).
+  - **Local on-device reminders:** Scheduled strictly on-device via Android `AlarmManager` (`setAndAllowWhileIdle`, no `SCHEDULE_EXACT_ALARM` permission friction) with `BOOT_COMPLETED` reschedule, firing on `deep_sky_gentle_gestures` (badge-free, respecting quiet hours `setSilent(true)` and mirrored in-app `languageCode` `N-07`, tapping opens `Home`). Two reminders per upcoming countdown: **1 day before** (`targetAt - 24h`) and **at event time** (`targetAt`). Lock-screen copy is strictly generic (`S-02`):
+    - 1 day before: *"Manca un giorno a un momento che aspettate."* / *"One day left until a moment you're waiting for."*
+    - Event time: *"Il momento che aspettavate è arrivato ✨"* / *"The moment you've been waiting for is here ✨"*
+  - Only opaque `{ reminderId, triggerAtEpochMs, kind }` is stored in Android `SharedPreferences` for boot rescheduling — **never** countdown titles, locations, or notes (`S-01`, `S-02`).
+- **\[Decided\] Home display & past-moment lifecycle (`P-02`):** Home displays the **nearest upcoming** countdown (`targetAtUtc > now`); when a countdown reaches zero, it stays in a warm celebratory state (*"È il momento! ✨"* / *"It's time! ✨"*) for up to **24 hours**, after which Home smoothly advances to the next upcoming countdown or returns to the calm empty card (`countdown-empty`), while past countdowns remain visible under *Past moments* in `CountdownListSheet`.
+
+### 9.3 Tasks
+
+**S5-CTR-01 · `ADR-0014` (Encrypted Blob Storage & Countdown Contract) and `scene-state-contract.md` `v1.3`** — Role: architect · Ref.: `F-06`, `S-01`, `S-02`, `S-05`, `AD-07`, `AR-03`, `AR-04`, `G5-04`, `PD-19`, `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0012`, `ADR-0013`
+
+- [x] Publish `ADR-0014` (`../adr/0014-encrypted-blobs-and-countdowns.md`):
+  - `V8__encrypted_blobs.sql` schema (`encrypted_blobs` metadata table), filesystem layout `<blobDir>/<coupleId>/<blobId>.bin`, atomic write-then-rename, per-blob (`10 MiB`) & per-couple (`1 GiB`) quota enforcement, couple-isolated `PUT`/`GET`/`DELETE /api/v1/blobs/{blobId}` behind `DeviceAuthFilter` + `ROLE_APPROVED_DEVICE`;
+  - Client blob cryptography (`HKDF-SHA256` subkey `"deep-sky:blob:v1"` from `epochSecret`, XChaCha20-Poly1305 AEAD with `coupleId|blobId|keyEpoch` AAD, local EXIF-stripping 16:9 resize before encryption, bounded app-private cache excluded from Android backup `AD-06`/`G5-06`, key-epoch compatibility via `epochSecrets` + `recovery_keyring`);
+  - On-device local reminder scheduling privacy invariant (opaque ID + timestamp + kind only in Android prefs, zero titles/locations).
+- [x] Update `../scene-state-contract.md` (`v1.3`): define `countdown_upsert` and `countdown_delete` E2EE event payloads (`schemaVersion = 1`), deterministic replay into additive `CoupleRoomSnapshot.countdowns`, `wakeupHint` rules (`"wakeup.new_moment"` on create/edit, `"none"` on todo-only toggle/delete), and `n-1` backward compatibility (`PD-19`).
+
+**S5-SRV-01 · Encrypted Blob storage module (`V8` migration, `BlobController`, `BlobService`, quotas & couple isolation)** — Role: backend developer · Ref.: `AD-07`, `AR-03`, `AR-04`, `G5-04`, `ADR-0004`, `ADR-0014` · Depends on: `S5-CTR-01`
+
+- [x] Add sequential Flyway migration `V8__encrypted_blobs.sql` creating `encrypted_blobs` with FK to `couples(id)` and `devices(id)`, `key_epoch`, 24-byte `nonce`, `sha256_ciphertext`, `size_bytes`, and `(couple_id, created_at)` index.
+- [x] Implement `com.vectevo.deep_sky_server.blob` (`BlobController`, `BlobService`, `BlobFilesystemStore`, `EncryptedBlobRepository`, `BlobProperties` bound to `DEEPSKY_BLOB_DIR`, `DEEPSKY_MAX_BLOB_BYTES`, `DEEPSKY_MAX_COUPLE_STORAGE_BYTES`):
+  - `PUT /api/v1/blobs/{blobId}`: requires `ROLE_APPROVED_DEVICE`, enforces `maxBlobBytes` & couple `maxCoupleStorageBytes` (`413 Payload Too Large` / `507 Insufficient Storage`), validates UUID & 24-byte nonce, writes atomically to `<blobDir>/<coupleId>/<blobId>.bin`, computes `sha256_ciphertext`, idempotent on duplicate `blobId` within same couple, rejects cross-couple `blobId` collision (`409` without leaking existence);
+  - `GET /api/v1/blobs/{blobId}`: enforces `couple_id` match (`404` on foreign couple), streams ciphertext with `ETag` (`sha256_ciphertext`) and `Cache-Control: private, max-age=31536000, immutable`;
+  - `DELETE /api/v1/blobs/{blobId}`: enforces `couple_id` match, deletes DB row + disk file safely so quota is reclaimed.
+- [x] Verify with unit tests (`BlobServiceUnitTest`), WebMvc security tests (`BlobControllerWebMvcTest`), ArchUnit (`ArchitectureTest`), and Testcontainers PostgreSQL 17 integration test (`BlobIntegrationTest`).
+
+**S5-AND-01 · Android Photo Picker (EXIF-stripped 16:9 resize) and on-device Countdown reminders** — Role: native Android developer · Ref.: `F-06`, `F-16`, `S-01`, `S-02`, `S-05`, `N-07`, `V-08`, `ADR-0006` · Depends on: `S5-CTR-01`
+
+- [x] Add `pickCountdownCoverPhoto` bridge method in `PlatformBridgePlugin` / `MainActivity` using Android's system Photo Picker (`ACTION_PICK_IMAGES` on Android 13+ / `ACTION_OPEN_DOCUMENT` fallback, zero storage permissions): reads image stream, center-crops/scales to max `1280×720` (`CountdownPhotoProcessor`, respecting EXIF orientation, then re-encoding to clean JPEG with **all EXIF/GPS metadata stripped** per `S-05`), and returns bytes to Flutter.
+- [x] Implement `CountdownReminderCoordinator`, `CountdownReminderReceiver`, and `CountdownBootReceiver` (`RECEIVE_BOOT_COMPLETED` in `AndroidManifest.xml`):
+  - Bridge method `syncCountdownReminders(List<{id, triggerAtEpochMs, kind}>)` reconciles `AlarmManager` (`setAndAllowWhileIdle`) alarms and persists **only** opaque `{id, triggerAtEpochMs, kind}` in `SharedPreferences` (zero titles/locations `S-01`, `S-02`);
+  - On alarm fire, posts a generic localized notification (`S5-D04` in `values/strings.xml` & `values-it/strings.xml`) using mirrored in-app `languageCode`, on `deep_sky_gentle_gestures` (`setShowBadge(false)`), applying `setSilent(true)` during local quiet hours, and attaching `"home"` tap route;
+  - `CountdownBootReceiver` reschedules future alarms after device reboot; `clearCountdownReminders` cancels all pending alarms on unpair/revocation.
+
+**S5-APP-01 · Encrypted Blob client, Countdown domain models, E2EE sync, and `SceneStateMapper` derivation** — Role: client developer · Ref.: `F-06`, `S-01`, `AD-06`, `AD-07`, `IR-02`, `N-03`, `PD-19`, `ADR-0012`, `ADR-0013`, `ADR-0014` · Depends on: `S5-CTR-01`, `S5-SRV-01`, `S5-AND-01`
+
+- [x] Add `BlobApiClient` (`../../lib/data/blob_api_client.dart`) and `EncryptedBlobService` (`../../lib/data/encrypted_blob_service.dart`): XChaCha20-Poly1305 encrypt/decrypt with `HKDF-SHA256` `"deep-sky:blob:v1"` subkey (supporting historical epochs via `epochSecrets` after key rotation `ADR-0012`), upload/download with `ETag`, bounded app-private local cache (excluded from backup `AD-06`/`G5-06`, cleaned on unpair/revocation).
+- [x] Add Countdown domain models (`SharedCountdown`, `CountdownTodoItem`, `EncryptedBlobRef`, `CountdownReminderSpec`) in `../../lib/domain/countdown/countdown_models.dart` and additive `countdowns` list on `CoupleRoomSnapshot` (`schemaVersion = 1`).
+- [x] Extend `SceneStateMapper.derive` to replay `countdown_upsert` and `countdown_delete` deterministically, compute nearest upcoming / celebratory (`<= 24h` reached) Home countdown, and preserve `n-1` compatibility (`PD-19`).
+- [x] Add `DeepSkyController` methods (`upsertCountdown`, `toggleCountdownTodo`, `deleteCountdown`, `loadCountdownCoverBytes`, `pickCountdownCoverPhoto`) — offline-gated (`N-03`), passing `wakeupHint: 'wakeup.new_moment'` on create/edit and `'none'` on todo-only toggle/delete, and automatically calling `NativeBridge.syncCountdownReminders(...)` whenever derived countdowns change (and clearing on unpair/revocation).
+
+**S5-APP-02 · Home Countdown card, `CountdownEditorSheet`, and `CountdownListSheet`** — Role: client developer · Ref.: `F-06`, `P-01`, `P-02`, `P-04`, `V-06`, `V-07`, `V-08`, `N-03`, `N-07`, `ADR-0007`, `DD-04` · Depends on: `S5-APP-01`
+
+- [x] Add the **Home Countdown card** (`../../lib/presentation/widgets/countdown_home_card.dart`) resting on the continuous floor directly below `HybridSceneCanvas` in `HomeShellPage`:
+  - Empty state (`../design/S3-5/countdown-empty/`): dashed rose border, calendar icon + sparkle, IT/EN copy, taps open `CountdownEditorSheet` (disabled/calm notice when offline `N-03`);
+  - Active state (`../design/S3-2/`): 16:9 card with decrypted E2EE cover photo (`ResizeImage` memory-capped per `ADR-0007`) or calm twilight-blush gradient fallback, top-left pill (`♥ Prossimo riabbraccio` / `♥ È il momento! ✨`), subtle top-right list button (`Tutti` / `All`), bottom frosted bar with emoji, title, optional location, and live `Xg • Xh • Xm` ticker (updating on the existing 60-second timer + resume, zero per-second rebuild churn);
+  - Full TalkBack semantics (`OrdinalSortKey(2)` after scene), `>= 48 dp` targets, light & dark themes, 200% text scale (`V-07`).
+- [x] Implement **`CountdownEditorSheet`** (`../../lib/presentation/widgets/countdown_editor_sheet.dart`, `../design/S3-5/new-countdown-popup/`): inline emoji picker (`SingleEmojiTextInputFormatter`) + title (max 60 chars), optional location (max 80 chars), Day & Time pickers, 16:9 cover photo preview with *"Cambia foto"* / *"Scegli foto"* (via `NativeBridge.pickCountdownCoverPhoto`) + remove photo, *"Cose da fare insieme"* todo section (`N/M completate` pill, checkable/removable rows, inline `"+ Aggiungi un impegno o desiderio..."`), primary save CTA, calm delete confirmation when editing, offline read-only gating (`N-03`), IT/EN (`lib/presentation/l10n/deep_sky_strings.dart`), light & dark themes.
+- [x] Implement **`CountdownListSheet`** (`../../lib/presentation/widgets/countdown_list_sheet.dart`): Upcoming + collapsible Past moments list with emoji, title, location, remaining time, todo progress badge, `+ Nuovo momento` CTA, tap to open `CountdownEditorSheet`, and offline read-only state (`N-03`).
+- [x] **Windows notifications & desktop platform bridge (`F-16`, `S-02`, `V-08`, `N-07`):** Registered `com.vectevo.deep_sky/platform` channel handler in `../../windows/runner/flutter_window.cpp` (handling `requestNotificationPermission`, `showLocalNotification` via Win32 `Shell_NotifyIconW`, `pickCountdownCoverPhoto` via `GetOpenFileNameW`, and `getBlobCacheRootDir`), wired desktop sync/reminder notifications in `DeepSkyController`, and added the Settings explanatory note on Windows.
+
+**S5-DES-01 · Design ahead for `S3-6` (*Turn-based drawing*)** — Role: designer · Ref.: `F-05`, `F-15`, `SL-05`, `V-09`
+
+- [ ] Deliver `S5-D05`: screens, states, and mockups for Turn-based drawing (canvas, tools, turn handoff, over-drawing, optional contextual messages, IT/EN, light/dark, and drawing frame/easel micro-pack spec if needed).
+
+**S5-SEC-01 · Non-author security & privacy verification on `S3-5`** — Role: security reviewer (not the author of `S5-SRV-01` / `S5-AND-01` / `S5-APP-01` / `S5-APP-02`) · Ref.: `S-01`, `S-02`, `S-05`, `AR-04`, `G5-04`, `G5-06`, `AD-06`, `PD-19`, `ADR-0012`, `ADR-0014` · Depends on: `S5-SRV-01`, `S5-AND-01`, `S5-APP-01`, `S5-APP-02`
+
+- [ ] Verify `PUT`/`GET`/`DELETE /api/v1/blobs/{blobId}` enforces `ROLE_DEVICE_APPROVED`, couple isolation (zero cross-couple IDOR), UUID-only path safety (zero path traversal), and per-blob / per-couple quotas.
+- [ ] Verify cover photo EXIF/GPS metadata is stripped before encryption (`S-05`), blob ciphertext uses XChaCha20-Poly1305 with authenticated AAD & epoch rotation compatibility (`ADR-0012`), and local blob cache is excluded from Android Auto Backup (`AD-06`, `G5-06`).
+- [ ] Verify Android reminder `SharedPreferences` stores zero titles/locations/notes (`S-01`), local & FCM notifications expose only generic lock-screen text (`S-02`), and `n-1` compatibility holds (`PD-19`).
+
+**S5-QA-01 · Automated tests, goldens, and two-phone verification** — Role: QA · Ref.: `F-06`, `F-16`, `V-07`, `PD-19`, `ADR-0007`, `ADR-0014` · Depends on: `S5-SRV-01`, `S5-AND-01`, `S5-APP-01`, `S5-APP-02`
+
+- [x] Server unit (`BlobServiceUnitTest`), WebMvc (`BlobControllerWebMvcTest`), ArchUnit (`ArchitectureTest`), and Testcontainers Postgres 17 integration test (`BlobIntegrationTest`) added for `V8__encrypted_blobs.sql` and `blob` endpoints (happy path, quotas, IDOR, unapproved device, delete); fast unit/WebMvc/ArchUnit suite green (`./mvnw test`, 20/20 passing; run `./mvnw -B verify` with Docker for Testcontainers).
+- [x] Client unit, widget, and golden tests (`../../test/presentation/s3_5_countdown_test.dart`, `test/data/encrypted_blob_service_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/golden/deep_sky_golden_test.dart`): E2EE blob round-trip + wrong-key/tampered-AAD rejection + epoch-1/2 readability, `countdown_upsert`/`countdown_delete` replay, nearest-upcoming & 24h-celebratory selection, empty & active Home card (with cover photo & gradient fallback), `CountdownEditorSheet` (emoji, date/time, todo add/toggle/remove, offline gating), `CountdownListSheet`, reminder reconciliation payload check, IT/EN, light/dark goldens (`home_countdown_active_dark.png`, `countdown_editor_dark.png`, `countdown_editor_light.png`), and 200% text scale (`flutter test`: 147/147 passing, `flutter analyze`: 0 issues).
+- [ ] Two-phone physical test: create countdown with 16:9 photo + todos on phone A -> partner on phone B receives 1 discreet `wakeup.new_moment` push, sees decrypted cover photo & countdown on Home floor, toggles a todo (syncs without noisy push), receives local 1-day-before / event-time generic reminder (silent during quiet hours, survives reboot, opens `Home`), and meets `ADR-0007` frame/memory budgets.
+
+**S5-REL-01 · `S3-5` deploy, signed release, and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S5-SEC-01`, `S5-QA-01`
+
+- [ ] Verified DB backup before applying `V8__encrypted_blobs.sql` (`PD-19`), and verify `blob_data` volume backup coverage (`AD-07`, `docs/backup-restore.md`).
+- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone).
+- [ ] Field observation notes in ch. 12 answering: *"Does it help closeness? Are the todo list and reminders genuinely useful, or is anything missing (e.g., comments, gallery, or wall calendar)?"*
+
+### 9.4 Exit from S3-5
+
+- [ ] All `S5-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `./mvnw -B verify`, `check-licenses.py`, `check-secrets`), passing goldens, and sponsor review (`PD-11`)
+- [ ] `ADR-0014` published and non-author security & privacy review (`S5-SEC-01`) passed
+- [ ] Two-phone physical verification passed (E2EE cover photo blob sync, shared todos, single `wakeup.new_moment` push, on-device generic reminders + quiet hours + boot reschedule, `ADR-0007` frame/memory thresholds)
+- [ ] Design for `S3-6` (*Turn-based drawing*, `S5-D05`) approved and ready to start
+
+## 10. Sprints S3-5b … S3-8
+
+In summary; details are written at each sprint with the same structure as chapters 5–9 (`PD-20`).
 
 | Sprint                               | Design (one slice ahead)                                                    | Contract and server                              | App                                                                       | Questions to ask in the field                                                |
 |:-------------------------------------|:----------------------------------------------------------------------------|:-------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------|
-| **S3-5 Countdown**                   | List, detail, todo, images, comments + calendar micro-pack                  | Encrypted events and blobs                       | Countdown, local notifications, and appearance of the calendar in the room | Does it help closeness? What is missing?                                     |
-| **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack                     | Blobs and turn state                             | Canvas, send, over-drawing, and appearance of the drawing in the room     | Does even someone who can't draw use it?                                     |
-| **S3-7 Time capsule**                | Creation, seal, waiting, ceremony + sealed box micro-pack                   | Events, date in the encrypted envelope           | Seal applied by the app, local notification, and appearance in the room   | Is opening it a special moment?                                              |
+| **S3-5b Widgets (`F-13`, intermission)** | Responsive Countdown (+ optional Mood) widget layouts (2×2 / 4×2), light/dark, lock-screen privacy option (`S-02`), and optional opt-in lock-screen wallpaper faux-widget (`FLAG_LOCK`) for pre-Android 16 phones | Zero server changes (strictly on-device snapshot from E2EE cache, wiped on unpair/revocation `AD-06`) | Extensible `AppWidgetProvider` + `HomeWidgetCoordinator` (`home_screen\|keyguard`), minute/midnight & push-triggered refresh, tap -> `Home`; evaluate opt-in `WallpaperManager.FLAG_LOCK` faux-widget composer (over `WallpaperService`) for Android ≤ 15 | Does seeing the countdown on the phone home/lock screen make closeness more present? |
+| **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack + Drawing widget    | Blobs (reusing `S3-5`) and turn state            | Canvas, send, over-drawing, appearance in the room, and Drawing widget (`S3-5b` foundation) | Does even someone who can't draw use it?                                     |
+| **S3-7 Time capsule**                | Creation, seal, waiting, ceremony + sealed box micro-pack                   | Events, blobs (reusing `S3-5`), date in E2EE     | Seal applied by the app, local notification, and appearance in the room   | Is opening it a special moment?                                              |
 | **S3-8 Core closure**                | Empty states, errors, offline                                               | Minimum version, polish                          | Offline read-only, full updates                                           | What is really missing (D-03)?                                               |
 
 **Heavy sprints.** S3-6 (drawing) is the most demanding of the core and should be split if it exceeds the
 size of a normal slice.
 
-## 10. How we work in each sprint
+**`S3-5b` Lock-Screen Feasibility & Privacy Notes (assessed 2026-11-29, to be detailed after `S3-5` per `PD-20`):**
+- **Home Screen (`AppWidgetProvider` + `HomeWidgetCoordinator`):** Supported reliably across all Android versions; refreshes on sync, midnight/periodic ticks, and FCM wakeup (zero server changes; rendered from on-device E2EE cache). Extensible so `S3-6` (Drawings) and later features plug into the same coordinator.
+- **Lock Screen — Native / OEM (`android:widgetCategory="home_screen|keyguard"`):**
+  - *Android 16+ phones (Pixel / AOSP):* Native lock-screen widget host accepts standard responsive `AppWidgetProvider` widgets out of the box.
+  - *Samsung One UI 7 / 8:* Works via official **Good Lock → LockStar** (may have slower background refresh / AOD quirks).
+  - *Android ≤ 15 non-Pixel OEMs (Xiaomi, Oppo, Motorola, etc.):* No native third-party lock-screen widget host.
+- **Pre-Android 16 Lock-Screen Alternative (Faux Widget on Wallpaper):**
+  - *Static Lock-Screen Wallpaper (`WallpaperManager.setBitmap(..., FLAG_LOCK)`) — preferred over `WallpaperService`:* Works on lock screen **only** (leaves Home wallpaper untouched) from Android 7+, zero idle battery/RAM drain, `SET_WALLPAPER` is a normal install-time permission (gated behind an explicit opt-in Settings toggle). Trade-offs: non-interactive, user picks a base photo in-app or uses the Deep Sky sky backdrop, and needs a configurable vertical offset to avoid OEM lock-screen clocks.
+  - *Live Wallpaper (`WallpaperService`):* Enables subtle animation, but many Android 12–13 OEMs force it onto both Home + Lock Screen and aggressively throttle background live-wallpaper engines.
+- **On-Demand Push-Triggered Background Refresh (for `S3-5b` & `S3-6` Drawing-on-Lock-Screen):**
+  - *Flow:* Partner sends an E2EE update (e.g., new drawing blob in `S3-6` or countdown update in `S3-5b`) -> server dispatches a **data-only FCM wakeup** (`ADR-0006`, `ADR-0013`) -> `DeepSkyFirebaseMessagingService.onMessageReceived` enqueues an expedited `WorkManager` `OneTimeWorkRequest` -> background worker syncs new envelopes + encrypted blob, decrypts locally (`S-01`), updates `AppWidgetProvider` and (if opted-in) updates the `FLAG_LOCK` lock-screen wallpaper on demand without waiting for a periodic schedule.
+  - *Implementation options to evaluate in `S3-5b` ADR:* (A) **Headless Flutter background isolate** triggered by `WorkManager` (reuses Dart E2EE crypto, `EncryptedBlobService`, `SceneStateMapper`, and epoch rotation `ADR-0012` with zero crypto duplication; must coordinate with foreground engine), vs. (B) **Native Kotlin worker** (tiny RAM/latency in Doze, but duplicates HTTP Ed25519 auth & XChaCha20-Poly1305 unless unified under `G5-09`).
+  - *Consent & Privacy (`S-02`, `P-07`):* Drawing/rendering intimate content directly onto the lock screen must be **explicitly opt-in per device by the recipient** (never forced by the sender), with a one-tap pause/clear control.
+- **Privacy & Security (`S-01`, `S-02`, `S-03`, `AD-06`):** Keep `MainActivity` without `showWhenLocked="true"` (tapping a lock-screen widget requires unlock); offer a local discreet mode (e.g., `✨ 3g` without title/location) for lock-screen surfaces; store widget snapshots/thumbnails only in app-private storage excluded from Android Auto Backup (`AD-06`); wipe widgets and clear/reset any Deep Sky lock-screen wallpaper on unpair or device revocation (`S-03`).
+
+## 11. How we work in each sprint
 
 1. **Ready to start:** screens and states approved by the designer, contract approved, acceptance
    criteria.
@@ -724,9 +845,9 @@ size of a normal slice.
    deems it ready for the partner.
 6. **Field test:** real use for a few days; the slice is declared **closed** after this
    test, but the next sprint does not wait: surfaced defects enter the backlog.
-7. **Usage notes** in the observation log (chapter 11).
+7. **Usage notes** in the observation log (chapter 12).
 
-## 11. Real use in parallel (continuous M4)
+## 12. Real use in parallel (continuous M4)
 
 **Observation log.** For each day or test, a short entry with: date, feature, what
 was done, what annoyed, what pleased, what is missing, defects. Entries are not
@@ -743,7 +864,7 @@ user metrics: they remain a private diary (P-02).
 sprint order is updated. The admission rule remains PD-03: a new feature enters if
 both miss it.
 
-## 12. Compatibility with real data (PD-19)
+## 13. Compatibility with real data (PD-19)
 
 - **Server:** migrations are immutable and forward-only; every migration is tested on a copy
   of realistic data.
@@ -754,7 +875,7 @@ both miss it.
 - **Compatibility tests** *n − 1* / *n* in CI.
 - **Backup** before every server update with real data.
 
-## 13. Risks
+## 14. Risks
 
 | Risk                                           | Impact                                | Mitigation                                                                            |
 |:-----------------------------------------------|:--------------------------------------|:--------------------------------------------------------------------------------------|
@@ -769,7 +890,7 @@ both miss it.
 | Partner test experienced as a test             | Discomfort                            | Consent, light tone, no help but no judgment, short test                              |
 | AI asset bottleneck or RAM spikes on scene changes | Stalled development or exceeding 180 MB RSS (`ADR-0007`) | 1–2 graphic micro-packs (`v1.0.0`, `v1.1.0`), only one backdrop variant decoded with `.evict()` on change / forced reload, and automatic rollback to last known good pack |
 
-## 14. Open decisions
+## 15. Open decisions
 
 - **DD-12** Viewing the recovery key again after the first time: yes or no, and with what check.
 - **D-11 / DD-06 \[Decided for license, tool to be noted per asset\]** Asset license set to **`CC-BY-4.0`** in `../../content/LICENSE-ASSETS` with explicit exclusion of `Deep Sky` name, logo, and icon; masters archived in `content/masters/**` via Git LFS (`lfs: false` in CI) and derivatives in `content/packs/**`.
@@ -782,7 +903,7 @@ both miss it.
   by the sponsor?
 - App language for the partner (Italian and English are planned, N-07).
 
-## 15. Traceability
+## 16. Traceability
 
 Every task cites the IDs of the documents from which it derives. A task that cannot be closed without
 violating a **\[Decided\]** decision is reported to the sponsor.

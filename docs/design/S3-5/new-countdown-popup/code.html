@@ -210,7 +210,46 @@
 </div>
 </div>
 <!-- Action Footer -->
-<div class="flex flex-col gap-2 pt-2">
+<!-- ToDo / Cose da fare insieme Section -->
+<div class="flex flex-col gap-2">
+  <div class="flex items-center justify-between px-0.5">
+    <label class="font-label-md text-label-md text-on-surface-variant font-medium tracking-wide uppercase">Cose da fare insieme</label>
+    <span class="font-label-sm text-label-sm text-blush-petal bg-blush-core/10 border border-outline-variant/20 px-2 py-0.5 rounded-full">1/3 completate</span>
+  </div>
+  <div class="bg-surface-container-low border border-outline-variant/20 rounded-2xl p-3 flex flex-col gap-2">
+    <!-- Todo item 1 (completed) -->
+    <div class="flex items-center justify-between gap-3 p-2 rounded-xl bg-surface-container/60 border border-outline-variant/15">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-5 h-5 rounded-lg bg-blush-core flex items-center justify-center text-on-primary-container shrink-0 shadow-[0_0_8px_rgba(244,114,182,0.4)]">
+          <span class="material-symbols-outlined text-[14px] font-bold">check</span>
+        </span>
+        <span class="font-body-md text-body-md text-outline line-through truncate">Prendere i biglietti del treno</span>
+      </div>
+      <span class="material-symbols-outlined text-[16px] text-outline/60 shrink-0">favorite</span>
+    </div>
+    <!-- Todo item 2 -->
+    <div class="flex items-center justify-between gap-3 p-2 rounded-xl bg-surface-container border border-outline-variant/15">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-5 h-5 rounded-lg border border-outline-variant/60 flex items-center justify-center shrink-0 bg-surface-container-low"></span>
+        <span class="font-body-md text-body-md text-on-surface truncate">Scegliere la playlist per il viaggio</span>
+      </div>
+    </div>
+    <!-- Todo item 3 -->
+    <div class="flex items-center justify-between gap-3 p-2 rounded-xl bg-surface-container border border-outline-variant/15">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-5 h-5 rounded-lg border border-outline-variant/60 flex items-center justify-center shrink-0 bg-surface-container-low"></span>
+        <span class="font-body-md text-body-md text-on-surface truncate">Preparare la sorpresa di bentornato</span>
+      </div>
+    </div>
+    <!-- Add new todo item input -->
+    <div class="flex items-center gap-2 pt-1">
+      <button type="button" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-outline-variant/30 text-blush-petal/80 hover:text-blush-petal hover:border-blush-core/40 hover:bg-surface-container transition-all text-label-md font-label-md">
+        <span class="material-symbols-outlined text-[16px]">add</span>
+        <span>Aggiungi un impegno o desiderio...</span>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col gap-2 pt-2">
 <!-- Main Create Button -->
 <button class="w-full py-3.5 px-6 rounded-2xl bg-blush-core text-on-primary-container font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 shadow-[0_0_24px_4px_rgba(244,114,182,0.35)] hover:shadow-[0_0_28px_6px_rgba(244,114,182,0.45)] transition-all active:scale-[0.98]" id="btn-create-countdown" type="button">
 <span>Crea Countdown ✨</span>
@@ -250,6 +289,8 @@
       }
     })();
   </script>
+
+
 
 
 </body></html>

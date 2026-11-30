@@ -1,6 +1,6 @@
-# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`, `S4-CTR-01`)
+# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`, `S4-CTR-01`, `S5-CTR-01`)
 
-**Version:** 1.2 · **Date:** November 28, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-01`, `P-02`, `P-03`, `P-04`, `P-07`, `S-01`, `S-02`, `S-05`, `N-07`, `F-02`, `F-03`, `F-04`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`
+**Version:** 1.3 · **Date:** November 29, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-01`, `P-02`, `P-03`, `P-04`, `P-07`, `S-01`, `S-02`, `S-05`, `N-07`, `F-02`, `F-03`, `F-04`, `F-06`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`, `ADR-0014`
 
 This document formalizes the boundary between what belongs to the couple's shared state (synchronized over E2EE) and what must remain **exclusively local to the individual device**.
 
@@ -35,11 +35,40 @@ Contains exclusively shared objective artifacts and states of the couple, determ
       "presetKey": "peaceful",
       "emoji": "🌸"
     }
-  }
+  },
+  "countdowns": [
+    {
+      "countdownId": "<uuid>",
+      "title": "Riabbraccio in stazione",
+      "emoji": "🚂",
+      "location": "Stazione Centrale di Bologna",
+      "targetAtUtc": "2026-12-21T17:30:00Z",
+      "coverBlob": {
+        "blobId": "<uuid>",
+        "keyEpoch": 1,
+        "nonceBase64": "<base64url-24-bytes>",
+        "sha256Ciphertext": "<64-hex>",
+        "mimeType": "image/jpeg",
+        "sizeBytes": 148320
+      },
+      "todos": [
+        {
+          "id": "<uuid>",
+          "text": "Prendere i biglietti del treno",
+          "done": true,
+          "updatedAtUtc": "2026-11-29T18:00:00Z"
+        }
+      ],
+      "updatedAtUtc": "2026-11-29T18:05:00Z",
+      "authorDeviceId": "<uuid>",
+      "authorMemberSlot": "A",
+      "seq": 44
+    }
+  ]
 }
 ```
 
-Per `ADR-0013` (`IR-02`), decrypted event payloads and derived artifacts (`latestThought`, `todayMoods`) carry the optional `authorMemberSlot` (`"A"` or `"B"`) alongside `authorDeviceId` so authorship survives phone replacement (`F-20`).
+Per `ADR-0013` (`IR-02`), decrypted event payloads and derived artifacts (`latestThought`, `todayMoods`, `countdowns`) carry the optional `authorMemberSlot` (`"A"` or `"B"`) alongside `authorDeviceId` so authorship survives phone replacement (`F-20`).
 
 ### `mood_of_the_day` E2EE Event Payload (`S4-CTR-01`, `F-04`)
 
@@ -56,6 +85,54 @@ Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`, `eventType = "
 - `customLabel` is present **only** when `presetKey == "custom"` and is trimmed to **at most 12 characters** (no note / free-form message field per `P-01`).
 - **Local calendar day rule (`P-02`, `S-05`):** `todayMoods` contains at most the latest `mood_of_the_day` event per partner (`memberSlot`, with `n-1` `deviceId` fallback) whose `createdAtClient.toLocal()` falls on the device's current local calendar date (`YYYY-MM-DD`). Older mood events stay preserved in the encrypted event log for potential future views (e.g., a mood calendar), while Home quietly resets at local midnight via the existing 60-second / `AppLifecycleState.resumed` refresh.
 - **Backward compatibility (`PD-19`):** `todayMoods` is additive within `schemaVersion = 1`, and `n-1` clients safely ignore unknown `eventType` values.
+
+### `countdown_upsert` and `countdown_delete` E2EE Event Payloads (`S5-CTR-01`, `F-06`, `ADR-0014`)
+
+Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`):
+
+- **`eventType = "countdown_upsert"`:**
+  ```json
+  {
+    "countdownId": "<uuid>",
+    "title": "Riabbraccio in stazione",
+    "emoji": "🚂",
+    "location": "Stazione Centrale di Bologna",
+    "targetAtUtc": "2026-12-21T17:30:00Z",
+    "coverBlob": {
+      "blobId": "<uuid>",
+      "keyEpoch": 1,
+      "nonceBase64": "<base64url-24-bytes>",
+      "sha256Ciphertext": "<64-hex>",
+      "mimeType": "image/jpeg",
+      "sizeBytes": 148320
+    },
+    "todos": [
+      {
+        "id": "<uuid>",
+        "text": "Prendere i biglietti del treno",
+        "done": true,
+        "updatedAtUtc": "2026-11-29T18:00:00Z"
+      }
+    ],
+    "updatedAtUtc": "2026-11-29T18:05:00Z"
+  }
+  ```
+  - `title` is required and trimmed to **at most 60 characters**; `location` is optional manual text trimmed to **at most 80 characters** (zero GPS `S-05`); `coverBlob` is optional (`null` renders the twilight-blush gradient fallback); `todos` is an ordered list of shared checklist items (each item text trimmed to at most 120 characters).
+  - **Wakeup hint (`F-16`, `P-02`, `ADR-0013`):** Creating or editing countdown metadata sends `wakeupHint: "wakeup.new_moment"` (1 discreet partner push). Toggling a todo item without metadata changes sends `wakeupHint: "none"` to avoid noisy notifications.
+- **`eventType = "countdown_delete"`:**
+  ```json
+  {
+    "countdownId": "<uuid>",
+    "deletedAtUtc": "2026-11-30T10:00:00Z"
+  }
+  ```
+  - Uploaded with `wakeupHint: "none"`.
+- **Deterministic replay & Home selection:** Replaying events in log order applies each `countdown_upsert` (replacing by `countdownId`) and removes `countdownId` on `countdown_delete`. The resulting `CoupleRoomSnapshot.countdowns` list is sorted ascending by `targetAtUtc` (tie-break by `countdownId`). Home displays:
+  1. Any countdown currently in its **celebratory window** (`targetAtUtc <= now` and `now - targetAtUtc <= 24h`, preferring the most recently reached), or if none,
+  2. The **nearest upcoming** countdown (`targetAtUtc > now`).
+  3. Otherwise, Home shows the calm empty card (`countdown-empty`), while past countdowns (`now - targetAtUtc > 24h`) remain accessible under *Past moments* in `CountdownListSheet`.
+- **On-device reminders (`S-01`, `S-02`):** Scheduled strictly locally on the device (`targetAtUtc - 24h` and `targetAtUtc`); never stored in `CoupleRoomSnapshot` or transmitted to the server.
+- **Backward compatibility (`PD-19`):** `countdowns` is additive within `schemaVersion = 1` (defaults to `[]`), and `n-1` clients safely ignore `countdown_upsert` and `countdown_delete` envelopes.
 
 **Explicitly forbidden fields (`P-02`, `P-07`, `S-05`):**
 - No `lastSeenEventSeq`, `readAt`, `seenByDeviceId`, or read receipt.
