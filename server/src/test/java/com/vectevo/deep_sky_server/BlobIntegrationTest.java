@@ -137,15 +137,71 @@ class BlobIntegrationTest {
 				.andExpect(status().isNotFound());
 	}
 
+	@Test
+	void bodyLimitRaisedForBlobPutOnlyAndOtherRoutesStayAtOneMiB() throws Exception {
+		// `ADR-0014` Consequences, `AU-14`: only PUT /api/v1/blobs/{uuid} may exceed 1 MiB.
+		DeviceActor actor = createCoupleAndDevice("Limit-Phone");
+		byte[] overOneMiB = new byte[1024 * 1024 + 1];
+		Arrays.fill(overOneMiB, (byte) 'a');
+
+		// Non-blob authenticated route stays at 1 MiB -> 413
+		mockMvc.perform(signed(
+						post("/api/v1/sync/envelopes")
+								.contentType(MediaType.APPLICATION_JSON)
+								.content(overOneMiB),
+						actor.deviceId, actor.authKp, overOneMiB))
+				.andExpect(status().isPayloadTooLarge());
+
+		// Extra path segment is not a blob upload route -> still 1 MiB -> 413
+		mockMvc.perform(signed(
+						put("/api/v1/blobs/" + UUID.randomUUID() + "/y")
+								.contentType(MediaType.APPLICATION_OCTET_STREAM)
+								.content(overOneMiB),
+						actor.deviceId, actor.authKp, overOneMiB))
+				.andExpect(status().isPayloadTooLarge());
+		mockMvc.perform(signed(
+						put("/api/v1/blobs/x/y")
+								.contentType(MediaType.APPLICATION_OCTET_STREAM)
+								.content(overOneMiB),
+						actor.deviceId, actor.authKp, overOneMiB))
+				.andExpect(status().isPayloadTooLarge());
+
+		// A different method on the blob path (POST) does not get the blob limit either
+		mockMvc.perform(signed(
+						post("/api/v1/blobs/" + UUID.randomUUID())
+								.contentType(MediaType.APPLICATION_OCTET_STREAM)
+								.content(overOneMiB),
+						actor.deviceId, actor.authKp, overOneMiB))
+				.andExpect(status().isPayloadTooLarge());
+	}
+
+	@Test
+	void blobPutAboveOneMiBButBelowMaxBlobBytesIsAcceptedFromApprovedDevice() throws Exception {
+		DeviceActor actor = createCoupleAndDevice("BigBlob-Phone");
+		UUID blobId = UUID.randomUUID();
+		byte[] ciphertext = randomBytes(1024 * 1024 + 4096);
+		String nonceB64 = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(24));
+
+		mockMvc.perform(signed(
+						put("/api/v1/blobs/" + blobId)
+								.contentType(MediaType.APPLICATION_OCTET_STREAM)
+								.header("X-Blob-Key-Epoch", "1")
+								.header("X-Blob-Nonce", nonceB64)
+								.content(ciphertext),
+						actor.deviceId, actor.authKp, ciphertext))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.sizeBytes").value(ciphertext.length));
+	}
+
 	private record DeviceActor(UUID coupleId, UUID deviceId, KeyPair authKp) {}
 
 	private DeviceActor createCoupleAndDevice(String displayName) throws Exception {
 		KeyPair recoveryAuthKp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
 		KeyPair deviceAuthKp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
 		String body = objectMapper.writeValueAsString(new java.util.LinkedHashMap<>() {{
-			put("displayName", displayName);
-			put("authPublicKeyB64", Base64.getUrlEncoder().withoutPadding().encodeToString(rawPub(deviceAuthKp)));
-			put("kemPublicKeyB64", Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(32)));
+			put("deviceLabel", displayName);
+			put("deviceAuthPublicKeyB64", Base64.getUrlEncoder().withoutPadding().encodeToString(rawPub(deviceAuthKp)));
+			put("deviceKemPublicKeyB64", Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(32)));
 			put("recoveryAuthPublicKeyB64", Base64.getUrlEncoder().withoutPadding().encodeToString(rawPub(recoveryAuthKp)));
 		}});
 

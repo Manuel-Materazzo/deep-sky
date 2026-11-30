@@ -28,4 +28,8 @@ interface EncryptedBlobRepository extends JpaRepository<EncryptedBlobEntity, UUI
 			@Param("sha256Ciphertext") String sha256Ciphertext,
 			@Param("sizeBytes") long sizeBytes,
 			@Param("createdAt") Instant createdAt);
+
+	@Modifying
+	@Query(value = "DELETE FROM encrypted_blobs WHERE couple_id = :coupleId", nativeQuery = true)
+	void deleteByCoupleIdNative(@Param("coupleId") UUID coupleId);
 }

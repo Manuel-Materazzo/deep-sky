@@ -6,8 +6,11 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,6 +22,7 @@ public class BlobFilesystemStore {
 
 	private final Path rootDir;
 
+	@Autowired
 	public BlobFilesystemStore(BlobProperties properties) {
 		this(properties.blobDir());
 	}
@@ -71,6 +75,35 @@ public class BlobFilesystemStore {
 		} catch (IOException ex) {
 			throw new UncheckedIOException("Failed to delete encrypted blob from filesystem", ex);
 		}
+	}
+
+	/**
+	 * Recursively removes {@code <blobDir>/<coupleId>/} using the same UUID-only, root-contained
+	 * path validation as {@link #resolveBlobPath}. Missing directory is a no-op (`AU-20`).
+	 */
+	public void deleteCoupleDirectory(UUID coupleId) {
+		Path dir = resolveCoupleDir(coupleId);
+		if (!Files.isDirectory(dir, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+			return;
+		}
+		try (Stream<Path> walk = Files.walk(dir)) {
+			for (Path p : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
+				Files.deleteIfExists(p);
+			}
+		} catch (IOException ex) {
+			throw new UncheckedIOException("Failed to delete couple blob directory", ex);
+		}
+	}
+
+	Path resolveCoupleDir(UUID coupleId) {
+		if (coupleId == null) {
+			throw new IllegalArgumentException("coupleId is required");
+		}
+		Path resolved = rootDir.resolve(coupleId.toString()).normalize();
+		if (!resolved.startsWith(rootDir) || resolved.equals(rootDir)) {
+			throw new IllegalArgumentException("Resolved couple path escapes blob root directory");
+		}
+		return resolved;
 	}
 
 	Path resolveBlobPath(UUID coupleId, UUID blobId) {
