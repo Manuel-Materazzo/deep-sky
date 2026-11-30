@@ -51,19 +51,19 @@ All temporary changes were reverted. `git status` shows only the pre-existing un
 
 | ID | Severity | Status | Finding |
 | :-- | :-- | :-- | :-- |
-| R35-01 | **Blocker** | Fixed 2026-11-30 (§8), not committed | The server cannot start: Spring cannot instantiate `BlobFilesystemStore` |
-| R35-02 | High | Fixed 2026-11-30 (§8), not committed | `BlobIntegrationTest` has never run successfully, and the `S5-QA-01` evidence overstates coverage |
-| R35-03 | High | Fixed 2026-11-30 (§8), not committed | The `AU-20` retention purge fails, for **every** expired couple, once one of them has a blob. Blob files are never purged |
-| R35-04 | Medium | Open, sponsor/ADR | Decrypted cover photos are cached on disk in plaintext, which `AD-06` does not allow |
-| R35-05 | Medium | Open | The blob cache wipe on unpair or revocation silently does nothing if the blob service was not used in this session |
-| R35-06 | Medium | Open | Windows cover photos are uploaded raw: EXIF/GPS is not stripped and there is no crop or resize |
-| R35-07 | Low | Open | Windows desktop notifications fire for todo-only partner saves (`P-02`) |
-| R35-08 | Low | Open, sponsor | Whole-object last-writer-wins silently reverts a partner's concurrent changes and can point to a deleted cover |
-| R35-09 | Low | Open, docs | The reminder date is stored in plaintext prefs, against the wording of `S5-D04` and the ADR Context |
-| R35-10 | Low | Open | The envelope quota error changed from `413` to `507` without an ADR, and the client shows it as a generic server error |
-| R35-11 | Nit | Open | Reminder `PendingIntent`s can collide (32,768 request-code buckets; extras ignored by `filterEquals`) |
-| R35-12 | Nit | Open | Orphaned blobs, and the file is deleted before the DB transaction commits |
-| R35-13 | Nit | Open | A non-string `location` in a `countdown_upsert` throws out of `SceneStateMapper.derive` |
+| R35-01 | **Blocker** | Fixed in `61d1de4` (§8) | The server cannot start: Spring cannot instantiate `BlobFilesystemStore` |
+| R35-02 | High | Fixed in `61d1de4` (§8) | `BlobIntegrationTest` has never run successfully, and the `S5-QA-01` evidence overstates coverage |
+| R35-03 | High | Fixed in `61d1de4` (§8) | The `AU-20` retention purge fails, for **every** expired couple, once one of them has a blob. Blob files are never purged |
+| R35-04 | Medium | Fixed in `85d573d` (§9) | Decrypted cover photos are cached on disk in plaintext, which `AD-06` does not allow |
+| R35-05 | Medium | Fixed in `85d573d` (§9) | The blob cache wipe on unpair or revocation silently does nothing if the blob service was not used in this session |
+| R35-06 | Medium | Fixed in `85d573d` (§9) | Windows cover photos are uploaded raw: EXIF/GPS is not stripped and there is no crop or resize |
+| R35-07 | Low | Fixed in `85d573d` (§9) | Windows desktop notifications fire for todo-only partner saves (`P-02`) |
+| R35-08 | Low | Fixed in `4e985db`; legacy residual `R35-15` fixed after it (§10) | Whole-object last-writer-wins silently reverts a partner's concurrent changes and can point to a deleted cover |
+| R35-09 | Low | Fixed in `85d573d` (§9) | The reminder date is stored in plaintext prefs, against the wording of `S5-D04` and the ADR Context |
+| R35-10 | Low | Fixed in `85d573d` (§9) | The envelope quota error changed from `413` to `507` without an ADR, and the client shows it as a generic server error |
+| R35-11 | Nit | Fixed in `85d573d` (§9) | Reminder `PendingIntent`s can collide (32,768 request-code buckets; extras ignored by `filterEquals`) |
+| R35-12 | Nit | Fixed in `85d573d` + `4e985db` (§10) | Orphaned blobs, and the file is deleted before the DB transaction commits |
+| R35-13 | Nit | Fixed in `85d573d` (§9) | A non-string `location` in a `countdown_upsert` throws out of `SceneStateMapper.derive` |
 | R35-I1 | Info | Documented | `409` versus `201` on `PUT` reveals that a UUID exists in another couple |
 | R35-I2 | Info | Documented | An unapproved device can make the server buffer 10 MiB before getting `403` |
 | R35-I3 | Info | Documented | Disk cache eviction is FIFO by mtime, not LRU; the controller-level cover cache is unbounded |
@@ -201,3 +201,65 @@ A separate subagent fixed `R35-01`..`R35-03` in the working tree. The reviewer r
 **Residual nit (`R35-14`, open):** if `deleteCoupleDirectory` throws in `afterCommit`, the exception reaches the scheduled caller after the DB commit. That couple's files are then never retried, and later `afterCommit` callbacks in the same batch may be skipped. Catching and logging inside the callback (no IDs in logs, `S-07`), plus a periodic sweep for folders with no matching couple, would close this. It is low risk.
 
 `R35-04` onward remain open. `S5-SEC-01` can be re-assessed once those, or the sponsor's decisions on them, are recorded.
+
+## 9. Second fix verification (2026-11-30, `85d573d`)
+
+The reviewer read the whole `ac60605..85d573d` diff and re-ran every check on `85d573d`.
+
+| Check | Result |
+| :-- | :-- |
+| `flutter analyze` | No issues found |
+| `dart format --output=none --set-exit-if-changed lib test` | 77 files, 0 changed |
+| `flutter test` | 151 tests, all passed |
+| `python scripts/check-licenses.py` | PASSED (82 Dart, 172 Maven). The new direct dependency `image` is MIT |
+| `cd server && ./mvnw -B verify` (Docker, Postgres 17) | 64 tests, 0 failures, 0 errors, BUILD SUCCESS |
+
+| Finding | Change | Verdict |
+| :-- | :-- | :-- |
+| R35-04 | The disk cache now stores `ciphertext‖tag`. It is decrypted on read with the E2EE ref (hash checked first). An unreadable entry is deleted. Plaintext stays in memory only. `ADR-0014` §2 is updated | **Fixed.** The test checks that the file on disk equals the server ciphertext, does not equal the plaintext, and that a cold service instance can decrypt it |
+| R35-05 | `_clearBlobCacheDirectory()` resolves `getBlobCacheRootDir()` and deletes it whether or not the service exists. It is used on revocation, local reset, and unpair | **Fixed.** `r35_blob_cache_wipe_test.dart` covers unpair without any cover loaded |
+| R35-06 | Windows runs `CoverPhotoProcessor` (Dart `image`: decode, `bakeOrientation`, 16:9 crop, ≤ 1280×720, `exif.clear()`, JPEG q85) in `Isolate.run`. Android is unchanged | **Fixed.** The test builds a JPEG with GPS and orientation 6, then checks there is no APP1 marker, the EXIF is empty, and the output is 16:9 within bounds. Residual nit: a decode failure is swallowed silently by `_pickPhoto` with no calm notice |
+| R35-07 | A Windows tray notice for `countdown_upsert` only when it is the first upsert for that id, follows a delete, or changes title/emoji/location/date/cover. Quiet-hours suppression on Windows is documented in `ADR-0014` §4 | **Fixed** |
+| R35-08 | The mapper merges `todos` per item `id` by `updatedAtUtc`. The newer event decides which items exist, and metadata stays last-writer-wins (documented in `ADR-0014` §3). The editor bumps `updatedAtUtc` on toggle | **Partly fixed.** A concurrent check or uncheck now survives a stale save. **Still open, for the sponsor to accept or fix:** (a) a todo the partner **added** at the same time is dropped by a stale save, because the newer event decides which items exist; (b) a stale save after a partner's delete still brings the countdown back; (c) a stale save after the partner replaced the cover still references the deleted blob. All three require two people editing the same countdown within one sync interval |
+| R35-09 | The ADR Context and `S5-D04` now say *"no title, location, or notes; only opaque id, kind, and trigger time"* | **Fixed** |
+| R35-10 | `ADR-0014` §1 now documents `507` + `COUPLE_STORAGE_QUOTA_EXCEEDED` for both envelopes and blobs. The client maps `507` to a calm IT/EN *"shared space is full"* message | **Fixed** |
+| R35-11 | The reminder `Intent` now carries `data = deepsky-reminder://<id>` | **Fixed.** Info: alarms scheduled by earlier dev builds (no data URI) are not matched by the new cancel, so they may fire once more after the update. The shared notification id collapses the duplicate. Pre-release only |
+| R35-12 | `BlobService.deleteBlob` removes the file in `afterCommit` (catch and log) | **Partly fixed.** An upload followed by a failed event send still leaves an orphaned blob that uses quota (no GC) |
+| R35-13 | `location` is parsed only when it is a `String` | **Fixed.** Covered by the merge test |
+| R35-14 | Both `afterCommit` callbacks catch and log with a constant message (no IDs, `S-07`) | **Fixed.** A failed directory delete is still never retried. A periodic sweep would close this (info) |
+
+**Process note (sponsor):** `85d573d` also ticks the S3-3 exit item *"All `S3-*` tasks closed"* and three S3-4 release items (`S4-REL-01` preview/stable APK, field notes, two-phone verification). These have nothing to do with `R35-*` and cannot be checked from the repo, since the observation log is a private diary (§12). The sponsor should confirm them. A separate `Docs(plan)` commit would keep the audit trail clean.
+
+**`S5-SEC-01` verdict after `85d573d`:** every `S5-SEC-01` check now **passes**. What remains is the `R35-08` residuals (a)–(c), the `R35-12` orphaned-upload path, and the Info items. None is a security or privacy defect. The sponsor should accept or schedule them (for example in `S3-5b`) and confirm the process note. Only the two-phone test (`S5-QA-01`) stands before `S5-REL-01`.
+
+## 10. Third fix verification (2026-11-30, `4e985db`)
+
+The reviewer read the whole `85d573d..4e985db` diff (client only; no server files changed) and re-ran the client checks.
+
+| Check | Result |
+| :-- | :-- |
+| `flutter analyze` | No issues found |
+| `dart format --output=none --set-exit-if-changed lib test` | 77 files, 0 changed |
+| `flutter test` | 153 tests, all passed |
+| `./mvnw -B verify` | Not re-run: no server changes since `85d573d` (64/64 green in §9) |
+
+| Item | Change | Verdict |
+| :-- | :-- | :-- |
+| R35-08 (a) concurrent todo additions | The merge is now the **union** of both lists, minus explicit tombstones. The editor sends `deletedTodoIds` for the items it removes, and the mapper keeps tombstones per countdown across the whole log | **Fixed**, except for legacy events (`R35-15`) |
+| R35-08 (b) resurrection after delete | `countdown_delete` is now final: every `countdown_upsert` for that id is ignored regardless of `seq`. Before an edit, `upsertCountdown` refreshes sync and stops with a calm *"removed by your partner"* message if the countdown is gone | **Fixed** |
+| R35-08 (c) stale cover reference | The mapper keeps track of replaced `blobId`s and keeps the current cover when a newer event references a replaced one. The controller refreshes before saving and uses the latest cover when this save does not change the photo | **Fixed.** Nit: if a stale editor **removes** the cover after the partner set a new one, the partner's new blob stays on the server as an orphan (it uses quota, nothing breaks) |
+| R35-12 orphaned upload | If the event send fails, the freshly uploaded blob is deleted (best effort) and the error is re-thrown | **Fixed.** Info: if the send actually reached the server but the reply was lost (timeout), the blob is deleted while the event references it, so the cover shows the gradient fallback. It is rare and nothing is corrupted |
+| R35-06 nit (silent decode error) | `_pickPhoto` now shows a calm IT/EN inline error | **Fixed** |
+| R35-15 (new, Low) | See below | Fixed after `4e985db` (option a, see below) |
+
+### R35-15: Todos removed by earlier S3-5 builds come back
+
+- **Where:** `scene_state_mapper.dart` `_mergeTodosByUpdatedAtUtc` (union step), together with `countdown_upsert` events written by builds before `4e985db`.
+- **Problem:** Builds `90eeb81`..`85d573d` remove a todo by leaving it out of the list, without sending `deletedTodoIds`. The new union merge puts such items back from the earlier state. Once a new client saves the countdown again, the item is written back for both partners.
+- **Evidence:** A reviewer probe (temporary test, deleted afterwards) replayed `seq 1: todos [x, y]` and then `seq 2: todos [y]` with no tombstone. The result was `[y, x]`.
+- **Impact:** This only affects data written by pre-`4e985db` S3-5 builds. `S5-REL-01` has not shipped, so today that means dev or *preview* test countdowns only. It would become a real `PD-19` issue if any S3-5 build older than `4e985db` reaches a partner's phone.
+- **Fix options:** (a) Always write `deletedTodoIds` (an empty list too), and only add missing items to the union when the newer event carries that key. Older events then keep the old membership behaviour. This is cheap, keeps the contract additive, and is recommended. (b) Accept the issue, make sure only builds `≥ 4e985db` are released, and delete test countdowns created before then. Either way, add `deletedTodoIds` to `scene-state-contract.md` `v1.3`: it is a new payload field (`ADR-0001`, `PD-19`).
+
+**`S5-SEC-01` verdict after `4e985db`:** still **pass**. `R35-15` is a data-consistency issue, not a security or privacy one. Before `S5-REL-01`, the sponsor should pick option (a) or (b) and confirm the §9 process note.
+
+**`R35-15` resolution (2026-11-30, option a):** `SharedCountdown.toEventBodyJson` now always writes `deletedTodoIds`, an empty list included. `SceneStateMapper` adds items found only in the other version to the union only when the newer event carries that key (`_declaresTodoTombstones`). For a legacy event without the key, its `todos` list still decides which items exist. The field is documented in `scene-state-contract.md`. A regression test in `s3_5_countdown_test.dart` covers the legacy removal, the modern concurrent addition, and the outgoing key. Results: `flutter analyze` clean, `dart format` 0 changes, `flutter test` 154/154. **Separation note:** the reviewer wrote this fix, so under Development Plan 2.1 someone other than the reviewer should re-check it.
