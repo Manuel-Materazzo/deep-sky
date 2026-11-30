@@ -187,8 +187,33 @@ class SceneStateMapper {
           continue;
         }
         final existing = countdownLog[parsed.countdownId];
-        if (existing == null || _isNewerEntry(entry, existing.entry)) {
+        if (existing == null) {
           countdownLog[parsed.countdownId] = (entry: entry, countdown: parsed);
+        } else if (existing.countdown == null) {
+          if (_isNewerEntry(entry, existing.entry)) {
+            countdownLog[parsed.countdownId] = (
+              entry: entry,
+              countdown: parsed,
+            );
+          }
+        } else if (_isNewerEntry(entry, existing.entry)) {
+          final List<CountdownTodoItem> mergedTodos = _mergeTodosByUpdatedAtUtc(
+            authoritativeList: parsed.todos,
+            otherList: existing.countdown!.todos,
+          );
+          countdownLog[parsed.countdownId] = (
+            entry: entry,
+            countdown: parsed.copyWith(todos: mergedTodos),
+          );
+        } else {
+          final List<CountdownTodoItem> mergedTodos = _mergeTodosByUpdatedAtUtc(
+            authoritativeList: existing.countdown!.todos,
+            otherList: parsed.todos,
+          );
+          countdownLog[parsed.countdownId] = (
+            entry: existing.entry,
+            countdown: existing.countdown!.copyWith(todos: mergedTodos),
+          );
         }
       } else if (entry.payload.eventType == 'countdown_delete') {
         final Object? rawId = entry.payload.body['countdownId'];
@@ -404,9 +429,10 @@ class SceneStateMapper {
             ? MoodEmojiUtils.extractSingleEmoji(rawEmoji.trim())
             : null) ??
         SharedCountdown.defaultEmoji;
-    final String? location = SharedCountdown.clampLocation(
-      body['location'] as String?,
-    );
+    final Object? rawLocation = body['location'];
+    final String? location = rawLocation is String
+        ? SharedCountdown.clampLocation(rawLocation)
+        : null;
 
     EncryptedBlobRef? coverBlob;
     final Object? rawBlob = body['coverBlob'];
@@ -458,6 +484,30 @@ class SceneStateMapper {
       authorMemberSlot: entry.payload.authorMemberSlot,
       seq: entry.seq,
     );
+  }
+
+  /// Merges per-item todo state by `updatedAtUtc` while keeping [authoritativeList]'s
+  /// membership so deleted items are not resurrected (`R35-08`).
+  static List<CountdownTodoItem> _mergeTodosByUpdatedAtUtc({
+    required List<CountdownTodoItem> authoritativeList,
+    required List<CountdownTodoItem> otherList,
+  }) {
+    if (authoritativeList.isEmpty || otherList.isEmpty) {
+      return authoritativeList;
+    }
+    final Map<String, CountdownTodoItem> otherById =
+        <String, CountdownTodoItem>{
+          for (final CountdownTodoItem item in otherList) item.id: item,
+        };
+    final List<CountdownTodoItem> merged = <CountdownTodoItem>[
+      for (final CountdownTodoItem item in authoritativeList)
+        if (otherById[item.id] != null &&
+            otherById[item.id]!.updatedAtUtc.isAfter(item.updatedAtUtc))
+          otherById[item.id]!
+        else
+          item,
+    ];
+    return List<CountdownTodoItem>.unmodifiable(merged);
   }
 
   static bool _isUnseenAndWithinWindow({

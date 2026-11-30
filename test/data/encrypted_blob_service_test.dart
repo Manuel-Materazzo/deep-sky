@@ -226,12 +226,31 @@ void main() {
     expect(loaded1, orderedEquals(img1));
     expect(getCount, 1);
 
-    // Second read hits cache (no extra GET)
+    // Second read hits memory cache (no extra GET)
     final Uint8List cached1 = await service.loadDecryptedBlob(
       identity: epoch2Id,
       ref: ref1,
     );
     expect(cached1, orderedEquals(img1));
+    expect(getCount, 1);
+
+    // Disk cache must store ciphertext (not plaintext) and be readable by a fresh service instance (R35-04)
+    final List<FileSystemEntity> diskFiles = await tempCache.list().toList();
+    expect(diskFiles.length, 1);
+    final Uint8List onDisk = await (diskFiles.single as File).readAsBytes();
+    expect(onDisk, isNot(orderedEquals(img1)));
+    expect(onDisk, orderedEquals(server[ref1.blobId]!.bytes));
+
+    final EncryptedBlobService coldService = EncryptedBlobService(
+      apiClient: apiClient,
+      crypto: crypto,
+      cacheDirResolver: () async => tempCache,
+    );
+    final Uint8List coldLoaded = await coldService.loadDecryptedBlob(
+      identity: epoch2Id,
+      ref: ref1,
+    );
+    expect(coldLoaded, orderedEquals(img1));
     expect(getCount, 1);
 
     // 3. Upload at epoch 2 and verify round-trip

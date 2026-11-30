@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io' show Directory, Platform, SocketException;
+import 'dart:isolate';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:deep_sky/data/apk_update_service.dart';
 import 'package:deep_sky/data/blob_api_client.dart';
 import 'package:deep_sky/data/content_pack_service.dart';
 import 'package:deep_sky/data/couple_api_client.dart';
+import 'package:deep_sky/data/cover_photo_processor.dart';
 import 'package:deep_sky/data/encrypted_blob_service.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/pairing_and_sync_repository.dart';
@@ -611,7 +613,7 @@ class DeepSkyController extends ChangeNotifier {
         if (_canQueryNativeChannels) {
           unawaited(_nativeBridge.clearCountdownReminders());
         }
-        unawaited(_blobService?.clearLocalCache() ?? Future<void>.value());
+        unawaited(_clearBlobCacheDirectory());
         _countdownCoverBytesCache.clear();
       }
       return;
@@ -708,7 +710,10 @@ class DeepSkyController extends ChangeNotifier {
                 entry.payload.eventType == 'mood_of_the_day' ||
                 entry.payload.eventType == 'countdown_upsert')) {
           latestPartnerSeq = seq;
-          newestPartnerEvent = entry;
+          if (entry.payload.eventType != 'countdown_upsert' ||
+              _shouldNotifyWindowsForCountdownUpsert(entry)) {
+            newestPartnerEvent = entry;
+          }
         }
       }
       if (_lastDesktopNotifiedPartnerSeq != null &&
@@ -723,6 +728,46 @@ class DeepSkyController extends ChangeNotifier {
       }
       _lastDesktopNotifiedPartnerSeq = latestPartnerSeq;
     }
+  }
+
+  bool _shouldNotifyWindowsForCountdownUpsert(CachedEventEntry entry) {
+    final Object? rawId = entry.payload.body['countdownId'];
+    if (rawId is! String || rawId.trim().isEmpty) {
+      return false;
+    }
+    final String countdownId = rawId.trim();
+    final int entrySeq = entry.seq ?? 0;
+    CachedEventEntry? previous;
+    for (final CachedEventEntry candidate in events) {
+      if (identical(candidate, entry)) continue;
+      final String type = candidate.payload.eventType;
+      if (type != 'countdown_upsert' && type != 'countdown_delete') continue;
+      final Object? candId = candidate.payload.body['countdownId'];
+      if (candId is! String || candId.trim() != countdownId) continue;
+      final int candSeq = candidate.seq ?? 0;
+      if (candSeq >= entrySeq) continue;
+      if (previous == null || candSeq > (previous.seq ?? 0)) {
+        previous = candidate;
+      }
+    }
+    if (previous == null || previous.payload.eventType == 'countdown_delete') {
+      return true;
+    }
+    final Map<String, Object?> curr = entry.payload.body;
+    final Map<String, Object?> prev = previous.payload.body;
+    String? coverBlobId(Map<String, Object?> body) {
+      final Object? raw = body['coverBlob'];
+      if (raw is Map && raw['blobId'] is String) {
+        return raw['blobId'] as String;
+      }
+      return null;
+    }
+
+    return curr['title'] != prev['title'] ||
+        curr['emoji'] != prev['emoji'] ||
+        curr['location'] != prev['location'] ||
+        curr['targetAtUtc'] != prev['targetAtUtc'] ||
+        coverBlobId(curr) != coverBlobId(prev);
   }
 
   Future<void> setSkyPreference(SkyTimePreference pref) async {
@@ -1810,6 +1855,23 @@ class DeepSkyController extends ChangeNotifier {
     }
   });
 
+  /// Clears all cached blob files even if [_blobService] was never initialized in this session (`R35-05`).
+  Future<void> _clearBlobCacheDirectory() async {
+    await _blobService?.clearLocalCache();
+    try {
+      final String? dirPath = await _nativeBridge.getBlobCacheRootDir();
+      if (dirPath == null || dirPath.isEmpty) {
+        return;
+      }
+      final Directory dir = Directory(dirPath);
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+    } catch (_) {
+      // Best-effort cache wipe.
+    }
+  }
+
   EncryptedBlobService _getBlobService(String serverUrl) {
     if (_blobService != null && _blobServiceServerUrl == serverUrl) {
       return _blobService!;
@@ -1837,9 +1899,19 @@ class DeepSkyController extends ChangeNotifier {
   }
 
   /// Launches the native Android Photo Picker / desktop file picker and returns
-  /// EXIF-stripped 16:9 JPEG bytes, or `null` if cancelled (`S5-AND-01`, `S-05`).
-  Future<Uint8List?> pickCountdownCoverPhoto() =>
-      _nativeBridge.pickCountdownCoverPhoto();
+  /// EXIF-stripped 16:9 JPEG bytes, or `null` if cancelled (`S5-AND-01`, `R35-06`, `S-05`).
+  Future<Uint8List?> pickCountdownCoverPhoto() async {
+    final Uint8List? raw = await _nativeBridge.pickCountdownCoverPhoto();
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    if (!kIsWeb && Platform.isWindows) {
+      return Isolate.run(
+        () => CoverPhotoProcessor.processToExifStripped16x9Jpeg(raw),
+      );
+    }
+    return raw;
+  }
 
   /// Returns cached cover bytes synchronously if already decrypted.
   Uint8List? peekCountdownCoverBytes(EncryptedBlobRef? ref) {
@@ -2092,7 +2164,7 @@ class DeepSkyController extends ChangeNotifier {
       await _nativeBridge.clearCountdownReminders();
     } catch (_) {}
     try {
-      await _blobService?.clearLocalCache();
+      await _clearBlobCacheDirectory();
     } catch (_) {}
     await _repository.unlinkCurrentDevice(localOnly: skipRemote);
     _resetToUnpairedState();
@@ -2115,7 +2187,7 @@ class DeepSkyController extends ChangeNotifier {
       await _nativeBridge.clearCountdownReminders();
     } catch (_) {}
     try {
-      await _blobService?.clearLocalCache();
+      await _clearBlobCacheDirectory();
     } catch (_) {}
     await _repository.unpairCouple();
     _resetToUnpairedState();
@@ -2644,6 +2716,10 @@ class DeepSkyController extends ChangeNotifier {
       }
       if (error.statusCode == 413) {
         return s.payloadTooLargeError;
+      }
+      if (error.statusCode == 507 ||
+          error.errorCode == 'COUPLE_STORAGE_QUOTA_EXCEEDED') {
+        return s.coupleStorageQuotaExceededError;
       }
       if (error.statusCode == 409) {
         return s.conflictErrorGeneric;

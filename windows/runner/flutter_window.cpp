@@ -58,7 +58,7 @@ std::optional<std::vector<uint8_t>> PickImageFileBytes(HWND owner) {
     return std::nullopt;
   }
   const std::streamsize size = input.tellg();
-  if (size <= 0 || size > 10 * 1024 * 1024) {
+  if (size <= 0 || size > 25 * 1024 * 1024) {
     return std::nullopt;
   }
   input.seekg(0, std::ios::beg);

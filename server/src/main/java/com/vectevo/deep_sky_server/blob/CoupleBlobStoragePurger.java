@@ -2,6 +2,8 @@ package com.vectevo.deep_sky_server.blob;
 
 import com.vectevo.deep_sky_server.shared.CoupleBlobPurger;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -13,6 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @Component
 class CoupleBlobStoragePurger implements CoupleBlobPurger {
+
+	private static final Logger log = LoggerFactory.getLogger(CoupleBlobStoragePurger.class);
 
 	private final EncryptedBlobRepository blobRepository;
 	private final BlobFilesystemStore filesystemStore;
@@ -32,7 +36,11 @@ class CoupleBlobStoragePurger implements CoupleBlobPurger {
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {
-					filesystemStore.deleteCoupleDirectory(coupleId);
+					try {
+						filesystemStore.deleteCoupleDirectory(coupleId);
+					} catch (RuntimeException ex) {
+						log.warn("Failed to delete purged couple blob directory: {}", ex.getMessage());
+					}
 				}
 			});
 		} else {

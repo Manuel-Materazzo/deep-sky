@@ -26,8 +26,8 @@ class EncryptedBlobService {
   int _memoryCacheBytes = 0;
 
   /// Encrypts [plaintext] under the couple's current epoch key (`HKDF-SHA256` `"deep-sky:blob:v1"`),
-  /// uploads ciphertext to `/api/v1/blobs/{blobId}`, caches decrypted bytes locally, and returns
-  /// the [EncryptedBlobRef] to embed inside an E2EE event.
+  /// uploads ciphertext to `/api/v1/blobs/{blobId}`, caches ciphertext on disk and plaintext in
+  /// memory (`AD-06`), and returns the [EncryptedBlobRef] to embed inside an E2EE event.
   Future<EncryptedBlobRef> uploadEncryptedBlob({
     required LocalDeviceIdentity identity,
     required Uint8List plaintext,
@@ -65,17 +65,21 @@ class EncryptedBlobService {
       mimeType: mimeType,
       sizeBytes: encrypted.ciphertextWithTag.length,
     );
-    await _putInCache(ref, plaintext);
+    await _putInCache(
+      ref,
+      plaintext: plaintext,
+      ciphertext: encrypted.ciphertextWithTag,
+    );
     return ref;
   }
 
-  /// Loads and decrypts a referenced E2EE blob, using bounded local cache first and
-  /// supporting historical key epochs after revocation (`ADR-0012`).
+  /// Loads and decrypts a referenced E2EE blob, using bounded local ciphertext cache first and
+  /// supporting historical key epochs after revocation (`ADR-0012`, `AD-06`).
   Future<Uint8List> loadDecryptedBlob({
     required LocalDeviceIdentity identity,
     required EncryptedBlobRef ref,
   }) async {
-    final Uint8List? cached = await _getFromCache(ref);
+    final Uint8List? cached = await _getFromCache(identity, ref);
     if (cached != null) {
       return cached;
     }
@@ -88,6 +92,24 @@ class EncryptedBlobService {
       throw StateError('Blob ${ref.blobId} returned empty/304 without cache.');
     }
 
+    final Uint8List plaintext = await _decryptWithRef(
+      identity: identity,
+      ref: ref,
+      ciphertextWithTag: downloaded.ciphertext,
+    );
+    await _putInCache(
+      ref,
+      plaintext: plaintext,
+      ciphertext: downloaded.ciphertext,
+    );
+    return plaintext;
+  }
+
+  Future<Uint8List> _decryptWithRef({
+    required LocalDeviceIdentity identity,
+    required EncryptedBlobRef ref,
+    required Uint8List ciphertextWithTag,
+  }) async {
     final Uint8List epochSecret = await _resolveEpochSecret(
       identity,
       ref.keyEpoch,
@@ -95,8 +117,8 @@ class EncryptedBlobService {
     final Uint8List nonce = Uint8List.fromList(
       base64Url.decode(base64Url.normalize(ref.nonceBase64.trim())),
     );
-    final Uint8List plaintext = await _crypto.decryptBlob(
-      ciphertextWithTag: downloaded.ciphertext,
+    return _crypto.decryptBlob(
+      ciphertextWithTag: ciphertextWithTag,
       nonce: nonce,
       epochSecret: epochSecret,
       coupleId: identity.coupleId,
@@ -104,8 +126,6 @@ class EncryptedBlobService {
       keyEpoch: ref.keyEpoch,
       expectedSha256Hex: ref.sha256Ciphertext,
     );
-    await _putInCache(ref, plaintext);
-    return plaintext;
   }
 
   Future<void> deleteBlob({
@@ -158,7 +178,10 @@ class EncryptedBlobService {
     return '${safeId}_$safeSha.cache';
   }
 
-  Future<Uint8List?> _getFromCache(EncryptedBlobRef ref) async {
+  Future<Uint8List?> _getFromCache(
+    LocalDeviceIdentity identity,
+    EncryptedBlobRef ref,
+  ) async {
     final String key = _cacheKey(ref);
     final Uint8List? inMem = _memoryCache.remove(key);
     if (inMem != null) {
@@ -175,17 +198,29 @@ class EncryptedBlobService {
       return null;
     }
     try {
-      final Uint8List bytes = await file.readAsBytes();
-      _putInMemory(key, bytes);
-      return bytes;
+      final Uint8List ciphertextWithTag = await file.readAsBytes();
+      final Uint8List plaintext = await _decryptWithRef(
+        identity: identity,
+        ref: ref,
+        ciphertextWithTag: ciphertextWithTag,
+      );
+      _putInMemory(key, plaintext);
+      return plaintext;
     } catch (_) {
+      try {
+        await file.delete();
+      } catch (_) {}
       return null;
     }
   }
 
-  Future<void> _putInCache(EncryptedBlobRef ref, Uint8List bytes) async {
+  Future<void> _putInCache(
+    EncryptedBlobRef ref, {
+    required Uint8List plaintext,
+    required Uint8List ciphertext,
+  }) async {
     final String key = _cacheKey(ref);
-    _putInMemory(key, bytes);
+    _putInMemory(key, plaintext);
     final Directory? dir = await _resolveCacheDir();
     if (dir == null) {
       return;
@@ -195,7 +230,7 @@ class EncryptedBlobService {
         await dir.create(recursive: true);
       }
       final File file = File('${dir.path}${Platform.pathSeparator}$key');
-      await file.writeAsBytes(bytes, flush: true);
+      await file.writeAsBytes(ciphertext, flush: true);
       await _evictDiskCacheIfNeeded(dir);
     } catch (_) {
       // Non-fatal: in-memory cache still serves the current session.

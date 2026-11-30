@@ -822,6 +822,10 @@ class DeepSkyStrings {
       ? 'Contenuto troppo grande per essere inviato.'
       : 'The content is too large to send.';
 
+  String get coupleStorageQuotaExceededError => isIt
+      ? 'Lo spazio condiviso è pieno. Rimuovi una foto o un vecchio momento per liberare spazio.'
+      : 'Your shared space is full. Remove a photo or an older moment to free up space.';
+
   String get conflictErrorGeneric => isIt
       ? 'Operazione non completata: lo stato potrebbe essere cambiato. Riprova.'
       : 'Action could not be completed: state may have changed. Please try again.';

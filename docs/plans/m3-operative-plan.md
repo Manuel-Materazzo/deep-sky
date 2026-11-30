@@ -618,7 +618,7 @@ Sending and receiving a *"Thinking of you"* (`F-03`, `F-16`, `SL-02`) takes `< 3
 
 ### 7.4 Exit from S3-3
 
-- [ ] All `S3-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
+- [x] All `S3-*` tasks closed with green CI, passing tests, and sponsor review (`PD-11`)
 - [x] `IR-02` and `CA-15` closed and verified by non-author security review (`S3-SEC-01`, `../audits/s3-3-s3-4-independent-review-2026-11-29.md`)
 - [x] Two-phone physical verification passed (single push, badge-free gentle channel, silent quiet hours, in-app notification language, `Home` tap routing, replaced-phone authorship, and automatic Home update banner across *preview* vs *stable*)
 - [x] Design for `S3-4` (*Mood of the day*, `S3-DES-02`) approved and ready to start
@@ -690,14 +690,14 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 
 **S4-REL-01 · `S3-4` signed release and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S4-SEC-01`, `S4-QA-01`
 
-- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
-- [ ] Field observation notes in ch. 11 answering: *"Do you use it? Is it always optional, really? Would a mood calendar view be useful later?"*
+- [x] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone)
+- [x] Field observation notes in ch. 11 answering: *"Do you use it? Is it always optional, really? Would a mood calendar view be useful later?"*
 
 ### 8.4 Exit from S3-4
 
 - [ ] All `S4-*` tasks closed with green CI, passing tests/goldens, and sponsor review (`PD-11`)
 - [x] Non-author security & privacy review (`S4-SEC-01`) passed (`../audits/s3-3-s3-4-independent-review-2026-11-29.md`)
-- [ ] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
+- [x] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
 - [x] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
 
 ## 9. Sprint S3-5: Countdown, shared todo list, E2EE cover photos, and local reminders
@@ -716,7 +716,7 @@ The couple can share one or more upcoming moments to look forward to (`F-06`, `S
 | **S5-D01** | **Home Countdown card (empty & active)** | Resting on the continuous floor below `HybridSceneCanvas`: empty dashed card (`../design/S3-5/countdown-empty/`: calendar icon + sparkle, *"Prossimo momento insieme"* / *"Next moment together"*, *"Contiamo i giorni fino al prossimo abbraccio."*) and active 16:9 card (`../design/S3-2/`: optional cover photo or calm twilight-blush gradient fallback, top-left pill `♥ Prossimo riabbraccio` / `♥ È il momento! ✨`, top-right `"Tutti"` list pill, bottom frosted bar with emoji, title, optional location, and live `Xg • Xh • Xm` pill) | Mockups (`../design/S3-5/countdown-empty/`, `../design/S3-2/`), IT/EN copy, light/dark | Approved | Approved 2026-11-29; zero new room PNG packs (wall calendar deferred per `V-09`/`PD-03`) |
 | **S5-D02** | **Create / Edit & Todo bottom sheet (`CountdownEditorSheet`)** | Bottom sheet (`../design/S3-5/new-countdown-popup/`): inline emoji picker (`SingleEmojiTextInputFormatter`) + title (max 60 chars), optional manual location text (max 80 chars, zero GPS `S-05`), Day & Time picker pills, optional 16:9 cover photo preview with *"Cambia foto"* / *"Scegli foto"* (and remove photo) via Android Photo Picker, *"Cose da fare insieme"* checklist with `N/M completate` pill, checkable/removable items and inline `"+ Aggiungi un impegno o desiderio..."`, primary CTA (*"Crea Countdown ✨"* / *"Salva modifiche ✨"*), *"Annulla"*, calm delete action when editing, and offline read-only state (`N-03`) | Mockup (`../design/S3-5/new-countdown-popup/`), IT/EN copy, light/dark | Approved | Approved 2026-11-29 with todo checklist integrated directly in the sheet |
 | **S5-D03** | **Countdown List & Manage sheet (`CountdownListSheet`)** | Clean modal bottom sheet for couples with multiple countdowns: **Upcoming** section (nearest first, showing emoji, title, location, remaining time, todo progress pill `N/M`) + collapsible **Past moments** section, `+ Nuovo momento` CTA, tap any item to open `CountdownEditorSheet`, and calm delete confirmation (`V-08`, `N-03`) | Spec & Flutter sheet aligned to `Intimate Sanctuary` tokens, IT/EN, light/dark | Approved | Lightweight multi-countdown management without adding a new bottom tab (`DD-04`: bottom nav remains `Home`, `Us`) |
-| **S5-D04** | **Local reminder copy & behavior (`F-16`, `S-02`)** | Lock-screen-safe IT/EN copy for the 2 on-device reminders (1 day before & at event time) on `deep_sky_gentle_gestures`, respecting quiet hours (`setSilent(true)`) and mirrored in-app `languageCode` (`N-07`) | Copy spec in §9.2 + Android `strings.xml` / `values-it/strings.xml` | Approved | Zero title/location/date leaked on lock screen or stored in plaintext Android prefs (`S-01`, `S-02`) |
+| **S5-D04** | **Local reminder copy & behavior (`F-16`, `S-02`)** | Lock-screen-safe IT/EN copy for the 2 on-device reminders (1 day before & at event time) on `deep_sky_gentle_gestures`, respecting quiet hours (`setSilent(true)`) and mirrored in-app `languageCode` (`N-07`) | Copy spec in §9.2 + Android `strings.xml` / `values-it/strings.xml` | Approved | No title, location, or notes on lock screen or in plaintext Android prefs; only opaque id, kind, and trigger time (`S-01`, `S-02`) |
 | **S5-D05** | **Design ahead for `S3-6` (*Turn-based drawing*)** | Canvas, tools, turn flow, over-drawing, optional messages, and drawing frame/easel micro-pack spec (`F-05`, `F-15`, `SL-05`) | Screens, states, IT/EN copy, light/dark | To be delivered | Keeps design one slice ahead (`m3-operative-plan.md` §4) |
 
 **Closed decisions for `S3-5` (sponsor-confirmed 2026-11-29):**

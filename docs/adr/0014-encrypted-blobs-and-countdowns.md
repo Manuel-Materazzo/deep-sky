@@ -10,7 +10,7 @@ Sprint `S3-5` (*Countdown*, `F-06`) introduces shared upcoming moments with an o
 
 Until `S3-5`, the backend stored only JSON-encoded E2EE envelopes (`encrypted_envelopes`) in PostgreSQL. Storing binary media inside PostgreSQL rows or envelope JSON would bloat the database, exceed envelope size limits, and hurt backup/restore times on modest self-hosted ARM VMs (`ADR-0009`). At the same time, upcoming sprints `S3-6` (*Turn-based drawing*) and `S3-7` (*Time capsule*) also require authenticated, couple-isolated, quota-enforced encrypted binary storage (`AD-07`, `AR-03`).
 
-Additionally, local countdown reminders must fire reliably (including after reboot and during Doze) without leaking any countdown title, location, or date onto the lock screen or into plaintext Android `SharedPreferences` (`S-01`, `S-02`).
+Additionally, local countdown reminders must fire reliably (including after reboot and during Doze) without leaking any countdown title, location, or notes onto the lock screen or into plaintext Android `SharedPreferences` (only the opaque id, kind, and trigger timestamp are persisted, `S-01`, `S-02`).
 
 ## Decision
 
@@ -35,7 +35,7 @@ Additionally, local countdown reminders must fire reliably (including after rebo
   - `PUT /api/v1/blobs/{blobId}` (`Content-Type: application/octet-stream`):
     - Required headers: `X-Blob-Key-Epoch` (positive integer), `X-Blob-Nonce` (base64url-encoded 24-byte XChaCha20-Poly1305 nonce).
     - Enforces `DEEPSKY_MAX_BLOB_BYTES` (default `10 MiB`, returning `413 Payload Too Large` when exceeded — `RequestBodySizeLimitFilter` and `DeviceAuthFilter` permit up to `maxBlobBytes` specifically on `PUT /api/v1/blobs/*` while keeping `1 MiB` for all other API routes).
-    - Enforces per-couple storage quota `DEEPSKY_MAX_COUPLE_STORAGE_BYTES` (default `1 GiB`, returning `507 Insufficient Storage` when exceeded; counts both stored envelopes and blobs for the couple).
+    - Enforces per-couple storage quota `DEEPSKY_MAX_COUPLE_STORAGE_BYTES` (default `1 GiB`, returning `507 Insufficient Storage` with `COUPLE_STORAGE_QUOTA_EXCEEDED` when exceeded; counts both stored envelopes and blobs for the couple, and applies uniformly to both `PUT /api/v1/blobs/{blobId}` and `POST /api/v1/sync/envelopes`).
     - Idempotent when `blobId` already exists for the **same** `couple_id` with identical `sha256_ciphertext`; returns `409 Conflict` if the same `blobId` is uploaded with different ciphertext or collides across couples (without leaking foreign couple existence).
     - Returns `201 Created` (or `200 OK` on idempotent replay) with JSON `{ blobId, keyEpoch, sizeBytes, sha256Ciphertext, createdAt }`.
   - `GET /api/v1/blobs/{blobId}`:
@@ -58,7 +58,7 @@ Additionally, local countdown reminders must fire reliably (including after rebo
 - **Epoch rotation compatibility (`ADR-0012`):**
   Blobs carry their `keyEpoch`. Decryption resolves `epochSecret` for `ref.keyEpoch` from `epochSecrets` / `recovery_keyring`, so historical cover photos remain readable after a device revocation rotates the active `keyEpoch`.
 - **Bounded local cache (`AD-06`, `G5-06`):**
-  Decrypted cover photo thumbnails/bytes are cached only in app-private cache storage (`cacheDir/deep_sky_blobs`, excluded from Android Auto Backup via `allowBackup="false"` and backup extraction rules), bounded by an LRU cap (32 MiB), and wiped immediately on unpair or device revocation.
+  Cover photo **ciphertext** (`ciphertext || tag`) is cached on disk in app-private cache storage (`cacheDir/deep_sky_blobs` on Android, `%LOCALAPPDATA%\DeepSky\blobs_cache` on Windows; excluded from Android Auto Backup via `allowBackup="false"` and backup extraction rules), bounded by a 32 MiB disk cap, decrypted on read using the E2EE `EncryptedBlobRef` (with plaintext held in memory only), and wiped immediately on unpair or device revocation regardless of whether any blob was loaded in the current session.
 
 ### 3. Countdown E2EE Events & Snapshot (`F-06`, `PD-19`, `ADR-0013`)
 
@@ -66,13 +66,13 @@ Defined in `docs/scene-state-contract.md` (`v1.3`):
 - `eventType: "countdown_upsert"` (`schemaVersion = 1`) with `countdownId`, `title` (max 60 chars), `emoji`, optional `location` (max 80 chars, manual text only, zero GPS `S-05`), `targetAtUtc` (ISO-8601 UTC), optional `coverBlob` (`EncryptedBlobRef`), `todos` (`[{ id, text, done, updatedAtUtc }]`), `updatedAtUtc`, and `authorMemberSlot`.
   - Partner push: uploaded with `wakeupHint: "wakeup.new_moment"` when creating or editing countdown metadata; uploaded with `wakeupHint: "none"` for todo-only toggles (`P-02`).
 - `eventType: "countdown_delete"` (`schemaVersion = 1`) with `countdownId`, `deletedAtUtc`, and `authorMemberSlot`, uploaded with `wakeupHint: "none"`.
-- Deterministic replay into additive `CoupleRoomSnapshot.countdowns` (sorted by `targetAtUtc` ascending). Home displays the nearest upcoming countdown (`targetAtUtc > now`) or a celebratory state (`<= 24h` past `targetAtUtc`).
+- Deterministic replay into additive `CoupleRoomSnapshot.countdowns` (sorted by `targetAtUtc` ascending). Metadata uses last-writer-wins, while `todos` items are merged per item `id` by `updatedAtUtc` (`R35-08`). Home displays the nearest upcoming countdown (`targetAtUtc > now`) or a celebratory state (`<= 24h` past `targetAtUtc`).
 
 ### 4. On-Device Countdown Reminders (`F-16`, `S-01`, `S-02`, `N-07`)
 
 - Two local reminders per upcoming countdown: **1 day before** (`targetAtUtc - 24h`) and **at event time** (`targetAtUtc`), scheduled strictly on-device via Android `AlarmManager.setAndAllowWhileIdle` (avoiding `SCHEDULE_EXACT_ALARM` permission friction) with `RECEIVE_BOOT_COMPLETED` rescheduling.
 - Android `SharedPreferences` stores **only** opaque `{ id, triggerAtEpochMs, kind }` (`"day_before"` | `"event_time"`). Countdown titles, locations, emojis, and todos are **never** written to Android `SharedPreferences` or passed to the OS alarm subsystem (`S-01`, `S-02`).
-- Notifications fire on `deep_sky_gentle_gestures` (badge-free), respect local quiet hours (`setSilent(true)`), use the mirrored in-app `languageCode` (`N-07`), expose strictly generic lock-screen text (`S-02`), and attach the `"home"` tap route. Unpairing or revoking a device cancels all pending alarms and clears persisted reminder metadata.
+- Notifications fire on `deep_sky_gentle_gestures` (badge-free), respect local quiet hours (`setSilent(true)` on Android; suppressed on Windows desktop tray notifications), use the mirrored in-app `languageCode` (`N-07`), expose strictly generic lock-screen text (`S-02`), and attach the `"home"` tap route. Unpairing or revoking a device cancels all pending alarms and clears persisted reminder metadata.
 
 ## Alternatives Considered
 

@@ -385,5 +385,87 @@ void main() {
         expect(find.text('Estate al mare'), findsOneWidget);
       },
     );
+
+    test('SceneStateMapper merges concurrent countdown todos by updatedAtUtc (R35-08) and ignores non-string location (R35-13)', () {
+      final DateTime t0 = DateTime.utc(2026, 11, 29, 10, 0);
+      final DateTime t1 = DateTime.utc(2026, 11, 29, 10, 5);
+      final DateTime t2 = DateTime.utc(2026, 11, 29, 10, 6);
+      final DateTime target = DateTime.utc(2026, 12, 20, 18, 0);
+
+      final CachedEventEntry partnerSave = _countdownEvent(
+        envelopeId: 'e1',
+        seq: 1,
+        eventType: 'countdown_upsert',
+        createdAt: t1,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Viaggio',
+          'emoji': '✈️',
+          'location': <String, Object?>{'city': 'Roma'},
+          'targetAtUtc': target.toIso8601String(),
+          'updatedAtUtc': t1.toIso8601String(),
+          'todos': <Map<String, Object?>>[
+            <String, Object?>{
+              'id': 'todo-1',
+              'text': 'Passaporto',
+              'done': true,
+              'updatedAtUtc': t1.toIso8601String(),
+            },
+            <String, Object?>{
+              'id': 'todo-2',
+              'text': 'Biglietti',
+              'done': false,
+              'updatedAtUtc': t0.toIso8601String(),
+            },
+          ],
+        },
+      );
+
+      final CachedEventEntry myConcurrentSave = _countdownEvent(
+        envelopeId: 'e2',
+        seq: 2,
+        eventType: 'countdown_upsert',
+        createdAt: t2,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Viaggio insieme',
+          'emoji': '✈️',
+          'location': 'Roma',
+          'targetAtUtc': target.toIso8601String(),
+          'updatedAtUtc': t2.toIso8601String(),
+          'todos': <Map<String, Object?>>[
+            <String, Object?>{
+              'id': 'todo-1',
+              'text': 'Passaporto',
+              'done': false,
+              'updatedAtUtc': t0.toIso8601String(),
+            },
+            <String, Object?>{
+              'id': 'todo-2',
+              'text': 'Biglietti',
+              'done': true,
+              'updatedAtUtc': t2.toIso8601String(),
+            },
+          ],
+        },
+      );
+
+      final SceneStateSnapshot derived = const SceneStateMapper().derive(
+        events: <CachedEventEntry>[partnerSave, myConcurrentSave],
+        localDeviceId: 'dev-a',
+        coupleId: 'couple-1',
+        nowUtc: t2,
+      );
+
+      expect(derived.countdowns.length, 1);
+      final SharedCountdown c = derived.countdowns.single;
+      // Metadata follows LWW (myConcurrentSave).
+      expect(c.title, 'Viaggio insieme');
+      expect(c.location, 'Roma');
+      // Both concurrent todo toggles are preserved via per-item updatedAtUtc.
+      expect(c.todos.length, 2);
+      expect(c.todos[0].done, isTrue);
+      expect(c.todos[1].done, isTrue);
+    });
   });
 }

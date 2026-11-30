@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,6 +109,7 @@ class CountdownReminderCoordinator(private val context: Context) {
     private fun buildPendingIntent(id: String, kind: String, flags: Int): PendingIntent? {
         val intent = Intent(context.applicationContext, CountdownReminderReceiver::class.java).apply {
             action = ACTION_COUNTDOWN_REMINDER
+            data = Uri.parse("deepsky-reminder://$id")
             putExtra(EXTRA_REMINDER_ID, id)
             putExtra(EXTRA_REMINDER_KIND, kind)
         }

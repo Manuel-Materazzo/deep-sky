@@ -8,14 +8,20 @@ import com.vectevo.deep_sky_server.shared.StorageQuotaExceededException;
 import java.time.Instant;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Couple-isolated, quota-enforced encrypted binary blob service (`S5-SRV-01`, `AD-07`, `AR-04`, `G5-04`, `ADR-0014`).
  */
 @Service
 public class BlobService {
+
+	private static final Logger log = LoggerFactory.getLogger(BlobService.class);
 
 	private final EncryptedBlobRepository blobRepository;
 	private final BlobFilesystemStore filesystemStore;
@@ -158,6 +164,20 @@ public class BlobService {
 		if (deviceAuthLookup != null) {
 			deviceAuthLookup.releaseStorageBytes(principal.coupleId(), entity.getSizeBytes());
 		}
-		filesystemStore.deleteIfExists(principal.coupleId(), blobId);
+		UUID coupleId = principal.coupleId();
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					try {
+						filesystemStore.deleteIfExists(coupleId, blobId);
+					} catch (RuntimeException ex) {
+						log.warn("Failed to delete blob file after commit: {}", ex.getMessage());
+					}
+				}
+			});
+		} else {
+			filesystemStore.deleteIfExists(coupleId, blobId);
+		}
 	}
 }
