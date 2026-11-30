@@ -974,6 +974,14 @@ class DeepSkyStrings {
       ? 'Inserisci un titolo per il vostro momento.'
       : 'Enter a title for your moment.';
 
+  String get countdownDeletedByPartnerError => isIt
+      ? 'Questo momento è stato rimosso dall\'altro dispositivo.'
+      : 'This moment was removed by your partner.';
+
+  String get countdownPhotoInvalidError => isIt
+      ? 'Impossibile leggere la foto selezionata. Scegli un\'altra immagine.'
+      : 'Could not read the selected photo. Please choose another image.';
+
   String get countdownEmojiTooltip => isIt ? 'Scegli simbolo' : 'Choose symbol';
 
   String get countdownLocationLabel =>

@@ -627,6 +627,7 @@ void main() {
                     Uint8List? newCoverPhotoBytes,
                     bool removeCoverPhoto = false,
                     required List<CountdownTodoItem> todos,
+                    List<String> deletedTodoIds = const <String>[],
                     required bool notifyPartner,
                   }) async => true,
                 ),

@@ -27,6 +27,7 @@ Future<void> showCountdownEditorSheet({
     Uint8List? newCoverPhotoBytes,
     bool removeCoverPhoto,
     required List<CountdownTodoItem> todos,
+    List<String> deletedTodoIds,
     required bool notifyPartner,
   })
   onSave,
@@ -84,6 +85,7 @@ class CountdownEditorSheet extends StatefulWidget {
     Uint8List? newCoverPhotoBytes,
     bool removeCoverPhoto,
     required List<CountdownTodoItem> todos,
+    List<String> deletedTodoIds,
     required bool notifyPartner,
   })
   onSave;
@@ -115,6 +117,7 @@ class _CountdownEditorSheetState extends State<CountdownEditorSheet> {
   late String _selectedEmoji;
   late DateTime _targetLocal;
   late List<CountdownTodoItem> _todos;
+  final Set<String> _removedTodoIds = <String>{};
   Uint8List? _previewPhotoBytes;
   Uint8List? _newPhotoBytes;
   bool _removeCoverPhoto = false;
@@ -232,10 +235,15 @@ class _CountdownEditorSheetState extends State<CountdownEditorSheet> {
           _newPhotoBytes = bytes;
           _previewPhotoBytes = bytes;
           _removeCoverPhoto = false;
+          _inlineError = null;
         });
       }
     } catch (_) {
-      // Calmly ignore picker cancellation or error.
+      if (mounted) {
+        setState(() {
+          _inlineError = widget.strings.countdownPhotoInvalidError;
+        });
+      }
     }
   }
 
@@ -278,7 +286,10 @@ class _CountdownEditorSheetState extends State<CountdownEditorSheet> {
   void _removeTodo(int index) {
     if (!widget.canWrite || _saving) return;
     setState(() {
-      _todos.removeAt(index);
+      final CountdownTodoItem removed = _todos.removeAt(index);
+      if (removed.id.isNotEmpty) {
+        _removedTodoIds.add(removed.id);
+      }
     });
   }
 
@@ -324,6 +335,7 @@ class _CountdownEditorSheetState extends State<CountdownEditorSheet> {
       newCoverPhotoBytes: _newPhotoBytes,
       removeCoverPhoto: _removeCoverPhoto,
       todos: List<CountdownTodoItem>.unmodifiable(_todos),
+      deletedTodoIds: List<String>.unmodifiable(_removedTodoIds),
       notifyPartner: notifyPartner,
     );
     if (!mounted) return;

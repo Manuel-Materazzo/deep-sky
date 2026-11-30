@@ -587,6 +587,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
             Uint8List? newCoverPhotoBytes,
             bool removeCoverPhoto = false,
             required List<CountdownTodoItem> todos,
+            List<String> deletedTodoIds = const <String>[],
             required bool notifyPartner,
           }) async {
             await c.upsertCountdown(
@@ -599,6 +600,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
               newCoverPhotoBytes: newCoverPhotoBytes,
               removeCoverPhoto: removeCoverPhoto,
               todos: todos,
+              deletedTodoIds: deletedTodoIds,
               notifyPartner: notifyPartner,
             );
             return c.errorNotice == null;

@@ -287,6 +287,7 @@ void main() {
                       Uint8List? newCoverPhotoBytes,
                       bool removeCoverPhoto = false,
                       required List<CountdownTodoItem> todos,
+                      List<String> deletedTodoIds = const <String>[],
                       required bool notifyPartner,
                     }) async {
                       savedTitle = title;
@@ -466,6 +467,141 @@ void main() {
       expect(c.todos.length, 2);
       expect(c.todos[0].done, isTrue);
       expect(c.todos[1].done, isTrue);
+    });
+
+    test('SceneStateMapper preserves concurrently added todos, respects deletedTodoIds, keeps deleted countdowns deleted, and prevents reverting replaced covers (R35-08)', () {
+      final DateTime t0 = DateTime.utc(2026, 11, 29, 10, 0);
+      final DateTime t1 = DateTime.utc(2026, 11, 29, 10, 5);
+      final DateTime t2 = DateTime.utc(2026, 11, 29, 10, 6);
+      final DateTime target = DateTime.utc(2026, 12, 20, 18, 0);
+
+      Map<String, Object?> blobJson(String id) => <String, Object?>{
+        'blobId': id,
+        'keyEpoch': 1,
+        'nonceBase64': 'AAAAAAAAAAAAAAAAAAAAAA',
+        'sha256Ciphertext': 'a' * 64,
+        'mimeType': 'image/jpeg',
+        'sizeBytes': 1024,
+      };
+
+      // 1. Concurrent todo add + cover replacement + explicit todo delete
+      final CachedEventEntry base = _countdownEvent(
+        envelopeId: 'b1',
+        seq: 1,
+        eventType: 'countdown_upsert',
+        createdAt: t0,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Gita',
+          'emoji': '⛰️',
+          'targetAtUtc': target.toIso8601String(),
+          'coverBlob': blobJson('blob-old'),
+          'updatedAtUtc': t0.toIso8601String(),
+          'todos': <Map<String, Object?>>[
+            <String, Object?>{
+              'id': 'todo-1',
+              'text': 'Zaino',
+              'done': false,
+              'updatedAtUtc': t0.toIso8601String(),
+            },
+          ],
+        },
+      );
+      final CachedEventEntry partnerAddsTodoAndReplacesCover = _countdownEvent(
+        envelopeId: 'b2',
+        seq: 2,
+        eventType: 'countdown_upsert',
+        createdAt: t1,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Gita',
+          'emoji': '⛰️',
+          'targetAtUtc': target.toIso8601String(),
+          'coverBlob': blobJson('blob-new'),
+          'updatedAtUtc': t1.toIso8601String(),
+          'todos': <Map<String, Object?>>[
+            <String, Object?>{
+              'id': 'todo-1',
+              'text': 'Zaino',
+              'done': false,
+              'updatedAtUtc': t0.toIso8601String(),
+            },
+            <String, Object?>{
+              'id': 'todo-added-by-partner',
+              'text': 'Acqua',
+              'done': false,
+              'updatedAtUtc': t1.toIso8601String(),
+            },
+          ],
+        },
+      );
+      final CachedEventEntry myConcurrentSave = _countdownEvent(
+        envelopeId: 'b3',
+        seq: 3,
+        eventType: 'countdown_upsert',
+        createdAt: t2,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Gita in montagna',
+          'emoji': '⛰️',
+          'targetAtUtc': target.toIso8601String(),
+          'coverBlob': blobJson('blob-old'),
+          'updatedAtUtc': t2.toIso8601String(),
+          'todos': <Map<String, Object?>>[],
+          'deletedTodoIds': <String>['todo-1'],
+        },
+      );
+
+      final SceneStateSnapshot merged = const SceneStateMapper().derive(
+        events: <CachedEventEntry>[
+          base,
+          partnerAddsTodoAndReplacesCover,
+          myConcurrentSave,
+        ],
+        localDeviceId: 'dev-a',
+        coupleId: 'couple-1',
+        nowUtc: t2,
+      );
+      expect(merged.countdowns.length, 1);
+      final SharedCountdown c = merged.countdowns.single;
+      expect(c.coverBlob?.blobId, 'blob-new');
+      expect(
+        c.todos.map((CountdownTodoItem t) => t.id),
+        equals(<String>['todo-added-by-partner']),
+      );
+
+      // 2. Deleted countdown is not resurrected by a concurrent upsert
+      final CachedEventEntry partnerDeletes = _countdownEvent(
+        envelopeId: 'b4',
+        seq: 4,
+        eventType: 'countdown_delete',
+        createdAt: t2,
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'deletedAtUtc': t2.toIso8601String(),
+        },
+      );
+      final CachedEventEntry lateConcurrentUpsert = _countdownEvent(
+        envelopeId: 'b5',
+        seq: 5,
+        eventType: 'countdown_upsert',
+        createdAt: t2.add(const Duration(seconds: 5)),
+        body: <String, Object?>{
+          'countdownId': 'c1',
+          'title': 'Gita in montagna',
+          'emoji': '⛰️',
+          'targetAtUtc': target.toIso8601String(),
+          'updatedAtUtc': t2.add(const Duration(seconds: 5)).toIso8601String(),
+          'todos': <Map<String, Object?>>[],
+        },
+      );
+      final SceneStateSnapshot afterDelete = const SceneStateMapper().derive(
+        events: <CachedEventEntry>[base, partnerDeletes, lateConcurrentUpsert],
+        localDeviceId: 'dev-a',
+        coupleId: 'couple-1',
+        nowUtc: t2,
+      );
+      expect(afterDelete.countdowns, isEmpty);
     });
   });
 }

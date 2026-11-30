@@ -139,6 +139,7 @@ class SharedCountdown {
     this.location,
     this.coverBlob,
     this.todos = const <CountdownTodoItem>[],
+    this.deletedTodoIds = const <String>[],
     this.authorMemberSlot,
     this.seq,
   });
@@ -155,6 +156,7 @@ class SharedCountdown {
   final DateTime targetAtUtc;
   final EncryptedBlobRef? coverBlob;
   final List<CountdownTodoItem> todos;
+  final List<String> deletedTodoIds;
   final DateTime updatedAtUtc;
   final String authorDeviceId;
   final String? authorMemberSlot;
@@ -244,6 +246,7 @@ class SharedCountdown {
     'todos': todos
         .map((CountdownTodoItem t) => t.toJson())
         .toList(growable: false),
+    if (deletedTodoIds.isNotEmpty) 'deletedTodoIds': deletedTodoIds,
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
   };
 

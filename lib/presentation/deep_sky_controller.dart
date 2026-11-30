@@ -1955,6 +1955,7 @@ class DeepSkyController extends ChangeNotifier {
     Uint8List? newCoverPhotoBytes,
     bool removeCoverPhoto = false,
     List<CountdownTodoItem> todos = const <CountdownTodoItem>[],
+    List<String> deletedTodoIds = const <String>[],
     bool notifyPartner = true,
   }) => _runGuarded(() async {
     final LocalDeviceIdentity? current = identity;
@@ -1979,31 +1980,55 @@ class DeepSkyController extends ChangeNotifier {
         SharedCountdown.defaultEmoji;
     final String? cleanLocation = SharedCountdown.clampLocation(location);
 
-    final String countdownId =
-        (existingCountdownId != null && existingCountdownId.trim().isNotEmpty)
+    final bool isEditingExisting =
+        existingCountdownId != null && existingCountdownId.trim().isNotEmpty;
+    final String countdownId = isEditingExisting
         ? existingCountdownId.trim()
         : _crypto.generateUuidV4();
 
+    EncryptedBlobRef? effectiveExistingCover = existingCoverBlob;
+    if (isEditingExisting) {
+      await _refreshPairedState();
+      SharedCountdown? latestCountdown;
+      for (final SharedCountdown item in sceneState.countdowns) {
+        if (item.countdownId == countdownId) {
+          latestCountdown = item;
+          break;
+        }
+      }
+      if (latestCountdown == null) {
+        throw _CalmUserException(
+          DeepSkyStrings(languageCode).countdownDeletedByPartnerError,
+        );
+      }
+      if (!removeCoverPhoto &&
+          (newCoverPhotoBytes == null || newCoverPhotoBytes.isEmpty) &&
+          latestCountdown.coverBlob?.blobId != existingCoverBlob?.blobId) {
+        effectiveExistingCover = latestCountdown.coverBlob;
+      }
+    }
+
     EncryptedBlobRef? resolvedBlob = removeCoverPhoto
         ? null
-        : existingCoverBlob;
+        : effectiveExistingCover;
     String? blobIdToDeleteAfterUpsert;
+    EncryptedBlobRef? uploadedBlob;
 
     if (newCoverPhotoBytes != null && newCoverPhotoBytes.isNotEmpty) {
-      final EncryptedBlobRef uploaded = await _getBlobService(current.serverUrl)
+      uploadedBlob = await _getBlobService(current.serverUrl)
           .uploadEncryptedBlob(
             identity: current,
             plaintext: newCoverPhotoBytes,
             mimeType: 'image/jpeg',
           );
-      _countdownCoverBytesCache[uploaded.blobId] = newCoverPhotoBytes;
-      if (existingCoverBlob != null &&
-          existingCoverBlob.blobId != uploaded.blobId) {
-        blobIdToDeleteAfterUpsert = existingCoverBlob.blobId;
+      _countdownCoverBytesCache[uploadedBlob.blobId] = newCoverPhotoBytes;
+      if (effectiveExistingCover != null &&
+          effectiveExistingCover.blobId != uploadedBlob.blobId) {
+        blobIdToDeleteAfterUpsert = effectiveExistingCover.blobId;
       }
-      resolvedBlob = uploaded;
-    } else if (removeCoverPhoto && existingCoverBlob != null) {
-      blobIdToDeleteAfterUpsert = existingCoverBlob.blobId;
+      resolvedBlob = uploadedBlob;
+    } else if (removeCoverPhoto && effectiveExistingCover != null) {
+      blobIdToDeleteAfterUpsert = effectiveExistingCover.blobId;
     }
 
     final DateTime nowUtc = _clockUtc();
@@ -2025,17 +2050,31 @@ class DeepSkyController extends ChangeNotifier {
       targetAtUtc: targetAtUtc.toUtc(),
       coverBlob: resolvedBlob,
       todos: sanitizedTodos,
+      deletedTodoIds: deletedTodoIds,
       updatedAtUtc: nowUtc,
       authorDeviceId: current.deviceId,
       authorMemberSlot: current.memberSlot,
     );
 
-    await _repository.sendEncryptedEvent(
-      eventType: 'countdown_upsert',
-      body: draft.toEventBodyJson(),
-      wakeupHint: notifyPartner ? 'wakeup.new_moment' : 'none',
-      createdAtClient: nowUtc,
-    );
+    try {
+      await _repository.sendEncryptedEvent(
+        eventType: 'countdown_upsert',
+        body: draft.toEventBodyJson(),
+        wakeupHint: notifyPartner ? 'wakeup.new_moment' : 'none',
+        createdAtClient: nowUtc,
+      );
+    } catch (_) {
+      if (uploadedBlob != null) {
+        try {
+          await _getBlobService(current.serverUrl)
+              .deleteBlob(identity: current, blobId: uploadedBlob.blobId);
+          _countdownCoverBytesCache.remove(uploadedBlob.blobId);
+        } catch (_) {
+          // Best-effort cleanup of orphaned blob if event send fails (R35-12).
+        }
+      }
+      rethrow;
+    }
 
     if (blobIdToDeleteAfterUpsert != null) {
       try {

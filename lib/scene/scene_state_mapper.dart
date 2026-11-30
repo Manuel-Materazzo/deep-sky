@@ -125,6 +125,11 @@ class SceneStateMapper {
     final Map<String, ({CachedEventEntry entry, SharedCountdown? countdown})>
     countdownLog =
         <String, ({CachedEventEntry entry, SharedCountdown? countdown})>{};
+    final Set<String> deletedCountdownIds = <String>{};
+    final Map<String, Set<String>> deletedTodoIdsByCountdown =
+        <String, Set<String>>{};
+    final Map<String, Set<String>> replacedBlobIdsByCountdown =
+        <String, Set<String>>{};
 
     for (final CachedEventEntry entry in events) {
       if (entry.seq != null && entry.seq! > maxSeq) {
@@ -186,29 +191,52 @@ class SceneStateMapper {
         if (parsed == null) {
           continue;
         }
+        if (deletedCountdownIds.contains(parsed.countdownId)) {
+          continue;
+        }
+        final Set<String> deletedTodos = deletedTodoIdsByCountdown.putIfAbsent(
+          parsed.countdownId,
+          () => <String>{},
+        )..addAll(parsed.deletedTodoIds);
+        final Set<String> replacedBlobs = replacedBlobIdsByCountdown
+            .putIfAbsent(parsed.countdownId, () => <String>{});
         final existing = countdownLog[parsed.countdownId];
         if (existing == null) {
           countdownLog[parsed.countdownId] = (entry: entry, countdown: parsed);
         } else if (existing.countdown == null) {
-          if (_isNewerEntry(entry, existing.entry)) {
-            countdownLog[parsed.countdownId] = (
-              entry: entry,
-              countdown: parsed,
-            );
-          }
+          continue;
         } else if (_isNewerEntry(entry, existing.entry)) {
+          final EncryptedBlobRef? prevCover = existing.countdown!.coverBlob;
+          EncryptedBlobRef? nextCover = parsed.coverBlob;
+          if (prevCover != null && prevCover.blobId != nextCover?.blobId) {
+            replacedBlobs.add(prevCover.blobId);
+          }
+          if (nextCover != null && replacedBlobs.contains(nextCover.blobId)) {
+            nextCover = prevCover;
+          }
           final List<CountdownTodoItem> mergedTodos = _mergeTodosByUpdatedAtUtc(
             authoritativeList: parsed.todos,
             otherList: existing.countdown!.todos,
+            deletedTodoIds: deletedTodos,
           );
           countdownLog[parsed.countdownId] = (
             entry: entry,
-            countdown: parsed.copyWith(todos: mergedTodos),
+            countdown: parsed.copyWith(
+              coverBlob: nextCover,
+              clearCoverBlob: nextCover == null,
+              todos: mergedTodos,
+            ),
           );
         } else {
+          final EncryptedBlobRef? olderCover = parsed.coverBlob;
+          final EncryptedBlobRef? currCover = existing.countdown!.coverBlob;
+          if (olderCover != null && olderCover.blobId != currCover?.blobId) {
+            replacedBlobs.add(olderCover.blobId);
+          }
           final List<CountdownTodoItem> mergedTodos = _mergeTodosByUpdatedAtUtc(
             authoritativeList: existing.countdown!.todos,
             otherList: parsed.todos,
+            deletedTodoIds: deletedTodos,
           );
           countdownLog[parsed.countdownId] = (
             entry: existing.entry,
@@ -221,10 +249,8 @@ class SceneStateMapper {
           continue;
         }
         final String countdownId = rawId.trim();
-        final existing = countdownLog[countdownId];
-        if (existing == null || _isNewerEntry(entry, existing.entry)) {
-          countdownLog[countdownId] = (entry: entry, countdown: null);
-        }
+        deletedCountdownIds.add(countdownId);
+        countdownLog[countdownId] = (entry: entry, countdown: null);
       }
     }
 
@@ -465,6 +491,16 @@ class SceneStateMapper {
       }
     }
 
+    final List<String> deletedTodoIds = <String>[];
+    final Object? rawDeletedTodoIds = body['deletedTodoIds'];
+    if (rawDeletedTodoIds is List) {
+      for (final Object? item in rawDeletedTodoIds) {
+        if (item is String && item.trim().isNotEmpty) {
+          deletedTodoIds.add(item.trim());
+        }
+      }
+    }
+
     final DateTime updatedAt =
         (body['updatedAtUtc'] is String
             ? DateTime.tryParse(body['updatedAtUtc']! as String)?.toUtc()
@@ -479,6 +515,7 @@ class SceneStateMapper {
       targetAtUtc: targetAt,
       coverBlob: coverBlob,
       todos: List<CountdownTodoItem>.unmodifiable(todos),
+      deletedTodoIds: List<String>.unmodifiable(deletedTodoIds),
       updatedAtUtc: updatedAt,
       authorDeviceId: entry.payload.authorDeviceId,
       authorMemberSlot: entry.payload.authorMemberSlot,
@@ -486,27 +523,39 @@ class SceneStateMapper {
     );
   }
 
-  /// Merges per-item todo state by `updatedAtUtc` while keeping [authoritativeList]'s
-  /// membership so deleted items are not resurrected (`R35-08`).
+  /// Merges per-item todo state by `updatedAtUtc`, preserving concurrently added
+  /// partner items while respecting explicit [deletedTodoIds] (`R35-08`).
   static List<CountdownTodoItem> _mergeTodosByUpdatedAtUtc({
     required List<CountdownTodoItem> authoritativeList,
     required List<CountdownTodoItem> otherList,
+    required Set<String> deletedTodoIds,
   }) {
-    if (authoritativeList.isEmpty || otherList.isEmpty) {
-      return authoritativeList;
-    }
     final Map<String, CountdownTodoItem> otherById =
         <String, CountdownTodoItem>{
           for (final CountdownTodoItem item in otherList) item.id: item,
         };
-    final List<CountdownTodoItem> merged = <CountdownTodoItem>[
-      for (final CountdownTodoItem item in authoritativeList)
-        if (otherById[item.id] != null &&
-            otherById[item.id]!.updatedAtUtc.isAfter(item.updatedAtUtc))
-          otherById[item.id]!
-        else
-          item,
-    ];
+    final Set<String> seenIds = <String>{};
+    final List<CountdownTodoItem> merged = <CountdownTodoItem>[];
+    for (final CountdownTodoItem item in authoritativeList) {
+      seenIds.add(item.id);
+      if (deletedTodoIds.contains(item.id)) {
+        continue;
+      }
+      final CountdownTodoItem? otherItem = otherById[item.id];
+      if (otherItem != null &&
+          otherItem.updatedAtUtc.isAfter(item.updatedAtUtc)) {
+        merged.add(otherItem);
+      } else {
+        merged.add(item);
+      }
+    }
+    for (final CountdownTodoItem otherItem in otherList) {
+      if (!seenIds.contains(otherItem.id) &&
+          !deletedTodoIds.contains(otherItem.id)) {
+        seenIds.add(otherItem.id);
+        merged.add(otherItem);
+      }
+    }
     return List<CountdownTodoItem>.unmodifiable(merged);
   }
 
