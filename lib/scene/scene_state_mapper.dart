@@ -1,10 +1,11 @@
 import 'package:deep_sky/data/encrypted_local_cache.dart';
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/mood/mood_emoji_utils.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 
-/// Combined derived view state for the Home scene (`F-02`, `F-03`, `F-04`, `S2-CTR-02`, `S4-APP-01`).
+/// Combined derived view state for the Home scene (`F-02`, `F-03`, `F-04`, `F-06`, `S2-CTR-02`, `S4-APP-01`, `S5-APP-01`).
 ///
 /// Keeps [sharedSnapshot] (objective shared artifacts) strictly separated from
 /// device-local unseen/lamp visibility and local sky period (`P-07`, `S-05`).
@@ -18,6 +19,11 @@ class SceneStateSnapshot {
     this.fromPartner = false,
     this.myTodayMood,
     this.partnerTodayMood,
+    this.countdowns = const <SharedCountdown>[],
+    this.homeCountdown,
+    this.homeCountdownCelebratory = false,
+    this.upcomingCountdowns = const <SharedCountdown>[],
+    this.pastCountdowns = const <SharedCountdown>[],
   });
 
   final Map<String, String> slotStates;
@@ -28,6 +34,11 @@ class SceneStateSnapshot {
   final bool fromPartner;
   final SharedMoodArtifact? myTodayMood;
   final SharedMoodArtifact? partnerTodayMood;
+  final List<SharedCountdown> countdowns;
+  final SharedCountdown? homeCountdown;
+  final bool homeCountdownCelebratory;
+  final List<SharedCountdown> upcomingCountdowns;
+  final List<SharedCountdown> pastCountdowns;
 
   /// Active mood used for the calm couch ambient accent (`S4-D02`):
   /// prefers the partner's mood today, falling back to own mood today.
@@ -111,6 +122,9 @@ class SceneStateMapper {
     SharedMoodArtifact? latestMyMoodArtifact;
     CachedEventEntry? latestPartnerMoodEntry;
     SharedMoodArtifact? latestPartnerMoodArtifact;
+    final Map<String, ({CachedEventEntry entry, SharedCountdown? countdown})>
+    countdownLog =
+        <String, ({CachedEventEntry entry, SharedCountdown? countdown})>{};
 
     for (final CachedEventEntry entry in events) {
       if (entry.seq != null && entry.seq! > maxSeq) {
@@ -167,6 +181,25 @@ class SceneStateMapper {
             latestPartnerMoodArtifact = parsedMood;
           }
         }
+      } else if (entry.payload.eventType == 'countdown_upsert') {
+        final SharedCountdown? parsed = _parseCountdownUpsert(entry);
+        if (parsed == null) {
+          continue;
+        }
+        final existing = countdownLog[parsed.countdownId];
+        if (existing == null || _isNewerEntry(entry, existing.entry)) {
+          countdownLog[parsed.countdownId] = (entry: entry, countdown: parsed);
+        }
+      } else if (entry.payload.eventType == 'countdown_delete') {
+        final Object? rawId = entry.payload.body['countdownId'];
+        if (rawId is! String || rawId.trim().isEmpty) {
+          continue;
+        }
+        final String countdownId = rawId.trim();
+        final existing = countdownLog[countdownId];
+        if (existing == null || _isNewerEntry(entry, existing.entry)) {
+          countdownLog[countdownId] = (entry: entry, countdown: null);
+        }
       }
     }
 
@@ -207,6 +240,45 @@ class SceneStateMapper {
       todayMoods[key] = latestPartnerMoodArtifact;
     }
 
+    final List<SharedCountdown> allCountdowns =
+        countdownLog.values
+            .where((e) => e.countdown != null)
+            .map((e) => e.countdown!)
+            .toList(growable: false)
+          ..sort((SharedCountdown a, SharedCountdown b) {
+            final int cmp = a.targetAtUtc.compareTo(b.targetAtUtc);
+            return cmp != 0 ? cmp : a.countdownId.compareTo(b.countdownId);
+          });
+
+    final List<SharedCountdown> celebratory =
+        allCountdowns
+            .where((SharedCountdown c) => c.isCelebratory(resolvedNowUtc))
+            .toList(growable: false)
+          ..sort(
+            (SharedCountdown a, SharedCountdown b) =>
+                b.targetAtUtc.compareTo(a.targetAtUtc),
+          );
+    final List<SharedCountdown> upcoming = allCountdowns
+        .where((SharedCountdown c) => c.isUpcoming(resolvedNowUtc))
+        .toList(growable: false);
+    final List<SharedCountdown> past =
+        allCountdowns
+            .where((SharedCountdown c) => c.isPast(resolvedNowUtc))
+            .toList(growable: false)
+          ..sort(
+            (SharedCountdown a, SharedCountdown b) =>
+                b.targetAtUtc.compareTo(a.targetAtUtc),
+          );
+
+    final SharedCountdown? homeCountdown = celebratory.isNotEmpty
+        ? celebratory.first
+        : (upcoming.isNotEmpty ? upcoming.first : null);
+    final bool homeCountdownCelebratory = celebratory.isNotEmpty;
+    final List<SharedCountdown> activeUpcomingForList = <SharedCountdown>[
+      ...celebratory,
+      ...upcoming,
+    ];
+
     final Object? rawNote = latestThought?.payload.body['note'];
     final CoupleRoomSnapshot sharedSnapshot = CoupleRoomSnapshot(
       coupleId: coupleId,
@@ -222,6 +294,7 @@ class SceneStateMapper {
               authorMemberSlot: latestThought.payload.authorMemberSlot,
             ),
       todayMoods: Map<String, SharedMoodArtifact>.unmodifiable(todayMoods),
+      countdowns: List<SharedCountdown>.unmodifiable(allCountdowns),
     );
 
     return SceneStateSnapshot(
@@ -236,6 +309,13 @@ class SceneStateMapper {
       fromPartner: fromPartner,
       myTodayMood: latestMyMoodArtifact,
       partnerTodayMood: latestPartnerMoodArtifact,
+      countdowns: List<SharedCountdown>.unmodifiable(allCountdowns),
+      homeCountdown: homeCountdown,
+      homeCountdownCelebratory: homeCountdownCelebratory,
+      upcomingCountdowns: List<SharedCountdown>.unmodifiable(
+        activeUpcomingForList,
+      ),
+      pastCountdowns: List<SharedCountdown>.unmodifiable(past),
     );
   }
 
@@ -296,6 +376,87 @@ class SceneStateMapper {
       presetKey: presetKey,
       emoji: emoji,
       customLabel: customLabel,
+    );
+  }
+
+  static SharedCountdown? _parseCountdownUpsert(CachedEventEntry entry) {
+    final Map<String, Object?> body = entry.payload.body;
+    final Object? rawId = body['countdownId'];
+    final Object? rawTitle = body['title'];
+    final Object? rawTarget = body['targetAtUtc'];
+    if (rawId is! String ||
+        rawId.trim().isEmpty ||
+        rawTitle is! String ||
+        rawTarget is! String) {
+      return null;
+    }
+    final String title = SharedCountdown.clampTitle(rawTitle);
+    if (title.isEmpty) {
+      return null;
+    }
+    final DateTime? targetAt = DateTime.tryParse(rawTarget)?.toUtc();
+    if (targetAt == null) {
+      return null;
+    }
+    final Object? rawEmoji = body['emoji'];
+    final String emoji =
+        (rawEmoji is String
+            ? MoodEmojiUtils.extractSingleEmoji(rawEmoji.trim())
+            : null) ??
+        SharedCountdown.defaultEmoji;
+    final String? location = SharedCountdown.clampLocation(
+      body['location'] as String?,
+    );
+
+    EncryptedBlobRef? coverBlob;
+    final Object? rawBlob = body['coverBlob'];
+    if (rawBlob is Map) {
+      try {
+        coverBlob = EncryptedBlobRef.fromJson(
+          Map<String, Object?>.from(rawBlob),
+        );
+      } catch (_) {
+        coverBlob = null;
+      }
+    }
+
+    final List<CountdownTodoItem> todos = <CountdownTodoItem>[];
+    final Object? rawTodos = body['todos'];
+    if (rawTodos is List) {
+      for (final Object? item in rawTodos) {
+        if (item is Map) {
+          try {
+            final CountdownTodoItem parsed = CountdownTodoItem.fromJson(
+              Map<String, Object?>.from(item),
+            );
+            if (parsed.id.isNotEmpty && parsed.text.isNotEmpty) {
+              todos.add(parsed);
+            }
+          } catch (_) {
+            // Skip malformed todo items defensively (`PD-19`).
+          }
+        }
+      }
+    }
+
+    final DateTime updatedAt =
+        (body['updatedAtUtc'] is String
+            ? DateTime.tryParse(body['updatedAtUtc']! as String)?.toUtc()
+            : null) ??
+        entry.payload.createdAtClient.toUtc();
+
+    return SharedCountdown(
+      countdownId: rawId.trim(),
+      title: title,
+      emoji: emoji,
+      location: location,
+      targetAtUtc: targetAt,
+      coverBlob: coverBlob,
+      todos: List<CountdownTodoItem>.unmodifiable(todos),
+      updatedAtUtc: updatedAt,
+      authorDeviceId: entry.payload.authorDeviceId,
+      authorMemberSlot: entry.payload.authorMemberSlot,
+      seq: entry.seq,
     );
   }
 

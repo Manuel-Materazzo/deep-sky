@@ -1,18 +1,22 @@
 import 'dart:async';
-import 'dart:io' show Platform, SocketException;
+import 'dart:io' show Directory, Platform, SocketException;
 
 import 'package:cryptography/cryptography.dart';
 import 'package:deep_sky/data/apk_update_service.dart';
+import 'package:deep_sky/data/blob_api_client.dart';
 import 'package:deep_sky/data/content_pack_service.dart';
 import 'package:deep_sky/data/couple_api_client.dart';
+import 'package:deep_sky/data/encrypted_blob_service.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/pairing_and_sync_repository.dart';
 import 'package:deep_sky/data/push_api_client.dart';
 import 'package:deep_sky/data/scene_manifest_parser.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/content/content_pack_models.dart';
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/mood/mood_emoji_utils.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/domain/pairing/invite_link_codec.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
@@ -128,6 +132,16 @@ class DeepSkyController extends ChangeNotifier {
       _hasCustomNativeBridge || (!kIsWeb && Platform.isAndroid);
   final SceneManifestParser _manifestParser;
   final SceneStateMapper _sceneStateMapper;
+  EncryptedBlobService? _blobService;
+  String? _blobServiceServerUrl;
+  final Map<String, Uint8List> _countdownCoverBytesCache =
+      <String, Uint8List>{};
+  String? _lastSyncedRemindersSignature;
+  final Set<String> _firedDesktopReminderIds = <String>{};
+  int? _lastDesktopNotifiedPartnerSeq;
+
+  DateTime get currentNowUtc => _clockUtc();
+  DateTime get currentNowLocal => _clockLocal();
   final Future<String> Function(String path) _loadAssetString;
   final Future<PlatformCapabilities> Function()? _loadCapabilitiesOverride;
   final int? _clientVersionCodeOverride;
@@ -587,19 +601,127 @@ class DeepSkyController extends ChangeNotifier {
       nowUtc: _clockUtc(),
       nowLocal: _clockLocal(),
     );
+    _reconcileCountdownReminders();
   }
 
-  /// Recomputes the local sky band and today's mood state across midnight or
-  /// timezone changes (`S2-CTR-02`, `S2-APP-03`, `S4-APP-01`).
+  void _reconcileCountdownReminders() {
+    if (identity == null || isDeviceRevoked) {
+      if (isDeviceRevoked && _lastSyncedRemindersSignature != '__cleared__') {
+        _lastSyncedRemindersSignature = '__cleared__';
+        if (_canQueryNativeChannels) {
+          unawaited(_nativeBridge.clearCountdownReminders());
+        }
+        unawaited(_blobService?.clearLocalCache() ?? Future<void>.value());
+        _countdownCoverBytesCache.clear();
+      }
+      return;
+    }
+    final List<CountdownReminderSpec> specs = buildCountdownReminders(
+      sceneState.countdowns,
+      nowUtc: _clockUtc(),
+    );
+    final String signature = specs
+        .map((CountdownReminderSpec s) => '${s.id}@${s.triggerAtEpochMs}')
+        .join(',');
+    if (signature == _lastSyncedRemindersSignature) {
+      return;
+    }
+    _lastSyncedRemindersSignature = signature;
+    if (_canQueryNativeChannels) {
+      unawaited(_nativeBridge.syncCountdownReminders(specs));
+    }
+  }
+
+  /// Recomputes the local sky band, today's mood state, and active Countdown
+  /// ticker across minutes, midnight, or timezone changes (`S2-CTR-02`, `S4-APP-01`, `S5-APP-01`).
   void refreshLocalSkyPeriod() {
     final SkyPeriod prevPeriod = sceneState.skyPeriod;
     final prevMyMood = sceneState.myTodayMood;
     final prevPartnerMood = sceneState.partnerTodayMood;
+    final SharedCountdown? prevHomeCountdown = sceneState.homeCountdown;
+    final bool prevCelebratory = sceneState.homeCountdownCelebratory;
     _recomputeSceneState();
+    _checkWindowsLocalRemindersAndSync();
     if (sceneState.skyPeriod != prevPeriod ||
         sceneState.myTodayMood != prevMyMood ||
-        sceneState.partnerTodayMood != prevPartnerMood) {
+        sceneState.partnerTodayMood != prevPartnerMood ||
+        sceneState.homeCountdown != prevHomeCountdown ||
+        sceneState.homeCountdownCelebratory != prevCelebratory ||
+        sceneState.homeCountdown != null) {
       notifyListeners();
+    }
+  }
+
+  void _checkWindowsLocalRemindersAndSync() {
+    if (kIsWeb || !Platform.isWindows || identity == null || isDeviceRevoked) {
+      return;
+    }
+    if (localSceneViewState.isQuietHoursActiveAt(_clockLocal())) {
+      return;
+    }
+    final DateTime nowUtc = _clockUtc();
+    final int nowMs = nowUtc.millisecondsSinceEpoch;
+    final DeepSkyStrings s = DeepSkyStrings(languageCode);
+    for (final SharedCountdown c in sceneState.countdowns) {
+      final int dayBeforeMs = c.targetAtUtc
+          .subtract(const Duration(hours: 24))
+          .millisecondsSinceEpoch;
+      final int eventMs = c.targetAtUtc.millisecondsSinceEpoch;
+      final String dayId = '${c.countdownId}:day_before';
+      final String eventId = '${c.countdownId}:event_time';
+      if (nowMs >= dayBeforeMs &&
+          nowMs - dayBeforeMs <= 120000 &&
+          _firedDesktopReminderIds.add(dayId)) {
+        unawaited(
+          _nativeBridge.showLocalNotification(
+            title: s.appTitle,
+            body: s.countdownReminderDayBefore,
+          ),
+        );
+      }
+      if (nowMs >= eventMs &&
+          nowMs - eventMs <= 120000 &&
+          _firedDesktopReminderIds.add(eventId)) {
+        unawaited(
+          _nativeBridge.showLocalNotification(
+            title: s.appTitle,
+            body: s.countdownReminderEventTime,
+          ),
+        );
+      }
+    }
+    // Check for newly synced partner events on Windows while running.
+    if (events.isNotEmpty) {
+      int latestPartnerSeq = _lastDesktopNotifiedPartnerSeq ?? 0;
+      CachedEventEntry? newestPartnerEvent;
+      for (final CachedEventEntry entry in events) {
+        final int seq = entry.seq ?? 0;
+        if (seq <= latestPartnerSeq) continue;
+        final bool isMine = SceneStateMapper.isEntryAuthoredByLocalUser(
+          entry: entry,
+          localDeviceId: identity?.deviceId,
+          localMemberSlot: identity?.memberSlot,
+          deviceSlots: deviceMemberSlots,
+        );
+        if (!isMine &&
+            (entry.payload.eventType == 'thinking_of_you' ||
+                entry.payload.eventType == 'mood_of_the_day' ||
+                entry.payload.eventType == 'countdown_upsert')) {
+          latestPartnerSeq = seq;
+          newestPartnerEvent = entry;
+        }
+      }
+      if (_lastDesktopNotifiedPartnerSeq != null &&
+          newestPartnerEvent != null) {
+        final String body =
+            newestPartnerEvent.payload.eventType == 'thinking_of_you'
+            ? s.windowsNotifThinkingOfYou
+            : s.windowsNotifNewMoment;
+        unawaited(
+          _nativeBridge.showLocalNotification(title: s.appTitle, body: body),
+        );
+      }
+      _lastDesktopNotifiedPartnerSeq = latestPartnerSeq;
     }
   }
 
@@ -1688,6 +1810,239 @@ class DeepSkyController extends ChangeNotifier {
     }
   });
 
+  EncryptedBlobService _getBlobService(String serverUrl) {
+    if (_blobService != null && _blobServiceServerUrl == serverUrl) {
+      return _blobService!;
+    }
+    final BlobApiClient blobClient = BlobApiClient(
+      baseUrl: serverUrl,
+      httpClient: _httpClient,
+      crypto: _crypto,
+      clientVersionCode: _clientVersionCodeOverride ?? capabilities.versionCode,
+      protocolVersion: protocolVersion,
+    );
+    _blobService = EncryptedBlobService(
+      apiClient: blobClient,
+      crypto: _crypto,
+      cacheDirResolver: () async {
+        final String? dirPath = await _nativeBridge.getBlobCacheRootDir();
+        if (dirPath == null || dirPath.isEmpty) {
+          return null;
+        }
+        return Directory(dirPath);
+      },
+    );
+    _blobServiceServerUrl = serverUrl;
+    return _blobService!;
+  }
+
+  /// Launches the native Android Photo Picker / desktop file picker and returns
+  /// EXIF-stripped 16:9 JPEG bytes, or `null` if cancelled (`S5-AND-01`, `S-05`).
+  Future<Uint8List?> pickCountdownCoverPhoto() =>
+      _nativeBridge.pickCountdownCoverPhoto();
+
+  /// Returns cached cover bytes synchronously if already decrypted.
+  Uint8List? peekCountdownCoverBytes(EncryptedBlobRef? ref) {
+    if (ref == null) {
+      return null;
+    }
+    return _countdownCoverBytesCache[ref.blobId];
+  }
+
+  /// Downloads (if needed) and decrypts a countdown cover photo (`S5-APP-01`, `ADR-0014`).
+  Future<Uint8List?> loadCountdownCoverBytes(EncryptedBlobRef ref) async {
+    final Uint8List? cached = _countdownCoverBytesCache[ref.blobId];
+    if (cached != null) {
+      return cached;
+    }
+    final LocalDeviceIdentity? current = identity;
+    if (current == null) {
+      return null;
+    }
+    try {
+      final Uint8List bytes = await _getBlobService(current.serverUrl)
+          .loadDecryptedBlob(identity: current, ref: ref);
+      _countdownCoverBytesCache[ref.blobId] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Creates or updates a shared Countdown (`F-06`, `S5-APP-01`, `ADR-0014`).
+  ///
+  /// When [notifyPartner] is `true` (create or metadata edit), sends `wakeupHint: 'wakeup.new_moment'`.
+  /// When `false` (todo-only toggle), sends `wakeupHint: 'none'` (`P-02`).
+  Future<void> upsertCountdown({
+    String? existingCountdownId,
+    required String title,
+    required String emoji,
+    String? location,
+    required DateTime targetAtUtc,
+    EncryptedBlobRef? existingCoverBlob,
+    Uint8List? newCoverPhotoBytes,
+    bool removeCoverPhoto = false,
+    List<CountdownTodoItem> todos = const <CountdownTodoItem>[],
+    bool notifyPartner = true,
+  }) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null || !current.recoverySavedConfirmed) {
+      throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+    }
+    if (isOffline) {
+      throw StateError('Modalità offline attiva: sola lettura.');
+    }
+    if (isDeviceRevoked) {
+      throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+    }
+
+    final String cleanTitle = SharedCountdown.clampTitle(title);
+    if (cleanTitle.isEmpty) {
+      throw _CalmUserException(
+        DeepSkyStrings(languageCode).countdownTitleRequiredError,
+      );
+    }
+    final String cleanEmoji =
+        MoodEmojiUtils.extractSingleEmoji(emoji.trim()) ??
+        SharedCountdown.defaultEmoji;
+    final String? cleanLocation = SharedCountdown.clampLocation(location);
+
+    final String countdownId =
+        (existingCountdownId != null && existingCountdownId.trim().isNotEmpty)
+        ? existingCountdownId.trim()
+        : _crypto.generateUuidV4();
+
+    EncryptedBlobRef? resolvedBlob = removeCoverPhoto
+        ? null
+        : existingCoverBlob;
+    String? blobIdToDeleteAfterUpsert;
+
+    if (newCoverPhotoBytes != null && newCoverPhotoBytes.isNotEmpty) {
+      final EncryptedBlobRef uploaded = await _getBlobService(current.serverUrl)
+          .uploadEncryptedBlob(
+            identity: current,
+            plaintext: newCoverPhotoBytes,
+            mimeType: 'image/jpeg',
+          );
+      _countdownCoverBytesCache[uploaded.blobId] = newCoverPhotoBytes;
+      if (existingCoverBlob != null &&
+          existingCoverBlob.blobId != uploaded.blobId) {
+        blobIdToDeleteAfterUpsert = existingCoverBlob.blobId;
+      }
+      resolvedBlob = uploaded;
+    } else if (removeCoverPhoto && existingCoverBlob != null) {
+      blobIdToDeleteAfterUpsert = existingCoverBlob.blobId;
+    }
+
+    final DateTime nowUtc = _clockUtc();
+    final List<CountdownTodoItem> sanitizedTodos = todos
+        .map(
+          (CountdownTodoItem t) => t.copyWith(
+            id: t.id.trim().isEmpty ? _crypto.generateUuidV4() : t.id.trim(),
+            text: CountdownTodoItem.clampText(t.text),
+          ),
+        )
+        .where((CountdownTodoItem t) => t.text.isNotEmpty)
+        .toList(growable: false);
+
+    final SharedCountdown draft = SharedCountdown(
+      countdownId: countdownId,
+      title: cleanTitle,
+      emoji: cleanEmoji,
+      location: cleanLocation,
+      targetAtUtc: targetAtUtc.toUtc(),
+      coverBlob: resolvedBlob,
+      todos: sanitizedTodos,
+      updatedAtUtc: nowUtc,
+      authorDeviceId: current.deviceId,
+      authorMemberSlot: current.memberSlot,
+    );
+
+    await _repository.sendEncryptedEvent(
+      eventType: 'countdown_upsert',
+      body: draft.toEventBodyJson(),
+      wakeupHint: notifyPartner ? 'wakeup.new_moment' : 'none',
+      createdAtClient: nowUtc,
+    );
+
+    if (blobIdToDeleteAfterUpsert != null) {
+      try {
+        await _getBlobService(current.serverUrl)
+            .deleteBlob(identity: current, blobId: blobIdToDeleteAfterUpsert);
+        _countdownCoverBytesCache.remove(blobIdToDeleteAfterUpsert);
+      } catch (_) {
+        // Best-effort cleanup of replaced cover photo.
+      }
+    }
+
+    await _refreshPairedState();
+    try {
+      unawaited(HapticFeedback.selectionClick().catchError((_) {}));
+    } catch (_) {}
+  });
+
+  /// Toggles a single todo item inside [countdown] without sending a noisy push (`P-02`).
+  Future<void> toggleCountdownTodo({
+    required SharedCountdown countdown,
+    required String todoId,
+  }) async {
+    final DateTime nowUtc = _clockUtc();
+    final List<CountdownTodoItem> updatedTodos = countdown.todos
+        .map(
+          (CountdownTodoItem item) => item.id == todoId
+              ? item.copyWith(done: !item.done, updatedAtUtc: nowUtc)
+              : item,
+        )
+        .toList(growable: false);
+    await upsertCountdown(
+      existingCountdownId: countdown.countdownId,
+      title: countdown.title,
+      emoji: countdown.emoji,
+      location: countdown.location,
+      targetAtUtc: countdown.targetAtUtc,
+      existingCoverBlob: countdown.coverBlob,
+      todos: updatedTodos,
+      notifyPartner: false,
+    );
+  }
+
+  /// Deletes [countdown] via a `countdown_delete` event (`wakeupHint: 'none'`)
+  /// and cleans up any associated E2EE cover blob (`S5-APP-01`, `ADR-0014`).
+  Future<void> deleteCountdown(
+    SharedCountdown countdown,
+  ) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null || !current.recoverySavedConfirmed) {
+      throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+    }
+    if (isOffline) {
+      throw StateError('Modalità offline attiva: sola lettura.');
+    }
+    if (isDeviceRevoked) {
+      throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+    }
+    final DateTime nowUtc = _clockUtc();
+    await _repository.sendEncryptedEvent(
+      eventType: 'countdown_delete',
+      body: <String, Object?>{
+        'countdownId': countdown.countdownId,
+        'deletedAtUtc': nowUtc.toIso8601String(),
+      },
+      wakeupHint: 'none',
+      createdAtClient: nowUtc,
+    );
+    if (countdown.coverBlob != null) {
+      try {
+        await _getBlobService(current.serverUrl)
+            .deleteBlob(identity: current, blobId: countdown.coverBlob!.blobId);
+        _countdownCoverBytesCache.remove(countdown.coverBlob!.blobId);
+      } catch (_) {
+        // Best-effort blob deletion.
+      }
+    }
+    await _refreshPairedState();
+  });
+
   Future<void> refreshSync() => _runGuarded(() async {
     await _refreshPairedState();
   });
@@ -1733,6 +2088,12 @@ class DeepSkyController extends ChangeNotifier {
     try {
       await _nativeBridge.clearRuntimePushConfig();
     } catch (_) {}
+    try {
+      await _nativeBridge.clearCountdownReminders();
+    } catch (_) {}
+    try {
+      await _blobService?.clearLocalCache();
+    } catch (_) {}
     await _repository.unlinkCurrentDevice(localOnly: skipRemote);
     _resetToUnpairedState();
     statusNotice = DeepSkyStrings(languageCode).localResetDoneNotice;
@@ -1750,6 +2111,12 @@ class DeepSkyController extends ChangeNotifier {
     try {
       await _nativeBridge.clearRuntimePushConfig();
     } catch (_) {}
+    try {
+      await _nativeBridge.clearCountdownReminders();
+    } catch (_) {}
+    try {
+      await _blobService?.clearLocalCache();
+    } catch (_) {}
     await _repository.unpairCouple();
     _resetToUnpairedState();
   });
@@ -1758,6 +2125,10 @@ class DeepSkyController extends ChangeNotifier {
     identity = null;
     events = const <CachedEventEntry>[];
     devices = const <DeviceSummary>[];
+    _countdownCoverBytesCache.clear();
+    _lastSyncedRemindersSignature = null;
+    _firedDesktopReminderIds.clear();
+    _lastDesktopNotifiedPartnerSeq = null;
     _suppressedAutoPollToken = null;
     activeInvite = null;
     activeInviteStatus = null;

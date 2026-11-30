@@ -1,14 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:deep_sky/data/couple_api_client.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/screens/settings_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/countdown_editor_sheet.dart';
+import 'package:deep_sky/presentation/widgets/countdown_home_card.dart';
+import 'package:deep_sky/presentation/widgets/countdown_list_sheet.dart';
 import 'package:deep_sky/presentation/widgets/invite_verification_section.dart';
 import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
 import 'package:deep_sky/presentation/widgets/thought_composer_sheet.dart';
@@ -403,13 +408,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
           final double sceneWidth = isWalllessHome
               ? math.max(viewportW, math.min(viewportW * 1.18, 480.0))
               : math.max(0.0, viewportW - 32);
-          final double baseSceneH = manifest == null
-              ? 0.0
-              : sceneWidth / manifest.numericAspectRatio;
-          // Ensure the continuous parquet floor fills the rest of the viewport cleanly.
-          final double extraFloorH = isWalllessHome
-              ? math.max(96.0, viewportH - baseSceneH - 132.0)
-              : 0.0;
+          // Short floor transition out of HybridSceneCanvas; the continuous parquet floor
+          // container below holds the S3-5 Countdown card (`S5-D01`, `V-09`).
+          final double extraFloorH = isWalllessHome ? 16.0 : 0.0;
 
           return RefreshIndicator(
             onRefresh: c.refreshSync,
@@ -515,6 +516,41 @@ class _HomeShellPageState extends State<HomeShellPage> {
                                 _handleSceneSlotTap(slot, c, canWrite),
                           ),
                         ),
+                    // Continuous floor area holding the S3-5 Countdown card (`F-06`, `S5-D01`).
+                    Container(
+                      color: isWalllessHome ? tokens.floorParquetBase : null,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                      child: Semantics(
+                        sortKey: const OrdinalSortKey(2),
+                        child: CountdownHomeCard(
+                          countdown: c.sceneState.homeCountdown,
+                          isCelebratory: c.sceneState.homeCountdownCelebratory,
+                          totalCountdowns: c.sceneState.countdowns.length,
+                          nowUtc: c.currentNowUtc,
+                          canWrite: canWrite,
+                          strings: s,
+                          onTapEmpty: () => _openCountdownEditor(
+                            c: c,
+                            s: s,
+                            canWrite: canWrite,
+                          ),
+                          onTapActive: (SharedCountdown item) =>
+                              _openCountdownEditor(
+                                c: c,
+                                s: s,
+                                canWrite: canWrite,
+                                existing: item,
+                              ),
+                          onTapAll: () => _openCountdownList(
+                            c: c,
+                            s: s,
+                            canWrite: canWrite,
+                          ),
+                          loadCoverBytes: c.loadCountdownCoverBytes,
+                          peekCoverBytes: c.peekCountdownCoverBytes,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -522,6 +558,75 @@ class _HomeShellPageState extends State<HomeShellPage> {
           );
         },
       ),
+    );
+  }
+
+  void _openCountdownEditor({
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required bool canWrite,
+    SharedCountdown? existing,
+  }) {
+    showCountdownEditorSheet(
+      context: context,
+      initialCountdown: existing,
+      nowLocal: c.currentNowLocal,
+      canWrite: canWrite,
+      strings: s,
+      onPickCoverPhoto: c.pickCountdownCoverPhoto,
+      onLoadCoverBytes: c.loadCountdownCoverBytes,
+      peekCoverBytes: c.peekCountdownCoverBytes,
+      onSave:
+          ({
+            String? existingCountdownId,
+            required String title,
+            required String emoji,
+            String? location,
+            required DateTime targetAtUtc,
+            EncryptedBlobRef? existingCoverBlob,
+            Uint8List? newCoverPhotoBytes,
+            bool removeCoverPhoto = false,
+            required List<CountdownTodoItem> todos,
+            required bool notifyPartner,
+          }) async {
+            await c.upsertCountdown(
+              existingCountdownId: existingCountdownId,
+              title: title,
+              emoji: emoji,
+              location: location,
+              targetAtUtc: targetAtUtc,
+              existingCoverBlob: existingCoverBlob,
+              newCoverPhotoBytes: newCoverPhotoBytes,
+              removeCoverPhoto: removeCoverPhoto,
+              todos: todos,
+              notifyPartner: notifyPartner,
+            );
+            return c.errorNotice == null;
+          },
+      onDelete: existing == null
+          ? null
+          : (SharedCountdown target) async {
+              await c.deleteCountdown(target);
+              return c.errorNotice == null;
+            },
+    );
+  }
+
+  void _openCountdownList({
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required bool canWrite,
+  }) {
+    showCountdownListSheet(
+      context: context,
+      upcomingCountdowns: c.sceneState.upcomingCountdowns,
+      pastCountdowns: c.sceneState.pastCountdowns,
+      nowUtc: c.currentNowUtc,
+      canWrite: canWrite,
+      strings: s,
+      onCreateNew: () => _openCountdownEditor(c: c, s: s, canWrite: canWrite),
+      onSelectCountdown: (SharedCountdown item) =>
+          _openCountdownEditor(c: c, s: s, canWrite: canWrite, existing: item),
     );
   }
 

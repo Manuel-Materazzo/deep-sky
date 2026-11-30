@@ -932,4 +932,190 @@ class DeepSkyStrings {
   String get moodBarSemanticsLabel => isIt
       ? 'Stato d\'animo di oggi, tocca per condividere o aggiornare come ti senti'
       : 'Mood of the day, tap to share or update how you feel';
+
+  // S3-5 Countdown (`F-06`, `SL-04`, `S5-D01`, `S5-D02`, `S5-D03`, `S5-D04`)
+  String get countdownEmptyTitle =>
+      isIt ? 'Prossimo momento insieme' : 'Next moment together';
+
+  String get countdownEmptySubtitle => isIt
+      ? 'Contiamo i giorni fino al prossimo abbraccio.'
+      : 'Let\'s count the days until our next embrace.';
+
+  String get countdownEmptySemanticsLabel => isIt
+      ? 'Nessun countdown attivo. Tocca per creare un nuovo momento insieme.'
+      : 'No active countdown. Tap to create a new moment together.';
+
+  String get countdownNextReunionBadge =>
+      isIt ? 'Prossimo riabbraccio' : 'Next moment';
+
+  String get countdownCelebratoryBadge =>
+      isIt ? 'È il momento! ✨' : 'It\'s time! ✨';
+
+  String get countdownAllButton => isIt ? 'Tutti' : 'All';
+
+  String get countdownSheetNewTitle =>
+      isIt ? 'Nuovo momento insieme' : 'New moment together';
+
+  String get countdownSheetEditTitle =>
+      isIt ? 'Modifica momento' : 'Edit moment';
+
+  String get countdownSymbolTitleLabel =>
+      isIt ? 'SIMBOLO & TITOLO' : 'SYMBOL & TITLE';
+
+  String get countdownTitleHint => isIt
+      ? 'Es. Weekend al lago, Il nostro anniversario...'
+      : 'E.g. Weekend by the lake, Our anniversary...';
+
+  String get countdownTitleRequiredError => isIt
+      ? 'Inserisci un titolo per il vostro momento.'
+      : 'Enter a title for your moment.';
+
+  String get countdownEmojiTooltip => isIt ? 'Scegli simbolo' : 'Choose symbol';
+
+  String get countdownLocationLabel =>
+      isIt ? 'DESTINAZIONE O LUOGO' : 'DESTINATION OR PLACE';
+
+  String get countdownOptionalTag => isIt ? '(facoltativo)' : '(optional)';
+
+  String get countdownLocationHint => isIt
+      ? 'Es. La nostra casetta, Binario 4...'
+      : 'E.g. Our little home, Platform 4...';
+
+  String get countdownDateTimeLabel =>
+      isIt ? 'DATA & ORA D\'INCONTRO' : 'DATE & TIME';
+
+  String get countdownDayLabel => isIt ? 'Giorno' : 'Day';
+
+  String get countdownTimeLabel => isIt ? 'Orario' : 'Time';
+
+  String get countdownCoverLabel => isIt ? 'IMMAGINE RICORDO' : 'MEMORY PHOTO';
+
+  String get countdownCoverAspectHint => isIt ? 'Formato 16:9' : '16:9 format';
+
+  String get countdownPickPhoto => isIt ? 'Scegli foto' : 'Choose photo';
+
+  String get countdownChangePhoto => isIt ? 'Cambia foto' : 'Change photo';
+
+  String get countdownRemovePhoto => isIt ? 'Rimuovi' : 'Remove';
+
+  String get countdownCoverEmptyHint => isIt
+      ? 'Aggiungi una foto ricordo (facoltativa)'
+      : 'Add a memory photo (optional)';
+
+  String get countdownTodosLabel =>
+      isIt ? 'COSE DA FARE INSIEME' : 'THINGS TO DO TOGETHER';
+
+  String countdownTodosCompletedPill(int done, int total) =>
+      isIt ? '$done/$total completate' : '$done/$total done';
+
+  String get countdownTodoAddHint => isIt
+      ? 'Aggiungi un impegno o desiderio...'
+      : 'Add a plan or little wish...';
+
+  String get countdownCreateCta =>
+      isIt ? 'Crea Countdown ✨' : 'Create Countdown ✨';
+
+  String get countdownSaveCta => isIt ? 'Salva modifiche ✨' : 'Save changes ✨';
+
+  String get countdownSavedFeedback =>
+      isIt ? 'Momento custodito con amore' : 'Moment kept with love';
+
+  String get countdownDeleteAction =>
+      isIt ? 'Elimina questo momento' : 'Delete this moment';
+
+  String get countdownDeleteConfirmTitle =>
+      isIt ? 'Eliminare questo momento?' : 'Delete this moment?';
+
+  String get countdownDeleteConfirmBody => isIt
+      ? 'Il countdown e la sua lista saranno rimossi per entrambi.'
+      : 'This countdown and its checklist will be removed for both of you.';
+
+  String get countdownListTitle => isIt ? 'I vostri momenti' : 'Your moments';
+
+  String get countdownUpcomingSection => isIt ? 'In arrivo' : 'Upcoming';
+
+  String get countdownPastSection => isIt ? 'Momenti passati' : 'Past moments';
+
+  String get countdownNewMomentButton => isIt ? 'Nuovo momento' : 'New moment';
+
+  String get countdownNoUpcomingHint => isIt
+      ? 'Nessun momento in programma per ora.'
+      : 'No upcoming moments planned yet.';
+
+  String get countdownReminderDayBefore => isIt
+      ? 'Manca un giorno a un momento che aspettate.'
+      : 'One day left until a moment you\'re waiting for.';
+
+  String get countdownReminderEventTime => isIt
+      ? 'Il momento che aspettavate è arrivato ✨'
+      : 'The moment you\'ve been waiting for is here ✨';
+
+  String get windowsNotifThinkingOfYou => isIt
+      ? 'C\'è una luce accesa nella vostra casa.'
+      : 'A gentle light is on in your home.';
+
+  String get windowsNotifNewMoment => isIt
+      ? 'Qualcosa di nuovo è apparso sotto il vostro cielo.'
+      : 'Something new appeared under your sky.';
+
+  String get windowsNotifSettingsNote => isIt
+      ? 'Su Windows le notifiche locali arrivano mentre Deep Sky è aperto (anche ridotto a icona).'
+      : 'On Windows, local notifications arrive while Deep Sky is open (including when minimized).';
+
+  String formatCountdownRemaining(Duration remaining) {
+    if (remaining <= Duration.zero) {
+      return isIt ? 'Ora ✨' : 'Now ✨';
+    }
+    final int days = remaining.inDays;
+    final int hours = remaining.inHours % 24;
+    final int minutes = remaining.inMinutes % 60;
+    final String dUnit = isIt ? 'g' : 'd';
+    if (days > 0) {
+      return '$days$dUnit • ${hours}h • ${minutes}m';
+    }
+    if (hours > 0) {
+      return '${hours}h • ${minutes}m';
+    }
+    final int safeMin = minutes < 1 ? 1 : minutes;
+    return '${safeMin}m';
+  }
+
+  String formatCountdownDate(DateTime localDate) {
+    const List<String> monthsIt = <String>[
+      'Gen',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mag',
+      'Giu',
+      'Lug',
+      'Ago',
+      'Set',
+      'Ott',
+      'Nov',
+      'Dic',
+    ];
+    const List<String> monthsEn = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final String month = (isIt ? monthsIt : monthsEn)[localDate.month - 1];
+    return '${localDate.day} $month ${localDate.year}';
+  }
+
+  String formatCountdownTime(DateTime localDate) {
+    final String hh = localDate.hour.toString().padLeft(2, '0');
+    final String mm = localDate.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
 }

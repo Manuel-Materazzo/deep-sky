@@ -1,9 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:deep_sky/domain/push_models.dart';
 import 'package:deep_sky/domain/update/apk_update_models.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Dedicated Settings screen reachable from the single top-right header action (`S2-D05`, `S2-D09`).
@@ -430,6 +433,15 @@ class _SettingsPageState extends State<SettingsPage> {
                         icon: const Icon(Icons.settings_applications_outlined),
                         label: Text(s.settingsOpenNotificationSettingsButton),
                       ),
+                      if (!kIsWeb && Platform.isWindows) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.windowsNotifSettingsNote,
+                          key: const Key('windows-notif-settings-note'),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: tokens.mutedInk),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Container(
                         key: const Key('settings-quiet-hours-section'),

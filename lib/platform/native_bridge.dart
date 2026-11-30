@@ -1,3 +1,4 @@
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/push_models.dart';
 import 'package:deep_sky/domain/update/apk_update_models.dart';
@@ -431,6 +432,88 @@ class NativeBridge {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  /// Returns the app-private cache directory for decrypted E2EE blobs (`AD-06`, `G5-06`, `ADR-0014`).
+  Future<String?> getBlobCacheRootDir() async {
+    try {
+      final String? path = await _channel.invokeMethod<String>(
+        'getBlobCacheRootDir',
+      );
+      if (path == null || path.trim().isEmpty) {
+        return null;
+      }
+      return path.trim();
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Launches the native Android Photo Picker / desktop file picker and returns
+  /// an EXIF-stripped 16:9 JPEG byte buffer, or `null` if cancelled (`S5-AND-01`, `S-05`).
+  Future<Uint8List?> pickCountdownCoverPhoto() async {
+    try {
+      final Uint8List? bytes = await _channel.invokeMethod<Uint8List>(
+        'pickCountdownCoverPhoto',
+      );
+      if (bytes == null || bytes.isEmpty) {
+        return null;
+      }
+      return bytes;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Reconciles strictly on-device Countdown reminders (`S5-AND-01`, `S-01`, `S-02`).
+  Future<void> syncCountdownReminders(
+    List<CountdownReminderSpec> reminders,
+  ) async {
+    try {
+      await _channel.invokeMethod<void>(
+        'syncCountdownReminders',
+        <String, Object?>{
+          'reminders': reminders
+              .map((CountdownReminderSpec r) => r.toChannelMap())
+              .toList(growable: false),
+        },
+      );
+    } on MissingPluginException {
+      // Headless tests or desktop platforms without alarm scheduling.
+    } on PlatformException {
+      // Best-effort local reminder reconciliation.
+    }
+  }
+
+  /// Cancels all scheduled Countdown reminders (called on unpair / revocation, `S-03`).
+  Future<void> clearCountdownReminders() async {
+    try {
+      await _channel.invokeMethod<void>('clearCountdownReminders');
+    } on MissingPluginException {
+      // Headless tests / non-Android hosts.
+    } on PlatformException {
+      // Best-effort cleanup.
+    }
+  }
+
+  /// Displays a discreet local notification on desktop hosts (Windows, `S5-APP-02`, `S-02`).
+  Future<bool> showLocalNotification({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final bool? shown = await _channel.invokeMethod<bool>(
+        'showLocalNotification',
+        <String, Object?>{'title': title, 'body': body},
+      );
+      return shown ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 }

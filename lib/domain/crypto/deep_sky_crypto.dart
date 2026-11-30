@@ -632,6 +632,99 @@ class DeepSkyCrypto {
     return DecryptedEnvelopePayload.fromJson(decoded);
   }
 
+  /// Derives a 32-byte blob encryption subkey from [epochSecret] via HKDF-SHA256
+  /// (`ADR-0014`, `S5-APP-01`, `S-01`).
+  Future<Uint8List> deriveBlobKey({
+    required Uint8List epochSecret,
+    required int keyEpoch,
+  }) async {
+    _require32Bytes(epochSecret, 'epochSecret');
+    if (keyEpoch < 1) {
+      throw ArgumentError.value(keyEpoch, 'keyEpoch', 'Must be >= 1');
+    }
+    final SecretKeyData derived = await _hkdf.deriveKey(
+      secretKey: SecretKey(epochSecret),
+      nonce: const <int>[],
+      info: utf8.encode('deep-sky:blob:v1'),
+    );
+    return Uint8List.fromList(await derived.extractBytes());
+  }
+
+  /// Encrypts binary [plaintext] with XChaCha20-Poly1305 and authenticated AAD
+  /// `coupleId|blobId|keyEpoch` (`ADR-0014`, `S-01`).
+  Future<({Uint8List ciphertextWithTag, Uint8List nonce, String sha256Hex})>
+  encryptBlob({
+    required Uint8List plaintext,
+    required Uint8List epochSecret,
+    required String coupleId,
+    required String blobId,
+    required int keyEpoch,
+  }) async {
+    final Uint8List blobKey = await deriveBlobKey(
+      epochSecret: epochSecret,
+      keyEpoch: keyEpoch,
+    );
+    final List<int> aad = utf8.encode('$coupleId|$blobId|$keyEpoch');
+    final SecretBox box = await _aead.encrypt(
+      plaintext,
+      secretKey: SecretKey(blobKey),
+      aad: aad,
+    );
+    final Uint8List ciphertextWithTag = Uint8List.fromList(<int>[
+      ...box.cipherText,
+      ...box.mac.bytes,
+    ]);
+    final Hash digest = await _sha256.hash(ciphertextWithTag);
+    return (
+      ciphertextWithTag: ciphertextWithTag,
+      nonce: Uint8List.fromList(box.nonce),
+      sha256Hex: _toHex(digest.bytes),
+    );
+  }
+
+  /// Decrypts an authenticated binary blob and optionally verifies its ciphertext SHA-256
+  /// (`ADR-0014`, `S-01`).
+  Future<Uint8List> decryptBlob({
+    required Uint8List ciphertextWithTag,
+    required Uint8List nonce,
+    required Uint8List epochSecret,
+    required String coupleId,
+    required String blobId,
+    required int keyEpoch,
+    String? expectedSha256Hex,
+  }) async {
+    if (ciphertextWithTag.length <= 16) {
+      throw const FormatException('Encrypted blob ciphertext too short.');
+    }
+    if (nonce.length != 24) {
+      throw ArgumentError.value(nonce.length, 'nonce', 'Must be 24 bytes.');
+    }
+    if (expectedSha256Hex != null && expectedSha256Hex.isNotEmpty) {
+      final Hash digest = await _sha256.hash(ciphertextWithTag);
+      final String actualHex = _toHex(digest.bytes);
+      if (actualHex != expectedSha256Hex.toLowerCase()) {
+        throw const FormatException('Encrypted blob SHA-256 mismatch.');
+      }
+    }
+    final Uint8List blobKey = await deriveBlobKey(
+      epochSecret: epochSecret,
+      keyEpoch: keyEpoch,
+    );
+    final List<int> aad = utf8.encode('$coupleId|$blobId|$keyEpoch');
+    final int split = ciphertextWithTag.length - 16;
+    final SecretBox box = SecretBox(
+      ciphertextWithTag.sublist(0, split),
+      nonce: nonce,
+      mac: Mac(ciphertextWithTag.sublist(split)),
+    );
+    final List<int> clear = await _aead.decrypt(
+      box,
+      secretKey: SecretKey(blobKey),
+      aad: aad,
+    );
+    return Uint8List.fromList(clear);
+  }
+
   /// Signs an authenticated HTTP request using the device's Ed25519 keypair (`AD-02`).
   Future<String> signHttpRequest({
     required SimpleKeyPair deviceAuthKeyPair,

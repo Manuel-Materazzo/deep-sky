@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
@@ -11,6 +12,7 @@ import 'package:deep_sky/presentation/deep_sky_app.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/countdown_editor_sheet.dart';
 import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
 import 'package:deep_sky/scene/couple_room_snapshot.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
@@ -504,6 +506,144 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/mood_composer_light.png'),
       );
+    },
+  );
+
+  testWidgets(
+    'S3-5 Home with active Countdown and CountdownEditorSheet match dark & light golden snapshots',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final String v1ManifestRaw = File('content/packs/v1/manifest.json')
+          .readAsStringSync();
+      final DateTime nowUtc = DateTime.utc(2026, 11, 29, 20, 0);
+
+      final DeepSkyController controller = DeepSkyController(
+        keyStore: await _pairedGoldenStore(),
+        httpClient: _goldenHomeServer(),
+        loadAssetString: (_) async => v1ManifestRaw,
+        loadCapabilities: () async => _goldenCaps,
+        defaultServerUrl: 'https://couple.example.test',
+        enableSkyRefreshTimer: false,
+        clockUtc: () => nowUtc,
+        clockLocal: () => DateTime(2026, 11, 29, 21, 0),
+      );
+      controller.reduceMotion = true;
+
+      await tester.pumpWidget(DeepSkyApp(controller: controller));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pumpAndSettle();
+
+      controller.events = <CachedEventEntry>[
+        CachedEventEntry(
+          envelopeId: 'env-golden-countdown',
+          coupleId: 'couple-golden',
+          senderDeviceId: 'dev-me',
+          channel: EnvelopeChannel.event,
+          keyEpoch: 1,
+          seq: 1,
+          createdAtServer: nowUtc,
+          payload: DecryptedEnvelopePayload(
+            schemaVersion: 1,
+            eventType: 'countdown_upsert',
+            createdAtClient: nowUtc,
+            authorDeviceId: 'dev-me',
+            authorMemberSlot: 'A',
+            body: <String, Object?>{
+              'countdownId': 'cd-golden-1',
+              'title': 'Riabbraccio in stazione',
+              'emoji': '🚂',
+              'location': 'Stazione Centrale di Bologna',
+              'targetAtUtc': DateTime.utc(
+                2026,
+                12,
+                3,
+                10,
+                25,
+              ).toIso8601String(),
+              'todos': <Object?>[
+                <String, Object?>{
+                  'id': 't1',
+                  'text': 'Prendere i biglietti del treno',
+                  'done': true,
+                  'updatedAtUtc': nowUtc.toIso8601String(),
+                },
+                <String, Object?>{
+                  'id': 't2',
+                  'text': 'Scegliere la playlist per il viaggio',
+                  'done': false,
+                  'updatedAtUtc': nowUtc.toIso8601String(),
+                },
+              ],
+              'updatedAtUtc': nowUtc.toIso8601String(),
+            },
+          ),
+        ),
+      ];
+      controller.refreshLocalSkyPeriod();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(DeepSkyApp),
+        matchesGoldenFile('goldens/home_countdown_active_dark.png'),
+      );
+
+      final SharedCountdown sampleCountdown =
+          controller.sceneState.homeCountdown!;
+      for (final bool isDark in <bool>[true, false]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: isDark ? DeepSkyTheme.dark() : DeepSkyTheme.light(),
+            home: Scaffold(
+              backgroundColor: isDark
+                  ? DeepSkyTokens.dark.skyBackdrop
+                  : DeepSkyTokens.light.skyBackdrop,
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: CountdownEditorSheet(
+                  initialCountdown: sampleCountdown,
+                  nowLocal: DateTime(2026, 11, 29, 21, 0),
+                  canWrite: true,
+                  strings: const DeepSkyStrings('it'),
+                  onPickCoverPhoto: () async => null,
+                  onLoadCoverBytes: (_) async => null,
+                  onSave: ({
+                    String? existingCountdownId,
+                    required String title,
+                    required String emoji,
+                    String? location,
+                    required DateTime targetAtUtc,
+                    EncryptedBlobRef? existingCoverBlob,
+                    Uint8List? newCoverPhotoBytes,
+                    bool removeCoverPhoto = false,
+                    required List<CountdownTodoItem> todos,
+                    required bool notifyPartner,
+                  }) async => true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            isDark
+                ? 'goldens/countdown_editor_dark.png'
+                : 'goldens/countdown_editor_light.png',
+          ),
+        );
+      }
     },
   );
 }
