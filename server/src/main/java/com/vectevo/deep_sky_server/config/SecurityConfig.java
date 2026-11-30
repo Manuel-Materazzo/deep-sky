@@ -25,10 +25,11 @@ public class SecurityConfig {
 			DeviceAuthLookup deviceAuthLookup,
 			DeepSkyProperties deepSkyProperties,
 			PublicEndpointRateLimiter rateLimiter) throws Exception {
-		DeviceAuthFilter deviceAuthFilter = new DeviceAuthFilter(deviceAuthLookup);
+		long maxBlobBytes = deepSkyProperties.quotas().maxBlobBytes();
+		DeviceAuthFilter deviceAuthFilter = new DeviceAuthFilter(deviceAuthLookup, maxBlobBytes);
 		ClientCompatibilityFilter compatibilityFilter = new ClientCompatibilityFilter(deepSkyProperties);
 		PublicEndpointRateLimitFilter rateLimitFilter = new PublicEndpointRateLimitFilter(rateLimiter);
-		RequestBodySizeLimitFilter bodySizeLimitFilter = new RequestBodySizeLimitFilter();
+		RequestBodySizeLimitFilter bodySizeLimitFilter = new RequestBodySizeLimitFilter(maxBlobBytes);
 		return http
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -32,6 +32,16 @@ interface CoupleRepository extends JpaRepository<CoupleEntity, UUID> {
 			@Param("maxBytes") long maxBytes);
 
 	/**
+	 * Atomically releases storage bytes when an encrypted blob is deleted ({@code S5-SRV-01}, {@code ADR-0014}).
+	 */
+	@Modifying
+	@Query(
+			value = "UPDATE couples SET stored_bytes = GREATEST(0, stored_bytes - :delta) "
+					+ "WHERE id = :coupleId",
+			nativeQuery = true)
+	int releaseStorageBytes(@Param("coupleId") UUID coupleId, @Param("delta") long delta);
+
+	/**
 	 * Finds abandoned never-paired couples, including those whose only additional devices were
 	 * never-approved joiners later revoked by cleanup ({@code CA-17}, {@code AU-20}).
 	 */

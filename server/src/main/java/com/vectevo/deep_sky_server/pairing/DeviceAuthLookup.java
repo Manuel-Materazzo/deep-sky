@@ -75,4 +75,14 @@ public class DeviceAuthLookup implements DeviceMemberSlotLookup {
 	public boolean tryReserveStorageBytes(UUID coupleId, long deltaBytes, long maxCoupleStorageBytes) {
 		return coupleRepository.tryReserveStorageBytes(coupleId, deltaBytes, maxCoupleStorageBytes) == 1;
 	}
+
+	/**
+	 * Atomically releases {@code deltaBytes} back to the couple's storage quota ({@code S5-SRV-01}).
+	 */
+	@Transactional
+	public void releaseStorageBytes(UUID coupleId, long deltaBytes) {
+		if (deltaBytes > 0) {
+			coupleRepository.releaseStorageBytes(coupleId, deltaBytes);
+		}
+	}
 }
