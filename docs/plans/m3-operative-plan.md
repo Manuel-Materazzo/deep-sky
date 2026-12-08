@@ -1,6 +1,6 @@
 # M3 Operative Plan: Deep Sky
 
-**Version:** 0.9 (S3-5 non-author review `S5-SEC-01` passed after fixes `R35-01`..`R35-15`, see `../audits/s3-5-independent-review-2026-11-30.md`; awaiting two-phone physical test and `S5-REL-01`) · **Date:** November 30, 2026 · **Depends on:** Development Plan
+**Version:** 0.10 (`S3-5` non-author review `S5-SEC-01` passed; `S3-5b` planned in detail with `ADR-0015` approved 2026-12-08) · **Date:** December 8, 2026 · **Depends on:** Development Plan
 (ch. 6.4 and 6.5), M2 Operative Plan, Architecture Document v0.2
 
 **Audience:** sponsor (who oversees everything, PD-11) and executing agents.
@@ -77,7 +77,7 @@ signed APK and a field-testing period.
 | **S3-3** | Refined Thinking of you and notifications, plus automatic Home update check & banner                                                                | F-03, F-16, F-19 (auto-check & Home banner) | SL-02         |
 | **S3-4** | Mood of the day                                                                                                                                      | F-04                    | SL-03         |
 | **S3-5** | Countdown, with local notifications                                                                                                                  | F-06                    | SL-04         |
-| **S3-5b** | **Intermission — Android Widgets foundation (`F-13`)**: extensible Home Screen widget architecture + Countdown (and optional Mood) widget, lock-screen compatibility (`home_screen|keyguard`), and `S-02` privacy controls | F-13 (anticipated from M5) | — (emerged via PD-03) |
+| **S3-5b** | **Intermission — Android Widgets foundation (`F-13`)**: extensible Home Screen widget architecture + Countdown widget (`2×2`/`4×2`), `home_screen\|keyguard` lock-screen support, opt-in `FLAG_LOCK` lock-screen wallpaper composer, push-triggered headless E2EE refresh, and `S-02` privacy controls | F-13 (anticipated from M5) | — (emerged via PD-03) |
 | **S3-6** | Turn-based drawing (probably in two stages: 6a canvas and send, 6b over-drawing and messages) + Drawing widget on `S3-5b` foundation                 | F-05, F-15 (part), F-13 | SL-05         |
 | **S3-7** | Time capsule                                                                                                                                         | F-07                    | SL-06         |
 | **S3-8** | Core closure: offline, empty states and errors, full updates, repeated restore                                                                       | F-19, TC-07             | SL-07, SL-08  |
@@ -686,7 +686,7 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 **S4-QA-01 · Automated tests, goldens, and two-phone verification** — Role: QA · Ref.: `F-04`, `V-07`, `PD-19`, `ADR-0007` · Depends on: `S4-APP-01`, `S4-APP-02`
 
 - [x] Unit, widget, and golden tests (`../../test/presentation/s3_4_mood_of_the_day_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/golden/deep_sky_golden_test.dart`): preset selection, custom mood emoji + 12-char cap, same-day update, local midnight rollover, `memberSlot` attribution across phone replacement, Home Mood Bar (4 states), drifting emoji accent + `reduceMotion` static fallback, offline read-only gating, IT/EN, light/dark (`mood_composer_dark.png`, `mood_composer_light.png`, `home_mood_active_dark.png`), and 200% text scale
-- [ ] Two-phone physical test: setting and updating a mood syncs E2EE, delivers 1 discreet `wakeup.new_moment` push (silent during quiet hours), updates Home Mood Bar and couch emoji aura smoothly within `ADR-0007` frame budget, and resets cleanly the next local day
+- [x] Two-phone physical test: setting and updating a mood syncs E2EE, delivers 1 discreet `wakeup.new_moment` push (silent during quiet hours), updates Home Mood Bar and couch emoji aura smoothly within `ADR-0007` frame budget, and resets cleanly the next local day
 
 **S4-REL-01 · `S3-4` signed release and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S4-SEC-01`, `S4-QA-01`
 
@@ -695,7 +695,7 @@ Either partner can optionally share how they feel today in `< 3 seconds` (`F-04`
 
 ### 8.4 Exit from S3-4
 
-- [ ] All `S4-*` tasks closed with green CI, passing tests/goldens, and sponsor review (`PD-11`)
+- [x] All `S4-*` tasks closed with green CI, passing tests/goldens, and sponsor review (`PD-11`)
 - [x] Non-author security & privacy review (`S4-SEC-01`) passed (`../audits/s3-3-s3-4-independent-review-2026-11-29.md`)
 - [x] Two-phone physical verification passed (E2EE sync, single `wakeup.new_moment` push, Home Mood Bar, drifting emoji accent + `reduceMotion`, midnight rollover)
 - [x] Design for `S3-5` (*Countdown*, `S4-D04`) approved and ready to start
@@ -791,13 +791,13 @@ The couple can share one or more upcoming moments to look forward to (`F-06`, `S
 
 - [x] Server unit (`BlobServiceUnitTest`), WebMvc (`BlobControllerWebMvcTest`), ArchUnit (`ArchitectureTest`), and Testcontainers Postgres 17 integration test (`BlobIntegrationTest`) added for `V8__encrypted_blobs.sql` and `blob` endpoints (happy path, quotas, IDOR, unapproved device, delete); full suite green with Docker (`./mvnw -B verify`: 64/64 passing, including Testcontainers Postgres 17, quota, body-limit, and retention-purge tests).
 - [x] Client unit, widget, and golden tests (`../../test/presentation/s3_5_countdown_test.dart`, `test/data/encrypted_blob_service_test.dart`, `test/data/pd19_compatibility_test.dart`, `test/golden/deep_sky_golden_test.dart`): E2EE blob round-trip + wrong-key/tampered-AAD rejection + epoch-1/2 readability, `countdown_upsert`/`countdown_delete` replay, nearest-upcoming & 24h-celebratory selection, empty & active Home card (with cover photo & gradient fallback), `CountdownEditorSheet` (emoji, date/time, todo add/toggle/remove, offline gating), `CountdownListSheet`, reminder reconciliation payload check, IT/EN, light/dark goldens (`home_countdown_active_dark.png`, `countdown_editor_dark.png`, `countdown_editor_light.png`), and 200% text scale; plus review regressions `test/data/cover_photo_processor_test.dart` and `test/presentation/r35_blob_cache_wipe_test.dart` (`flutter test`: 154/154 passing, `flutter analyze`: 0 issues, `dart format`: 0 changes, `check-licenses.py`: passed with new MIT dependency `image`).
-- [ ] Two-phone physical test: create countdown with 16:9 photo + todos on phone A -> partner on phone B receives 1 discreet `wakeup.new_moment` push, sees decrypted cover photo & countdown on Home floor, toggles a todo (syncs without noisy push), receives local 1-day-before / event-time generic reminder (silent during quiet hours, survives reboot, opens `Home`), and meets `ADR-0007` frame/memory budgets.
+- [x] Two-phone physical test: create countdown with 16:9 photo + todos on phone A -> partner on phone B receives 1 discreet `wakeup.new_moment` push, sees decrypted cover photo & countdown on Home floor, toggles a todo (syncs without noisy push), receives local 1-day-before / event-time generic reminder (silent during quiet hours, survives reboot, opens `Home`), and meets `ADR-0007` frame/memory budgets.
 
 **S5-REL-01 · `S3-5` deploy, signed release, and field observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18`, `PD-19` · Depends on: `S5-SEC-01`, `S5-QA-01`
 
-- [ ] Verified DB backup before applying `V8__encrypted_blobs.sql` (`PD-19`), and verify `blob_data` volume backup coverage (`AD-07`, `docs/backup-restore.md`).
-- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone).
-- [ ] Field observation notes in ch. 12 answering: *"Does it help closeness? Are the todo list and reminders genuinely useful, or is anything missing (e.g., comments, gallery, or wall calendar)?"*
+- [x] Verified DB backup before applying `V8__encrypted_blobs.sql` (`PD-19`), and verify `blob_data` volume backup coverage (`AD-07`, `docs/backup-restore.md`).
+- [x] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone).
+- [x] Field observation notes in ch. 12 answering: *"Does it help closeness? Are the todo list and reminders genuinely useful, or is anything missing (e.g., comments, gallery, or wall calendar)?"*
 
 ### 9.4 Exit from S3-5
 
@@ -806,34 +806,92 @@ The couple can share one or more upcoming moments to look forward to (`F-06`, `S
 - [ ] Two-phone physical verification passed (E2EE cover photo blob sync, shared todos, single `wakeup.new_moment` push, on-device generic reminders + quiet hours + boot reschedule, `ADR-0007` frame/memory thresholds)
 - [ ] Design for `S3-6` (*Turn-based drawing*, `S5-D05`) approved and ready to start
 
-## 10. Sprints S3-5b … S3-8
+## 9b. Sprint S3-5b: Android Widgets Foundation, Countdown Widget, Lock-Screen Wallpaper Composer, and Push-Triggered Background Refresh
 
-In summary; details are written at each sprint with the same structure as chapters 5–9 (`PD-20`).
+### 9b.1 Objective and output
+
+Bring the couple's upcoming Countdown (`F-06`) onto the Android Home Screen and Lock Screen (`F-13`, anticipated from M5 via `PD-03`), while laying an **extensible, zero-server-change widget & lock-screen foundation** that `S3-6` (*Turn-based drawing*) will plug directly into:
+
+- **Extensible Widget Foundation (`HomeWidgetCoordinator`, `ADR-0015`):** Replaces the placeholder `HomeWidgetCoordinator.kt` with a versioned (`schemaVersion = 1`) local projection store supporting pluggable feature slots (`countdown` active in `S3-5b`; `mood` and `drawing` reserved), native XML `RemoteViews` (zero Compose/Glance overhead), and a clean Flutter ↔ Android bridge in `native_bridge.dart`.
+- **Countdown Widget (`CountdownWidgetProvider`):** Responsive `2×2` (compact) and `4×2` (wide) layouts (`android:widgetCategory="home_screen|keyguard"` for Android 16+ native lock-screen widgets and Samsung Good Lock → LockStar), light/dark `Intimate Sanctuary` theme (`V-06`), IT/EN (`N-07`), active / celebratory (`<= 24h`) / empty / unpaired / discreet (`S-02`) states, tap → `Home` (without `showWhenLocked`), and lightweight on-device `AlarmManager` tick scheduling + `BOOT_COMPLETED`/`TIME_SET`/`TIMEZONE_CHANGED`/`LOCALE_CHANGED` refresh.
+- **Opt-In Lock-Screen Wallpaper Composer (`WallpaperManager.FLAG_LOCK`, `ADR-0015`):** Works on Android 8–16+ (including pre-Android 16 OEMs without native lock-screen widget hosts), touching **only** the lock screen (`FLAG_LOCK`) with zero idle battery/RAM drain. Gated behind an explicit per-device opt-in toggle in Settings (`P-07`, `S-02`), supporting either the Deep Sky time-of-day sky gradient or an EXIF-stripped (`S-05`) user-picked base photo, a vertical offset slider to clear OEM lock-screen clocks, and one-tap Pause/Clear. Built with a pluggable card renderer so `S3-6` drawings can render onto the same surface.
+- **Push-Triggered Background Refresh (`WorkManager` + Headless Flutter Isolate):** On data-only FCM wakeups (`ADR-0006`, `ADR-0013`) while the app is closed and at least one widget or the lock-screen composer is active, `DeepSkyFirebaseMessagingService` enqueues an expedited `WorkManager` `OneTimeWorkRequest` that launches a bounded, single-flight headless Flutter isolate (`deepSkyBackgroundSyncMain`) to reuse Dart E2EE crypto (`ADR-0012`, `EncryptedBlobService`, `SceneStateMapper`), refresh reminders, update `CountdownWidgetProvider`, and recompose the `FLAG_LOCK` wallpaper on demand.
+- **Strict Privacy & Wipe (`S-01`, `S-02`, `S-03`, `AD-06`, `G5-06`):** Lock-screen surfaces (`keyguard` widget & `FLAG_LOCK` wallpaper) default to **discreet mode ON** (`✨ 3g • 4h` / `✨ 3d • 4h`, hiding title, location, and cover photo); Home screen shows full details by default with a local *"Discreet widgets"* toggle. All widget projections and thumbnails live in app-private storage excluded from Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`), never store todos/notes/keys, and are wiped completely (including clearing the Deep Sky lock-screen wallpaper) on unpair or device revocation (`S-03`).
+
+### 9b.2 Design deliverables and closed decisions
+
+| Code | Area | Content | Delivery format | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **S5b-D01** | **Countdown widget layouts (`2×2` & `4×2`)** | Active (cover photo thumbnail + twilight-blush gradient fallback), celebratory (`<= 24h`: *"È il momento! ✨"* / *"It's time! ✨"*), empty, unpaired, and **discreet (`S-02`: `✨ 3g • 4h`)** states; light & dark (`V-06`), IT/EN (`N-07`), AA contrast (`V-07`) | XML `RemoteViews` layouts + preview drawables, IT/EN copy, light/dark | To be delivered | Native `RemoteViews` (`ADR-0015`); zero new server content packs |
+| **S5b-D02** | **Lock-screen wallpaper composer preview & Settings card** | Settings section (*"Widget e schermata di blocco"* / *"Widgets & lock screen"*): discreet mode toggle for Home widgets, explicit opt-in toggle to show full details on lock screen (`S-02`), *"Add Countdown widget"* pin helper (`requestPinAppWidget`), opt-in Lock-Screen Wallpaper toggle, backdrop selector (Deep Sky sky vs. user photo via Photo Picker), vertical offset slider with live preview, and one-tap *"Pause / Clear"* action | Flutter Settings UI + live preview card, IT/EN copy, light/dark, offline-safe | To be delivered | Strictly device-local (`P-07`); partner can never force lock-screen changes |
+
+**Closed decisions for `S3-5b` (sponsor-confirmed 2026-12-08, `ADR-0015`):**
+
+- **\[Decided\] Countdown widget only in `S3-5b` (`F-13`, `PD-03`):** Only the Countdown widget (`2×2` & `4×2`) ships in `S3-5b`. `HomeWidgetCoordinator` reserves extensible slots (`mood`, `drawing`) so `S3-6` plugs Drawing directly into the same foundation.
+- **\[Decided\] Include opt-in Lock-Screen Wallpaper Composer (`WallpaperManager.FLAG_LOCK`) in `S3-5b`:** Built now so pre-Android 16 phones work immediately and the lock-screen compositor is already tested and ready for `S3-6` drawings. Uses `FLAG_LOCK` static bitmaps (not `WallpaperService`), explicit per-device opt-in, EXIF-stripped base photo (`S-05`), configurable vertical offset, and one-tap clear.
+- **\[Decided\] Push-triggered background refresh via `WorkManager` + Headless Flutter Isolate:** Enqueued from `DeepSkyFirebaseMessagingService.onMessageReceived` when no foreground Flutter engine is attached and a widget or lock-screen composer is active; reuses 100% of Dart E2EE crypto (`ADR-0012`, `EncryptedBlobService`, `SceneStateMapper`) with a single-flight lock and `25s` timeout.
+- **\[Decided\] `S-02` Default privacy posture:** Lock-screen surfaces (`WIDGET_CATEGORY_KEYGUARD` & `FLAG_LOCK` wallpaper) default to **discreet mode ON** (`✨ 3g • 4h`, no title/location/cover photo); Home screen defaults to full view with a local *"Discreet widgets"* toggle. `MainActivity` never sets `showWhenLocked="true"`.
+
+### 9b.3 Tasks
+
+**S5b-CTR-01 · `ADR-0015` (Android Widgets Foundation, Lock-Screen Composer & Background Sync Contract)** — Role: architect · Ref.: `F-13`, `F-06`, `S-01`, `S-02`, `S-03`, `S-05`, `AD-06`, `G5-06`, `PD-19`, `ADR-0001`, `ADR-0006`, `ADR-0007`, `ADR-0012`, `ADR-0014`
+
+- [x] Publish `ADR-0015` (`../adr/0015-android-widgets-lockscreen-composer-and-background-sync.md`) and index it in `../adr/README.md`: versioned widget projection schema (`schemaVersion = 1`), `S-02` discreet defaults, `AD-06`/`S-03` storage & wipe invariants, `FLAG_LOCK` lock-screen wallpaper composer architecture, and `WorkManager` + headless Flutter isolate background sync contract.
+
+**S5b-AND-01 · Native Android Widget Foundation, Countdown `AppWidgetProvider`, and `FLAG_LOCK` Wallpaper Composer** — Role: native Android developer · Ref.: `F-13`, `F-06`, `S-01`, `S-02`, `S-03`, `S-05`, `N-07`, `V-06`, `V-07`, `AD-06`, `ADR-0003`, `ADR-0015` · Depends on: `S5b-CTR-01`
+
+- [ ] Replace placeholder `HomeWidgetCoordinator.kt` with full projection persistence (`schemaVersion = 1`), app-private thumbnail storage (`noBackupFilesDir/deep_sky_widgets/`), active-widget detection, tick alarm scheduling (`AlarmManager.setAndAllowWhileIdle`), and atomic `clearAll()` wipe on unpair/revocation (`S-03`).
+- [ ] Implement `CountdownWidgetProvider` (`android:widgetCategory="home_screen|keyguard"`), responsive `2×2` and `4×2` XML `RemoteViews` layouts (active cover/gradient, celebratory `<= 24h`, empty, unpaired, and `S-02` discreet mode using `OPTION_APPWIDGET_HOST_CATEGORY`), tap → `MainActivity` `"home"` route (no `showWhenLocked`), and `BOOT_COMPLETED` / `TIME_SET` / `TIMEZONE_CHANGED` / `LOCALE_CHANGED` refresh receiver.
+- [ ] Implement `LockScreenWallpaperCoordinator` (`SET_WALLPAPER` in `AndroidManifest.xml`, strictly opt-in): renders countdown card (discreet by default, `S-02`) onto Deep Sky sky gradient or EXIF-stripped user-picked base photo (`CountdownPhotoProcessor`, `S-05`), applies configurable `verticalOffsetPercent`, writes via `WallpaperManager.setBitmap(..., FLAG_LOCK)`, and exposes one-tap `clearLockScreenWallpaper()` (`WallpaperManager.clear(FLAG_LOCK)`).
+- [ ] Wire `PlatformBridgePlugin` methods: `syncWidgetSnapshot`, `clearWidgetData`, `requestPinCountdownWidget`, `getWidgetCapabilities`, `pickLockScreenBasePhoto`, `applyLockScreenWallpaper`, and `clearLockScreenWallpaper`.
+
+**S5b-AND-02 · Push-Triggered `WorkManager` & Headless Flutter Background Sync** — Role: native Android + client developer · Ref.: `F-13`, `F-16`, `S-01`, `S-02`, `ADR-0006`, `ADR-0007`, `ADR-0012`, `ADR-0013`, `ADR-0015`, `SEC-02`, `PD-13` · Depends on: `S5b-AND-01`
+
+- [ ] Add `androidx.work:work-runtime-ktx` (Apache-2.0) to `android/app/build.gradle.kts` and verify `scripts/check-licenses.py`.
+- [ ] Implement `BackgroundWidgetSyncWorker` (single-flight lock, `25s` timeout, `FlutterEngine.destroy()` in `finally`, foreground-engine guard) and enqueue expedited `OneTimeWorkRequest` (`ExistingWorkPolicy.REPLACE`) from `DeepSkyFirebaseMessagingService.onMessageReceived` when no foreground engine is attached and a widget or lock-screen composer is active.
+- [ ] Implement `@pragma('vm:entry-point') Future<void> deepSkyBackgroundSyncMain()` in Dart: runs silent E2EE delta sync (`SyncRepository` + `EncryptedBlobService` + `SceneStateMapper` with `ADR-0012` epoch keys), reconciles `CountdownReminderCoordinator`, pushes the updated widget projection to `HomeWidgetCoordinator`, and triggers `CountdownWidgetProvider` + opted-in `FLAG_LOCK` wallpaper refresh.
+
+**S5b-APP-01 · Flutter Widget Projection Sync, Settings UI & Lock-Screen Composer Controls** — Role: client developer · Ref.: `F-13`, `P-02`, `P-07`, `S-01`, `S-02`, `S-03`, `N-03`, `N-07`, `V-06`, `V-07`, `ADR-0015` · Depends on: `S5b-AND-01`, `S5b-AND-02`
+
+- [ ] Extend `NativeBridge` (`lib/platform/native_bridge.dart`) with widget & lock-screen wallpaper methods (gracefully no-oping on Windows/headless tests).
+- [ ] Build `WidgetProjectionMapper` (pure Dart, unit-tested): projects nearest upcoming / celebratory (`<= 24h`) `SharedCountdown` into `schemaVersion = 1` payload, enforces `S-02` redaction (omitting title/location/cover bytes when discreet-only), downscales cover thumbnail in memory (`<= 640×360` JPEG), and never emits todos/notes/keys.
+- [ ] Hook `DeepSkyController` to push widget projections on sync, countdown mutations, language/theme changes, and privacy toggle changes, and to invoke `clearWidgetData()` on unpair/revocation (`S-03`).
+- [ ] Add the *"Widgets & lock screen"* / *"Widget e schermata di blocco"* card in `SettingsPage`: discreet Home widgets toggle, explicit lock-screen full-details opt-in, *"Add Countdown widget"* pin button, opt-in Lock-Screen Wallpaper toggle, sky vs. photo backdrop picker, vertical offset slider with live preview, and one-tap Pause/Clear (IT/EN, light/dark, TalkBack `V-07`, `>= 48 dp` targets).
+
+**S5b-SEC-01 · Non-author Security & Privacy Review on `S3-5b`** — Role: security reviewer (not the author of `S5b-AND-01` / `S5b-AND-02` / `S5b-APP-01`) · Ref.: `S-01`, `S-02`, `S-03`, `S-05`, `P-07`, `AD-06`, `G5-06`, `SEC-02`, `ADR-0015` · Depends on: `S5b-APP-01`
+
+- [ ] Verify lock-screen surfaces (`WIDGET_CATEGORY_KEYGUARD` & `FLAG_LOCK`) default to discreet mode (`S-02`), `MainActivity` never sets `showWhenLocked`, and widget prefs/files contain zero todos, notes, or keys (`S-01`).
+- [ ] Verify app-private widget storage (`noBackupFilesDir/deep_sky_widgets/` + prefs) is excluded from Android Auto Backup & D2D transfer (`AD-06`, `G5-06`), base photos are EXIF/GPS-stripped (`S-05`), and unpair/revocation wipes projections, thumbnails, base photos, tick alarms, and `FLAG_LOCK` wallpaper (`S-03`).
+- [ ] Verify `BackgroundWidgetSyncWorker` single-flight locking, `FlutterEngine` teardown, absence of payload logging (`S-07`), and MIT-compatible dependency licensing (`SEC-02`).
+- [ ] Publish written review report under `docs/audits/`.
+
+**S5b-QA-01 · Automated Tests & Two-Phone Physical Verification** — Role: QA · Ref.: `F-13`, `S-02`, `S-03`, `V-06`, `V-07`, `N-07`, `ADR-0007`, `ADR-0015` · Depends on: `S5b-APP-01`
+
+- [ ] Dart unit & widget tests: `WidgetProjectionMapper` (active, celebratory `<= 24h`, empty, unpaired, discreet redaction, zero todos/notes leaked), `DeepSkyController` unpair wipe, and `SettingsPage` widget/lock-screen controls (IT/EN, light/dark, 200% text scale).
+- [ ] Android/Kotlin unit tests: countdown remaining-time formatting (IT/EN), discreet vs. full rendering rules, tick-interval calculation, and `LockScreenWallpaperCoordinator` layout bounds/offset clamping.
+- [ ] Two-phone physical test: place `2×2` and `4×2` Countdown widgets on Home Screen (and Lock Screen where supported), enable opt-in `FLAG_LOCK` lock-screen wallpaper (sky + user photo + vertical offset), kill app on Phone B -> create/edit countdown with cover photo on Phone A -> verify data-only FCM triggers `BackgroundWidgetSyncWorker` and updates widget + lock-screen wallpaper on Phone B without opening the app; verify reboot, timezone/language switch, one-tap clear, and full wipe on unpair/revocation.
+
+**S5b-REL-01 · `S3-5b` Signed Release & Field Observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18` · Depends on: `S5b-SEC-01`, `S5b-QA-01`
+
+- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone) — zero server deploy required.
+- [ ] Field observation notes in ch. 12 answering: *"Does seeing the countdown on the phone home/lock screen make closeness more present? Is the lock-screen wallpaper composer comfortable and unobtrusive?"*
+
+### 9b.4 Exit from S3-5b
+
+- [ ] All `S5b-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `flutter build apk --debug`, `check-licenses.py`, `check-secrets`) and sponsor review (`PD-11`)
+- [x] `ADR-0015` published and indexed (`../adr/0015-android-widgets-lockscreen-composer-and-background-sync.md`)
+- [ ] Non-author security & privacy review (`S5b-SEC-01`) passed
+- [ ] Two-phone physical verification passed (Home + Lock widgets, opt-in `FLAG_LOCK` composer, push-triggered headless background sync with app killed, reboot/timezone/language refresh, and complete `S-03` unpair wipe)
+
+## 10. Sprints S3-6 … S3-8
+
+In summary; details are written at each sprint with the same structure as chapters 5–9b (`PD-20`).
 
 | Sprint                               | Design (one slice ahead)                                                    | Contract and server                              | App                                                                       | Questions to ask in the field                                                |
 |:-------------------------------------|:----------------------------------------------------------------------------|:-------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------|
-| **S3-5b Widgets (`F-13`, intermission)** | Responsive Countdown (+ optional Mood) widget layouts (2×2 / 4×2), light/dark, lock-screen privacy option (`S-02`), and optional opt-in lock-screen wallpaper faux-widget (`FLAG_LOCK`) for pre-Android 16 phones | Zero server changes (strictly on-device snapshot from E2EE cache, wiped on unpair/revocation `AD-06`) | Extensible `AppWidgetProvider` + `HomeWidgetCoordinator` (`home_screen\|keyguard`), minute/midnight & push-triggered refresh, tap -> `Home`; evaluate opt-in `WallpaperManager.FLAG_LOCK` faux-widget composer (over `WallpaperService`) for Android ≤ 15 | Does seeing the countdown on the phone home/lock screen make closeness more present? |
-| **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack + Drawing widget    | Blobs (reusing `S3-5`) and turn state            | Canvas, send, over-drawing, appearance in the room, and Drawing widget (`S3-5b` foundation) | Does even someone who can't draw use it?                                     |
+| **S3-6 Turn-based drawing**          | Canvas, tools, turns, messages + frame/easel micro-pack + Drawing widget    | Blobs (reusing `S3-5`) and turn state            | Canvas, send, over-drawing, appearance in the room, and Drawing widget / lock-screen card (`S3-5b` foundation) | Does even someone who can't draw use it?                                     |
 | **S3-7 Time capsule**                | Creation, seal, waiting, ceremony + sealed box micro-pack                   | Events, blobs (reusing `S3-5`), date in E2EE     | Seal applied by the app, local notification, and appearance in the room   | Is opening it a special moment?                                              |
 | **S3-8 Core closure**                | Empty states, errors, offline                                               | Minimum version, polish                          | Offline read-only, full updates                                           | What is really missing (D-03)?                                               |
-
-**Heavy sprints.** S3-6 (drawing) is the most demanding of the core and should be split if it exceeds the
-size of a normal slice.
-
-**`S3-5b` Lock-Screen Feasibility & Privacy Notes (assessed 2026-11-29, to be detailed after `S3-5` per `PD-20`):**
-- **Home Screen (`AppWidgetProvider` + `HomeWidgetCoordinator`):** Supported reliably across all Android versions; refreshes on sync, midnight/periodic ticks, and FCM wakeup (zero server changes; rendered from on-device E2EE cache). Extensible so `S3-6` (Drawings) and later features plug into the same coordinator.
-- **Lock Screen — Native / OEM (`android:widgetCategory="home_screen|keyguard"`):**
-  - *Android 16+ phones (Pixel / AOSP):* Native lock-screen widget host accepts standard responsive `AppWidgetProvider` widgets out of the box.
-  - *Samsung One UI 7 / 8:* Works via official **Good Lock → LockStar** (may have slower background refresh / AOD quirks).
-  - *Android ≤ 15 non-Pixel OEMs (Xiaomi, Oppo, Motorola, etc.):* No native third-party lock-screen widget host.
-- **Pre-Android 16 Lock-Screen Alternative (Faux Widget on Wallpaper):**
-  - *Static Lock-Screen Wallpaper (`WallpaperManager.setBitmap(..., FLAG_LOCK)`) — preferred over `WallpaperService`:* Works on lock screen **only** (leaves Home wallpaper untouched) from Android 7+, zero idle battery/RAM drain, `SET_WALLPAPER` is a normal install-time permission (gated behind an explicit opt-in Settings toggle). Trade-offs: non-interactive, user picks a base photo in-app or uses the Deep Sky sky backdrop, and needs a configurable vertical offset to avoid OEM lock-screen clocks.
-  - *Live Wallpaper (`WallpaperService`):* Enables subtle animation, but many Android 12–13 OEMs force it onto both Home + Lock Screen and aggressively throttle background live-wallpaper engines.
-- **On-Demand Push-Triggered Background Refresh (for `S3-5b` & `S3-6` Drawing-on-Lock-Screen):**
-  - *Flow:* Partner sends an E2EE update (e.g., new drawing blob in `S3-6` or countdown update in `S3-5b`) -> server dispatches a **data-only FCM wakeup** (`ADR-0006`, `ADR-0013`) -> `DeepSkyFirebaseMessagingService.onMessageReceived` enqueues an expedited `WorkManager` `OneTimeWorkRequest` -> background worker syncs new envelopes + encrypted blob, decrypts locally (`S-01`), updates `AppWidgetProvider` and (if opted-in) updates the `FLAG_LOCK` lock-screen wallpaper on demand without waiting for a periodic schedule.
-  - *Implementation options to evaluate in `S3-5b` ADR:* (A) **Headless Flutter background isolate** triggered by `WorkManager` (reuses Dart E2EE crypto, `EncryptedBlobService`, `SceneStateMapper`, and epoch rotation `ADR-0012` with zero crypto duplication; must coordinate with foreground engine), vs. (B) **Native Kotlin worker** (tiny RAM/latency in Doze, but duplicates HTTP Ed25519 auth & XChaCha20-Poly1305 unless unified under `G5-09`).
-  - *Consent & Privacy (`S-02`, `P-07`):* Drawing/rendering intimate content directly onto the lock screen must be **explicitly opt-in per device by the recipient** (never forced by the sender), with a one-tap pause/clear control.
-- **Privacy & Security (`S-01`, `S-02`, `S-03`, `AD-06`):** Keep `MainActivity` without `showWhenLocked="true"` (tapping a lock-screen widget requires unlock); offer a local discreet mode (e.g., `✨ 3g` without title/location) for lock-screen surfaces; store widget snapshots/thumbnails only in app-private storage excluded from Android Auto Backup (`AD-06`); wipe widgets and clear/reset any Deep Sky lock-screen wallpaper on unpair or device revocation (`S-03`).
 
 ## 11. How we work in each sprint
 
