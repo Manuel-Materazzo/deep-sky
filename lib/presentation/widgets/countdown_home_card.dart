@@ -449,7 +449,7 @@ class _CountdownHomeCardState extends State<CountdownHomeCard> {
           end: Alignment.bottomRight,
           colors: <Color>[
             const Color(0xFF2B1B3E),
-            tokens.calmAccent.withValues(alpha: 0.42),
+            Color.lerp(const Color(0xFF2B1B3E), tokens.calmAccent, 0.42)!,
             const Color(0xFF1F1330),
           ],
         ),

@@ -403,71 +403,162 @@ class _HomeShellPageState extends State<HomeShellPage> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints viewport) {
           final double viewportW = viewport.maxWidth;
-          final double viewportH = viewport.maxHeight;
           // Panoramic 4:3 framing: slightly wider than compact portrait phones for gentle horizontal pan.
           final double sceneWidth = isWalllessHome
               ? math.max(viewportW, math.min(viewportW * 1.18, 480.0))
               : math.max(0.0, viewportW - 32);
-          // Short floor transition out of HybridSceneCanvas; the continuous parquet floor
-          // container below holds the S3-5 Countdown card (`S5-D01`, `V-09`).
-          final double extraFloorH = isWalllessHome ? 16.0 : 0.0;
+          final double baseSceneH = manifest == null
+              ? 0.0
+              : sceneWidth / manifest.numericAspectRatio;
+
+          final Widget countdownSection = Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            child: Semantics(
+              sortKey: const OrdinalSortKey(2),
+              child: CountdownHomeCard(
+                countdown: c.sceneState.homeCountdown,
+                isCelebratory: c.sceneState.homeCountdownCelebratory,
+                totalCountdowns: c.sceneState.countdowns.length,
+                nowUtc: c.currentNowUtc,
+                canWrite: canWrite,
+                strings: s,
+                onTapEmpty: () =>
+                    _openCountdownEditor(c: c, s: s, canWrite: canWrite),
+                onTapActive: (SharedCountdown item) => _openCountdownEditor(
+                  c: c,
+                  s: s,
+                  canWrite: canWrite,
+                  existing: item,
+                ),
+                onTapAll: () =>
+                    _openCountdownList(c: c, s: s, canWrite: canWrite),
+                loadCoverBytes: c.loadCountdownCoverBytes,
+                peekCoverBytes: c.peekCountdownCoverBytes,
+              ),
+            ),
+          );
 
           return RefreshIndicator(
             onRefresh: c.refreshSync,
-            child: SingleChildScrollView(
+            child: CustomScrollView(
               key: const Key('home-feed-scroll'),
               physics: const AlwaysScrollableScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: viewportH),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (c.shouldShowPushOptInPrompt)
-                            _buildPushOptInCard(context, c, s, tokens),
-                          if (c.shouldShowHomeUpdateBanner)
-                            _buildHomeUpdateBanner(context, c, s, tokens),
-                          Semantics(
-                            sortKey: const OrdinalSortKey(0),
-                            child: _buildDualStateThoughtCard(
-                              context: context,
-                              c: c,
-                              s: s,
-                              tokens: tokens,
-                              canWrite: canWrite,
-                            ),
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (c.shouldShowPushOptInPrompt)
+                          _buildPushOptInCard(context, c, s, tokens),
+                        if (c.shouldShowHomeUpdateBanner)
+                          _buildHomeUpdateBanner(context, c, s, tokens),
+                        Semantics(
+                          sortKey: const OrdinalSortKey(0),
+                          child: _buildDualStateThoughtCard(
+                            context: context,
+                            c: c,
+                            s: s,
+                            tokens: tokens,
+                            canWrite: canWrite,
                           ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            sortKey: const OrdinalSortKey(0.5),
-                            button: true,
-                            label: s.moodBarSemanticsLabel,
-                            child: _buildHomeMoodBar(
-                              context: context,
-                              c: c,
-                              s: s,
-                              tokens: tokens,
-                              canWrite: canWrite,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Semantics(
+                          sortKey: const OrdinalSortKey(0.5),
+                          button: true,
+                          label: s.moodBarSemanticsLabel,
+                          child: _buildHomeMoodBar(
+                            context: context,
+                            c: c,
+                            s: s,
+                            tokens: tokens,
+                            canWrite: canWrite,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    if (manifest != null)
-                      if (isWalllessHome)
-                        SingleChildScrollView(
-                          key: const Key('home-scene-pan-scroll'),
-                          controller: _panController,
-                          scrollDirection: Axis.horizontal,
-                          physics: sceneWidth > viewportW
-                              ? const BouncingScrollPhysics()
-                              : const NeverScrollableScrollPhysics(),
-                          child: SizedBox(
-                            width: sceneWidth,
+                  ),
+                ),
+                if (manifest != null && isWalllessHome)
+                  // Continuous parquet floor extends behind and beneath the S3-5 Countdown card (`F-06`, `S2-D02`, `S5-D01`).
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder:
+                                (BuildContext context, BoxConstraints box) {
+                                  final double extraFloorH = math.max(
+                                    16.0,
+                                    box.maxHeight - baseSceneH,
+                                  );
+                                  return SingleChildScrollView(
+                                    key: const Key('home-scene-pan-scroll'),
+                                    controller: _panController,
+                                    scrollDirection: Axis.horizontal,
+                                    physics: sceneWidth > viewportW
+                                        ? const BouncingScrollPhysics()
+                                        : const NeverScrollableScrollPhysics(),
+                                    child: SizedBox(
+                                      width: sceneWidth,
+                                      child: HybridSceneCanvas(
+                                        key: const Key('ds2-scene-canvas'),
+                                        manifest: manifest,
+                                        packAssetRoot: c.activePackAssetRoot,
+                                        isFileSystem: c.activePackIsFileSystem,
+                                        isNight: c.isNight,
+                                        reduceMotion: c.reduceMotion,
+                                        slotStates: c.sceneState.slotStates,
+                                        activeMoods:
+                                            c.sceneState.activeRoomMoods,
+                                        overrides: c.assetOverrides,
+                                        languageCode: c.languageCode,
+                                        onActiveLayersResolved:
+                                            c.activePackIsFileSystem
+                                            ? _onActiveLayersResolved
+                                            : null,
+                                        expandFloorDownward: true,
+                                        extraFloorHeight: extraFloorH,
+                                        floorBaseColor: tokens.floorParquetBase,
+                                        lightSendTrigger:
+                                            c.thoughtSentEventSequence,
+                                        onSlotTapped: (SceneSlot slot) =>
+                                            _handleSceneSlotTap(
+                                              slot,
+                                              c,
+                                              canWrite,
+                                            ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SizedBox(height: baseSceneH),
+                            countdownSection,
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (manifest != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
                             child: HybridSceneCanvas(
                               key: const Key('ds2-scene-canvas'),
                               manifest: manifest,
@@ -482,78 +573,16 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               onActiveLayersResolved: c.activePackIsFileSystem
                                   ? _onActiveLayersResolved
                                   : null,
-                              expandFloorDownward: true,
-                              extraFloorHeight: extraFloorH,
-                              floorBaseColor: tokens.floorParquetBase,
                               lightSendTrigger: c.thoughtSentEventSequence,
                               onSlotTapped: (SceneSlot slot) =>
                                   _handleSceneSlotTap(slot, c, canWrite),
                             ),
                           ),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: HybridSceneCanvas(
-                            key: const Key('ds2-scene-canvas'),
-                            manifest: manifest,
-                            packAssetRoot: c.activePackAssetRoot,
-                            isFileSystem: c.activePackIsFileSystem,
-                            isNight: c.isNight,
-                            reduceMotion: c.reduceMotion,
-                            slotStates: c.sceneState.slotStates,
-                            activeMoods: c.sceneState.activeRoomMoods,
-                            overrides: c.assetOverrides,
-                            languageCode: c.languageCode,
-                            onActiveLayersResolved: c.activePackIsFileSystem
-                                ? _onActiveLayersResolved
-                                : null,
-                            lightSendTrigger: c.thoughtSentEventSequence,
-                            onSlotTapped: (SceneSlot slot) =>
-                                _handleSceneSlotTap(slot, c, canWrite),
-                          ),
-                        ),
-                    // Continuous floor area holding the S3-5 Countdown card (`F-06`, `S5-D01`).
-                    Container(
-                      color: isWalllessHome ? tokens.floorParquetBase : null,
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                      child: Semantics(
-                        sortKey: const OrdinalSortKey(2),
-                        child: CountdownHomeCard(
-                          countdown: c.sceneState.homeCountdown,
-                          isCelebratory: c.sceneState.homeCountdownCelebratory,
-                          totalCountdowns: c.sceneState.countdowns.length,
-                          nowUtc: c.currentNowUtc,
-                          canWrite: canWrite,
-                          strings: s,
-                          onTapEmpty: () => _openCountdownEditor(
-                            c: c,
-                            s: s,
-                            canWrite: canWrite,
-                          ),
-                          onTapActive: (SharedCountdown item) =>
-                              _openCountdownEditor(
-                                c: c,
-                                s: s,
-                                canWrite: canWrite,
-                                existing: item,
-                              ),
-                          onTapAll: () => _openCountdownList(
-                            c: c,
-                            s: s,
-                            canWrite: canWrite,
-                          ),
-                          loadCoverBytes: c.loadCountdownCoverBytes,
-                          peekCoverBytes: c.peekCountdownCoverBytes,
-                        ),
-                      ),
+                        countdownSection,
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
           );
         },
