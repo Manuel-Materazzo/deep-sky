@@ -1,3 +1,4 @@
+import 'package:deep_sky/data/background_widget_sync.dart';
 import 'package:deep_sky/presentation/deep_sky_app.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -33,4 +34,17 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
   ]);
   runApp(const DeepSkyApp());
+}
+
+/// Headless background isolate entrypoint invoked by Android `BackgroundWidgetSyncWorker`
+/// on data-only FCM wakeups when the app is closed (`S5b-AND-02`, `ADR-0015`).
+@pragma('vm:entry-point')
+Future<void> deepSkyBackgroundSyncMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  bool ok = false;
+  try {
+    ok = await runHeadlessBackgroundWidgetSync();
+  } finally {
+    await notifyBackgroundSyncWorkerComplete(ok: ok);
+  }
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:deep_sky/data/secure_key_store.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
 
 /// Fixed local time-of-day sky bands computed strictly from device clock (`S-05`, `S2-CTR-02`).
 enum SkyPeriod {
@@ -94,10 +95,18 @@ class LocalSceneViewState {
     this.quietHoursEndMinutes = defaultQuietEndMinutes,
     this.languageCode,
     this.dismissedUpdateVersionCode,
+    this.discreetHomeWidgets = false,
+    this.showFullDetailsOnLockScreen = false,
+    this.lockScreenWallpaperEnabled = false,
+    this.lockScreenBackdropMode = LockScreenBackdropMode.sky,
+    this.lockScreenVerticalOffsetPercent = defaultLockScreenOffsetPercent,
   });
 
   static const int defaultQuietStartMinutes = 22 * 60 + 30;
   static const int defaultQuietEndMinutes = 7 * 60 + 30;
+  static const int minLockScreenOffsetPercent = 20;
+  static const int maxLockScreenOffsetPercent = 82;
+  static const int defaultLockScreenOffsetPercent = 58;
 
   final int lastSeenEventSeq;
   final String? lastSeenThoughtEnvelopeId;
@@ -107,6 +116,11 @@ class LocalSceneViewState {
   final int quietHoursEndMinutes;
   final String? languageCode;
   final int? dismissedUpdateVersionCode;
+  final bool discreetHomeWidgets;
+  final bool showFullDetailsOnLockScreen;
+  final bool lockScreenWallpaperEnabled;
+  final LockScreenBackdropMode lockScreenBackdropMode;
+  final int lockScreenVerticalOffsetPercent;
 
   /// Evaluates whether [localTime] falls inside the device-local quiet hours window (`S2-D10`).
   bool isQuietHoursActiveAt(DateTime localTime) {
@@ -134,6 +148,11 @@ class LocalSceneViewState {
     int? quietHoursEndMinutes,
     String? languageCode,
     int? dismissedUpdateVersionCode,
+    bool? discreetHomeWidgets,
+    bool? showFullDetailsOnLockScreen,
+    bool? lockScreenWallpaperEnabled,
+    LockScreenBackdropMode? lockScreenBackdropMode,
+    int? lockScreenVerticalOffsetPercent,
   }) {
     return LocalSceneViewState(
       lastSeenEventSeq: lastSeenEventSeq ?? this.lastSeenEventSeq,
@@ -147,6 +166,17 @@ class LocalSceneViewState {
       languageCode: languageCode ?? this.languageCode,
       dismissedUpdateVersionCode:
           dismissedUpdateVersionCode ?? this.dismissedUpdateVersionCode,
+      discreetHomeWidgets: discreetHomeWidgets ?? this.discreetHomeWidgets,
+      showFullDetailsOnLockScreen:
+          showFullDetailsOnLockScreen ?? this.showFullDetailsOnLockScreen,
+      lockScreenWallpaperEnabled:
+          lockScreenWallpaperEnabled ?? this.lockScreenWallpaperEnabled,
+      lockScreenBackdropMode:
+          lockScreenBackdropMode ?? this.lockScreenBackdropMode,
+      lockScreenVerticalOffsetPercent:
+          (lockScreenVerticalOffsetPercent ??
+                  this.lockScreenVerticalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
     );
   }
 
@@ -160,6 +190,11 @@ class LocalSceneViewState {
     if (languageCode != null) 'languageCode': languageCode,
     if (dismissedUpdateVersionCode != null)
       'dismissedUpdateVersionCode': dismissedUpdateVersionCode,
+    'discreetHomeWidgets': discreetHomeWidgets,
+    'showFullDetailsOnLockScreen': showFullDetailsOnLockScreen,
+    'lockScreenWallpaperEnabled': lockScreenWallpaperEnabled,
+    'lockScreenBackdropMode': lockScreenBackdropMode.storageValue,
+    'lockScreenVerticalOffsetPercent': lockScreenVerticalOffsetPercent,
   };
 
   factory LocalSceneViewState.fromJson(Map<String, Object?> json) {
@@ -182,6 +217,18 @@ class LocalSceneViewState {
               .clamp(0, 1439),
       languageCode: normalizedLang,
       dismissedUpdateVersionCode: json['dismissedUpdateVersionCode'] as int?,
+      discreetHomeWidgets: json['discreetHomeWidgets'] as bool? ?? false,
+      showFullDetailsOnLockScreen:
+          json['showFullDetailsOnLockScreen'] as bool? ?? false,
+      lockScreenWallpaperEnabled:
+          json['lockScreenWallpaperEnabled'] as bool? ?? false,
+      lockScreenBackdropMode: LockScreenBackdropMode.fromStorage(
+        json['lockScreenBackdropMode'] as String?,
+      ),
+      lockScreenVerticalOffsetPercent:
+          (json['lockScreenVerticalOffsetPercent'] as int? ??
+                  defaultLockScreenOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
     );
   }
 }

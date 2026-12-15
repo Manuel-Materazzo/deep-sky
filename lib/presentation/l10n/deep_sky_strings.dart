@@ -1130,4 +1130,115 @@ class DeepSkyStrings {
     final String mm = localDate.minute.toString().padLeft(2, '0');
     return '$hh:$mm';
   }
+
+  // --- S3-5b: Android Widgets & Lock-Screen Wallpaper Composer ---
+
+  String get settingsWidgetsTitle =>
+      isIt ? 'Widget e schermata di blocco' : 'Widgets & lock screen';
+
+  String get settingsWidgetsSubtitle => isIt
+      ? 'Tieni il prossimo momento vicino, con privacy automatica sulla schermata di blocco.'
+      : 'Keep your next moment close, with discreet defaults on the lock screen.';
+
+  String settingsWidgetsActiveCount(int count) => isIt
+      ? (count == 1
+            ? '1 widget Countdown attivo nella Home.'
+            : '$count widget Countdown attivi nella Home.')
+      : (count == 1
+            ? '1 Countdown widget active on your Home screen.'
+            : '$count Countdown widgets active on your Home screen.');
+
+  String get settingsWidgetsNoneActive =>
+      isIt ? 'Nessun widget posizionato al momento.' : 'No widget placed yet.';
+
+  String get settingsWidgetsAddButton =>
+      isIt ? 'Aggiungi widget Countdown' : 'Add Countdown widget';
+
+  String get settingsWidgetsPinSent => isIt
+      ? 'Richiesta inviata al launcher per aggiungere il widget.'
+      : 'Request sent to your launcher to add the widget.';
+
+  String get settingsWidgetsPinUnsupported => isIt
+      ? 'Il launcher attuale richiede l\'aggiunta manuale dalla schermata Home (pressione prolungata -> Widget).'
+      : 'Your launcher requires adding the widget manually from the Home screen (long press -> Widgets).';
+
+  String get settingsWidgetsDiscreetHomeTitle =>
+      isIt ? 'Widget discreti nella Home' : 'Discreet Home widgets';
+
+  String get settingsWidgetsDiscreetHomeSubtitle => isIt
+      ? 'Nasconde titolo, luogo e foto sui widget della schermata Home, mostrando solo il tempo rimasto.'
+      : 'Hides title, place, and cover photo on Home screen widgets, showing only remaining time.';
+
+  String get settingsWidgetsLockFullTitle => isIt
+      ? 'Mostra dettagli completi su schermata di blocco'
+      : 'Show full details on lock screen';
+
+  String get settingsWidgetsLockFullSubtitle => isIt
+      ? 'Disattivato per impostazione predefinita: su schermata di blocco resta visibile solo il conto alla rovescia discreto.'
+      : 'Off by default: only the discreet countdown appears before unlocking your phone.';
+
+  String get settingsLockWallpaperTitle =>
+      isIt ? 'Sfondo schermata di blocco' : 'Lock-screen wallpaper';
+
+  String get settingsLockWallpaperSubtitle => isIt
+      ? 'Aggiorna solo lo sfondo di blocco con il vostro Countdown (funziona su Android 8–16+ senza drenare batteria).'
+      : 'Updates only your lock-screen wallpaper with your Countdown (works across Android 8–16+ with zero idle drain).';
+
+  String get settingsLockBackdropLabel =>
+      isIt ? 'Sfondo di base' : 'Base backdrop';
+
+  String get settingsLockBackdropSky =>
+      isIt ? 'Cielo Deep Sky' : 'Deep Sky gradient';
+
+  String get settingsLockBackdropPhoto =>
+      isIt ? 'Foto personale' : 'Personal photo';
+
+  String get settingsLockChoosePhotoButton =>
+      isIt ? 'Scegli foto di sfondo' : 'Choose background photo';
+
+  String get settingsLockChangePhotoButton =>
+      isIt ? 'Cambia foto di sfondo' : 'Change background photo';
+
+  String get settingsLockPhotoMissingError => isIt
+      ? 'Scegli prima una foto personale oppure seleziona Cielo Deep Sky.'
+      : 'Choose a personal photo first or select Deep Sky gradient.';
+
+  String get settingsLockPhotoReadyFeedback => isIt
+      ? 'Foto di sfondo salvata in privato (metadati EXIF rimossi).'
+      : 'Background photo saved privately (EXIF metadata stripped).';
+
+  String settingsLockOffsetLabel(int percent) => isIt
+      ? 'Posizione verticale card ($percent%)'
+      : 'Card vertical position ($percent%)';
+
+  String get settingsLockOffsetHint => isIt
+      ? 'Sposta verso il basso per lasciare spazio all\'orologio di blocco.'
+      : 'Adjust downward to leave room for your lock-screen clock.';
+
+  String get settingsLockPreviewCaption =>
+      isIt ? 'Anteprima schermata di blocco' : 'Lock-screen preview';
+
+  String get settingsLockClearButton =>
+      isIt ? 'Metti in pausa / Ripristina sfondo' : 'Pause / Clear wallpaper';
+
+  String get settingsLockWallpaperAppliedFeedback => isIt
+      ? 'Sfondo della schermata di blocco aggiornato.'
+      : 'Lock-screen wallpaper updated.';
+
+  String get settingsLockWallpaperClearedFeedback => isIt
+      ? 'Sfondo Deep Sky della schermata di blocco rimosso.'
+      : 'Deep Sky lock-screen wallpaper cleared.';
+
+  String get settingsWidgetsDesktopNote => isIt
+      ? 'I widget e lo sfondo della schermata di blocco sono disponibili sull\'app Android.'
+      : 'Home widgets and the lock-screen wallpaper composer are available in the Android app.';
+
+  String get widgetDiscreetPreviewTitle =>
+      isIt ? 'Prossimo evento' : 'Next event';
+
+  String get widgetDiscreetPreviewSubtitle =>
+      isIt ? 'Dettagli nascosti' : 'Details hidden';
+
+  String get widgetEmptyPreviewTitle =>
+      isIt ? 'Prossimo momento' : 'Next moment';
 }

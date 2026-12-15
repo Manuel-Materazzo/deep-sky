@@ -2,6 +2,7 @@ import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/push_models.dart';
 import 'package:deep_sky/domain/update/apk_update_models.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:flutter/services.dart';
 
 /// Bridge to Android native capabilities (installer, widgets, runtime FCM)
@@ -510,6 +511,144 @@ class NativeBridge {
         <String, Object?>{'title': title, 'body': body},
       );
       return shown ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Persists [projection] + optional downscaled cover thumbnail to Android widget storage
+  /// and triggers `CountdownWidgetProvider` + opted-in `FLAG_LOCK` refresh (`S5b-APP-01`, `ADR-0015`).
+  Future<bool> syncWidgetSnapshot(
+    WidgetProjection projection, {
+    Uint8List? coverThumbnailBytes,
+    bool fromBackground = false,
+  }) async {
+    try {
+      final bool? applied = await _channel.invokeMethod<bool>(
+        'syncWidgetSnapshot',
+        <String, Object?>{
+          'projection': projection.toJson(),
+          if (coverThumbnailBytes != null && coverThumbnailBytes.isNotEmpty)
+            'coverThumbnailBytes': coverThumbnailBytes,
+          'fromBackground': fromBackground,
+        },
+      );
+      return applied ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Clears all widget projections, thumbnails, base photos, tick alarms, and
+  /// Deep Sky `FLAG_LOCK` wallpaper (`S-03`, `AD-06`, `ADR-0015`).
+  Future<void> clearWidgetData() async {
+    try {
+      await _channel.invokeMethod<void>('clearWidgetData');
+    } on MissingPluginException {
+      // Headless tests / non-Android hosts.
+    } on PlatformException {
+      // Best-effort cleanup.
+    }
+  }
+
+  /// Requests the Android launcher to pin the Countdown widget (`API 26+`, `ADR-0015`).
+  Future<bool> requestPinCountdownWidget() async {
+    try {
+      final bool? accepted = await _channel.invokeMethod<bool>(
+        'requestPinCountdownWidget',
+      );
+      return accepted ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Queries native Android widget & lock-screen wallpaper capabilities (`S5b-APP-01`).
+  Future<WidgetCapabilities> getWidgetCapabilities() async {
+    try {
+      final Map<Object?, Object?>? result = await _channel
+          .invokeMethod<Map<Object?, Object?>>('getWidgetCapabilities');
+      if (result == null) {
+        return const WidgetCapabilities();
+      }
+      return WidgetCapabilities.fromMap(result);
+    } on MissingPluginException {
+      return const WidgetCapabilities();
+    } on PlatformException {
+      return const WidgetCapabilities();
+    }
+  }
+
+  /// Launches the native Android Photo Picker for an EXIF-stripped lock-screen base photo
+  /// and returns a lightweight preview JPEG buffer (`S5b-AND-01`, `S-05`).
+  Future<Uint8List?> pickLockScreenBasePhoto() async {
+    try {
+      final Uint8List? preview = await _channel.invokeMethod<Uint8List>(
+        'pickLockScreenBasePhoto',
+      );
+      if (preview == null || preview.isEmpty) {
+        return null;
+      }
+      return preview;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Loads a lightweight preview of the stored EXIF-stripped lock-screen base photo, if any.
+  Future<Uint8List?> loadLockScreenBasePhotoPreview() async {
+    try {
+      final Uint8List? preview = await _channel.invokeMethod<Uint8List>(
+        'loadLockScreenBasePhotoPreview',
+      );
+      if (preview == null || preview.isEmpty) {
+        return null;
+      }
+      return preview;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Persists opt-in `FLAG_LOCK` wallpaper settings and recomposes/clears the lock screen (`ADR-0015`).
+  Future<bool> applyLockScreenWallpaper({
+    required bool enabled,
+    required LockScreenBackdropMode backdropMode,
+    required int verticalOffsetPercent,
+  }) async {
+    try {
+      final bool? applied = await _channel.invokeMethod<bool>(
+        'applyLockScreenWallpaper',
+        <String, Object?>{
+          'enabled': enabled,
+          'backdropMode': backdropMode.storageValue,
+          'verticalOffsetPercent': verticalOffsetPercent,
+        },
+      );
+      return applied ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Immediately clears the Deep Sky `FLAG_LOCK` lock-screen wallpaper (`ADR-0015`).
+  Future<bool> clearLockScreenWallpaper({bool deleteBasePhoto = false}) async {
+    try {
+      final bool? cleared = await _channel.invokeMethod<bool>(
+        'clearLockScreenWallpaper',
+        <String, Object?>{'deleteBasePhoto': deleteBasePhoto},
+      );
+      return cleared ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:deep_sky/domain/push_models.dart';
@@ -5,6 +6,7 @@ import 'package:deep_sky/domain/update/apk_update_models.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/widget_settings_card.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +33,12 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _updateKeyController = TextEditingController(
     text: widget.controller.trustedUpdatePublicKeyB64,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.controller.refreshWidgetCapabilities());
+  }
 
   @override
   void dispose() {
@@ -386,6 +394,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              WidgetSettingsCard(controller: c),
               const SizedBox(height: 12),
               Card(
                 child: Padding(
