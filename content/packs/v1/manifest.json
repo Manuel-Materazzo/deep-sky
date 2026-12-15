@@ -224,6 +224,11 @@
           "layers": [
             { "id": "pet_base", "asset": "assets/pet_new_year.png", "zOffset": 0, "opacity": 1.0 }
           ]
+        },
+        "download": {
+          "layers": [
+            { "id": "pet_base", "asset": "assets/pet_loading.png", "zOffset": 0, "opacity": 1.0 }
+          ]
         }
       },
       "animations": []

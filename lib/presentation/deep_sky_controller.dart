@@ -192,8 +192,14 @@ class DeepSkyController extends ChangeNotifier {
   String activePackAssetRoot = homePackAssetRoot;
   bool activePackIsFileSystem = false;
   bool contentPackUpdating = false;
+  bool _backgroundContentPackDownloading = false;
   String? contentPackFeedback;
   String? contentPackRolledBackFrom;
+
+  bool get isDownloadingUpdate =>
+      updateDownloadProgress != null ||
+      contentPackUpdating ||
+      _backgroundContentPackDownloading;
   LocalSceneViewState localSceneViewState = const LocalSceneViewState();
   bool showThoughtSentBanner = false;
   String? lastSentThoughtNote;
@@ -615,6 +621,7 @@ class DeepSkyController extends ChangeNotifier {
       localMemberSlot: identity?.memberSlot,
       deviceSlots: deviceMemberSlots,
       localViewState: localSceneViewState,
+      isDownloadingUpdate: isDownloadingUpdate,
       nowUtc: _clockUtc(),
       nowLocal: _clockLocal(),
     );
@@ -1242,6 +1249,14 @@ class DeepSkyController extends ChangeNotifier {
               compatibilityPolicy?.minPackVersion,
             ),
             manualForce: false,
+            onDownloadStateChanged: (bool downloading) {
+              if (_backgroundContentPackDownloading == downloading) {
+                return;
+              }
+              _backgroundContentPackDownloading = downloading;
+              _recomputeSceneState();
+              notifyListeners();
+            },
           );
       if (res.status == ContentPackUpdateStatus.stagedForNextBoot &&
           res.packVersion != null) {
@@ -1266,6 +1281,7 @@ class DeepSkyController extends ChangeNotifier {
     final DeepSkyStrings s = DeepSkyStrings(languageCode);
     contentPackUpdating = true;
     contentPackFeedback = null;
+    _recomputeSceneState();
     notifyListeners();
     try {
       // AU-07: Join any in-flight startup check before running a manual sync.
@@ -1320,6 +1336,7 @@ class DeepSkyController extends ChangeNotifier {
       contentPackFeedback = _friendlyErrorMessage(error);
     } finally {
       contentPackUpdating = false;
+      _recomputeSceneState();
       notifyListeners();
     }
   }
@@ -2876,6 +2893,7 @@ class DeepSkyController extends ChangeNotifier {
         final UpdateStorageInfo storage = await _nativeBridge
             .getUpdateStorageInfo();
         updateDownloadProgress = 0.0;
+        _recomputeSceneState();
         notifyListeners();
         try {
           final String effectiveSource =
@@ -2904,6 +2922,8 @@ class DeepSkyController extends ChangeNotifier {
               : 'Installation started ($result).';
         } finally {
           updateDownloadProgress = null;
+          _recomputeSceneState();
+          notifyListeners();
         }
       });
 

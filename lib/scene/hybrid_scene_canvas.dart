@@ -714,6 +714,37 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
       );
     }
 
+    if (slot.id == 'pet_sleeping' && stateKey == 'download') {
+      final FittedSizes fitted = applyBoxFit(
+        BoxFit.contain,
+        const Size(4, 3),
+        Size(width, height),
+      );
+      final double imgW = fitted.destination.width;
+      final double imgH = fitted.destination.height;
+      final double imgLeft = left + (width - imgW) * 0.5;
+      final double imgTop = top + (height - imgH) * 0.5;
+      final double spinnerSize = (imgH * 0.13).clamp(10.0, 20.0);
+      widgets.add(
+        Positioned(
+          left: imgLeft + imgW * 0.25 - spinnerSize * 0.5,
+          top: imgTop + imgH * 0.34 - spinnerSize * 0.5,
+          width: spinnerSize,
+          height: spinnerSize,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: CircularProgressIndicator(
+                key: const Key('pet-download-forehead-spinner'),
+                value: disableAnimations ? 0.75 : null,
+                strokeWidth: 2.0,
+                color: tokens.calmAccent,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return widgets;
   }
 

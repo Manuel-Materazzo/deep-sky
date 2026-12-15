@@ -100,6 +100,7 @@ class SceneStateMapper {
     String? localMemberSlot,
     Map<String, String> deviceSlots = const <String, String>{},
     LocalSceneViewState localViewState = const LocalSceneViewState(),
+    bool isDownloadingUpdate = false,
     DateTime? nowUtc,
     DateTime? nowLocal,
   }) {
@@ -356,9 +357,11 @@ class SceneStateMapper {
             resolvedNowLocal.day == 31) ||
         (resolvedNowLocal.month == DateTime.january &&
             resolvedNowLocal.day <= 5);
-    final String petState = isNewYearWindow
-        ? 'new_year'
-        : (isDecember ? 'christmas' : 'sleeping');
+    final String petState = isDownloadingUpdate
+        ? 'download'
+        : (isNewYearWindow
+              ? 'new_year'
+              : (isDecember ? 'christmas' : 'sleeping'));
 
     return SceneStateSnapshot(
       slotStates: <String, String>{

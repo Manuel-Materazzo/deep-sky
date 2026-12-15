@@ -416,4 +416,104 @@ void main() {
       );
     },
   );
+
+  test('SceneStateMapper sets pet_sleeping to download while an update is downloading', () {
+    const SceneStateMapper mapper = SceneStateMapper();
+
+    for (final DateTime date in <DateTime>[
+      DateTime(2026, 11, 15, 12, 0),
+      DateTime(2026, 12, 25, 12, 0),
+      DateTime(2026, 12, 31, 23, 0),
+    ]) {
+      final SceneStateSnapshot downloading = mapper.derive(
+        events: const <CachedEventEntry>[],
+        localDeviceId: 'dev-a',
+        isDownloadingUpdate: true,
+        nowUtc: date.toUtc(),
+        nowLocal: date,
+      );
+      expect(downloading.slotStates['pet_sleeping'], 'download');
+    }
+  });
+
+  testWidgets(
+    'HybridSceneCanvas renders pet_loading sprite and forehead spinner only in download state',
+    (WidgetTester tester) async {
+      final SceneManifest v1Manifest = parser.parseJson(
+        File('content/packs/v1/manifest.json').readAsStringSync(),
+      );
+
+      Widget buildCanvas({
+        required String petState,
+        required bool reduceMotion,
+      }) {
+        return MaterialApp(
+          theme: DeepSkyTheme.dark(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: HybridSceneCanvas(
+                manifest: v1Manifest,
+                packAssetRoot: 'content/packs/v1',
+                reduceMotion: reduceMotion,
+                slotStates: <String, String>{
+                  'window': 'day',
+                  'pet_sleeping': petState,
+                },
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(
+        buildCanvas(petState: 'sleeping', reduceMotion: false),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const Key('pet-download-forehead-spinner')),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(
+        buildCanvas(petState: 'download', reduceMotion: false),
+      );
+      await tester.pump();
+      final Finder spinnerFinder = find.byKey(
+        const Key('pet-download-forehead-spinner'),
+      );
+      expect(spinnerFinder, findsOneWidget);
+      expect(
+        tester.widget<CircularProgressIndicator>(spinnerFinder).value,
+        isNull,
+      );
+
+      final bool hasPetLoadingAsset = tester
+          .widgetList<Image>(find.byType(Image))
+          .any((Image img) {
+            final ImageProvider provider = img.image;
+            if (provider is ResizeImage &&
+                provider.imageProvider is AssetImage) {
+              return (provider.imageProvider as AssetImage).assetName.endsWith(
+                'pet_loading.png',
+              );
+            }
+            if (provider is AssetImage) {
+              return provider.assetName.endsWith('pet_loading.png');
+            }
+            return false;
+          });
+      expect(hasPetLoadingAsset, isTrue);
+
+      // Respects reduceMotion by freezing the spinner indicator.
+      await tester.pumpWidget(
+        buildCanvas(petState: 'download', reduceMotion: true),
+      );
+      await tester.pump();
+      expect(
+        tester.widget<CircularProgressIndicator>(spinnerFinder).value,
+        isNotNull,
+      );
+    },
+  );
 }
