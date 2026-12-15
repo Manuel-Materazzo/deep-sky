@@ -762,8 +762,8 @@ class DeepSkyController extends ChangeNotifier {
         lockScreenWallpaperEnabled: enabled,
       );
       await _localSceneStore.save(localSceneViewState);
-      await _syncWidgetProjection(force: true);
       if (enabled) {
+        await _syncWidgetProjection(force: true);
         await _nativeBridge.applyLockScreenWallpaper(
           enabled: true,
           backdropMode: mode,
@@ -773,6 +773,7 @@ class DeepSkyController extends ChangeNotifier {
         widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
       } else {
         await _nativeBridge.clearLockScreenWallpaper(deleteBasePhoto: false);
+        await _syncWidgetProjection(force: true);
         widgetFeedback = s.settingsLockWallpaperClearedFeedback;
       }
       widgetFeedbackIsError = false;

@@ -45,6 +45,63 @@ class LockScreenWallpaperCoordinator(
     private val context: Context,
     private val cardRenderer: LockScreenCardRenderer = CountdownLockScreenCardRenderer(),
 ) {
+    companion object {
+        /**
+         * Computes a deterministic semantic fingerprint of all inputs that affect the rendered
+         * `FLAG_LOCK` wallpaper pixels so redundant [WallpaperManager.setBitmap] calls (which
+         * trigger Android 12+ Material You / Monet Activity recreations) are skipped.
+         */
+        fun computeRenderFingerprint(
+            projection: WidgetProjection,
+            canvasWidth: Int,
+            canvasHeight: Int,
+            backdropMode: String,
+            offsetPercent: Int,
+            basePhotoHash: String,
+            coverThumbnailHash: String,
+            nowMs: Long,
+        ): String {
+            val discreet = !projection.showFullDetailsOnLockScreen
+            val countdown = projection.countdown
+            val phase = countdown?.let {
+                CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, nowMs)
+            }
+            val visibleCard = projection.paired &&
+                countdown != null &&
+                phase != null &&
+                phase != CountdownWidgetFormatter.CountdownPhase.EXPIRED
+
+            val cardPart = if (!visibleCard) {
+                "card:none"
+            } else {
+                val timePart = if (phase == CountdownWidgetFormatter.CountdownPhase.CELEBRATORY) {
+                    "celebratory"
+                } else {
+                    CountdownWidgetFormatter.formatRemaining(
+                        remainingMs = countdown.targetAtEpochMs - nowMs,
+                        languageCode = projection.languageCode,
+                        compact = false,
+                    )
+                }
+                if (discreet) {
+                    "card:discreet|phase:${phase.name}|time:$timePart"
+                } else {
+                    "card:full|id:${countdown.countdownId}|phase:${phase.name}|time:$timePart|" +
+                        "emoji:${countdown.emoji}|title:${countdown.title.orEmpty()}|" +
+                        "loc:${countdown.location.orEmpty()}|" +
+                        "cover:${if (countdown.hasCoverThumbnail) coverThumbnailHash else "none"}"
+                }
+            }
+            val backdropPart = if (backdropMode == HomeWidgetCoordinator.BACKDROP_PHOTO) {
+                "photo:$basePhotoHash"
+            } else {
+                "sky:${projection.themeMode}:${projection.skyPeriod}"
+            }
+            return "v1|${canvasWidth}x$canvasHeight|lang:${projection.languageCode}|" +
+                "offset:$offsetPercent|$backdropPart|$cardPart"
+        }
+    }
+
     private val appContext = context.applicationContext
     private val widgetCoordinator = HomeWidgetCoordinator(appContext)
 
@@ -55,7 +112,7 @@ class LockScreenWallpaperCoordinator(
         return w to h
     }
 
-    fun composeAndApplyIfEnabled(): Boolean {
+    fun composeAndApplyIfEnabled(force: Boolean = false): Boolean {
         if (!widgetCoordinator.isLockScreenWallpaperEnabled()) {
             return false
         }
@@ -63,6 +120,24 @@ class LockScreenWallpaperCoordinator(
         val (canvasW, canvasH) = targetCanvasSize()
         val backdropMode = widgetCoordinator.getLockScreenBackdropMode()
         val offsetPct = widgetCoordinator.getLockScreenOffsetPercent()
+        val nowMs = System.currentTimeMillis()
+
+        val fingerprint = computeRenderFingerprint(
+            projection = projection,
+            canvasWidth = canvasW,
+            canvasHeight = canvasH,
+            backdropMode = backdropMode,
+            offsetPercent = offsetPct,
+            basePhotoHash = widgetCoordinator.getLockScreenBasePhotoHash(),
+            coverThumbnailHash = widgetCoordinator.getCoverThumbnailHash(),
+            nowMs = nowMs,
+        )
+        if (!force &&
+            widgetCoordinator.wasLockScreenWallpaperApplied() &&
+            fingerprint == widgetCoordinator.getLastLockScreenWallpaperFingerprint()
+        ) {
+            return false
+        }
 
         val basePhoto: Bitmap? = if (backdropMode == HomeWidgetCoordinator.BACKDROP_PHOTO &&
             widgetCoordinator.hasLockScreenBasePhoto()
@@ -98,7 +173,6 @@ class LockScreenWallpaperCoordinator(
             )
 
             val countdown = projection.countdown
-            val nowMs = System.currentTimeMillis()
             val phase = countdown?.let {
                 CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, nowMs)
             }
@@ -126,6 +200,7 @@ class LockScreenWallpaperCoordinator(
             val wallpaperManager = WallpaperManager.getInstance(appContext)
             wallpaperManager.setBitmap(output, null, true, WallpaperManager.FLAG_LOCK)
             widgetCoordinator.markLockScreenWallpaperApplied(true)
+            widgetCoordinator.setLastLockScreenWallpaperFingerprint(fingerprint)
             return true
         } finally {
             coverBitmap?.recycle()
@@ -141,6 +216,7 @@ class LockScreenWallpaperCoordinator(
             backdropMode = widgetCoordinator.getLockScreenBackdropMode(),
             offsetPercent = widgetCoordinator.getLockScreenOffsetPercent(),
         )
+        widgetCoordinator.setLastLockScreenWallpaperFingerprint(null)
         if (wasApplied) {
             runCatching {
                 WallpaperManager.getInstance(appContext).clear(WallpaperManager.FLAG_LOCK)

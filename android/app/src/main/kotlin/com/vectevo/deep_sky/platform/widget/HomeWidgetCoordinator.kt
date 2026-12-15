@@ -12,6 +12,7 @@ import android.util.Log
 import com.vectevo.deep_sky.platform.PlatformBridgePlugin
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.Locale
 
 /**
@@ -29,6 +30,10 @@ class HomeWidgetCoordinator(private val context: Context) {
         private const val KEY_LOCK_WALLPAPER_BACKDROP = "lock_wallpaper_backdrop"
         private const val KEY_LOCK_WALLPAPER_OFFSET_PCT = "lock_wallpaper_offset_pct"
         private const val KEY_LOCK_WALLPAPER_APPLIED_ONCE = "lock_wallpaper_applied_once"
+        private const val KEY_LOCK_WALLPAPER_LAST_FINGERPRINT = "lock_wallpaper_last_fingerprint"
+        private const val KEY_LOCK_BASE_PHOTO_HASH = "lock_base_photo_hash"
+        private const val KEY_COVER_THUMB_HASH = "cover_thumb_hash"
+        private const val KEY_COVER_THUMB_COUNTDOWN_ID = "cover_thumb_countdown_id"
         private const val WIDGET_MEDIA_DIR = "deep_sky_widgets"
         private const val COVER_THUMB_FILE = "countdown_cover.jpg"
         private const val LOCK_BASE_FILE = "lock_base.jpg"
@@ -103,6 +108,49 @@ class HomeWidgetCoordinator(private val context: Context) {
         prefs.edit().putBoolean(KEY_LOCK_WALLPAPER_APPLIED_ONCE, applied).apply()
     }
 
+    fun getLastLockScreenWallpaperFingerprint(): String? =
+        prefs.getString(KEY_LOCK_WALLPAPER_LAST_FINGERPRINT, null)
+
+    fun setLastLockScreenWallpaperFingerprint(fingerprint: String?) {
+        val editor = prefs.edit()
+        if (fingerprint == null) {
+            editor.remove(KEY_LOCK_WALLPAPER_LAST_FINGERPRINT)
+        } else {
+            editor.putString(KEY_LOCK_WALLPAPER_LAST_FINGERPRINT, fingerprint)
+        }
+        editor.apply()
+    }
+
+    fun getLockScreenBasePhotoHash(): String {
+        if (!hasLockScreenBasePhoto()) {
+            return "none"
+        }
+        val stored = prefs.getString(KEY_LOCK_BASE_PHOTO_HASH, null)
+        if (!stored.isNullOrEmpty()) {
+            return stored
+        }
+        val f = lockBasePhotoFile()
+        return "${f.length()}:${f.lastModified()}"
+    }
+
+    fun getCoverThumbnailHash(): String {
+        val f = loadCoverThumbnailFile() ?: return "none"
+        val stored = prefs.getString(KEY_COVER_THUMB_HASH, null)
+        if (!stored.isNullOrEmpty()) {
+            return stored
+        }
+        return "${f.length()}:${f.lastModified()}"
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            sb.append(String.format(Locale.US, "%02x", b))
+        }
+        return sb.toString()
+    }
+
     fun saveLockScreenBasePhotoBytes(bytes: ByteArray) {
         val target = lockBasePhotoFile()
         val tmp = File(target.parentFile, "$LOCK_BASE_FILE.tmp")
@@ -114,6 +162,7 @@ class HomeWidgetCoordinator(private val context: Context) {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
         }
+        prefs.edit().putString(KEY_LOCK_BASE_PHOTO_HASH, sha256Hex(bytes)).apply()
     }
 
     fun deleteLockScreenBasePhoto() {
@@ -125,6 +174,7 @@ class HomeWidgetCoordinator(private val context: Context) {
         if (tmp.exists()) {
             tmp.delete()
         }
+        prefs.edit().remove(KEY_LOCK_BASE_PHOTO_HASH).apply()
     }
 
     fun loadProjection(): WidgetProjection =
@@ -177,24 +227,46 @@ class HomeWidgetCoordinator(private val context: Context) {
         }
 
         val coverFile = coverThumbnailFile()
-        if (thumbBytes != null) {
-            val tmp = File(coverFile.parentFile, "$COVER_THUMB_FILE.tmp")
-            FileOutputStream(tmp).use { it.write(thumbBytes) }
+        val expectedCountdownId = cleanProjection.countdown?.countdownId
+        val shouldHaveCover = cleanProjection.paired &&
+            !cleanProjection.isDiscreetOnly &&
+            cleanProjection.countdown?.hasCoverThumbnail == true &&
+            !expectedCountdownId.isNullOrEmpty()
+        if (thumbBytes != null && shouldHaveCover) {
+            val newHash = sha256Hex(thumbBytes)
+            val storedHash = prefs.getString(KEY_COVER_THUMB_HASH, null)
+            val storedCountdownId = prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null)
+            if (!coverFile.isFile || storedHash != newHash || storedCountdownId != expectedCountdownId) {
+                val tmp = File(coverFile.parentFile, "$COVER_THUMB_FILE.tmp")
+                FileOutputStream(tmp).use { it.write(thumbBytes) }
+                if (coverFile.exists()) {
+                    coverFile.delete()
+                }
+                if (!tmp.renameTo(coverFile)) {
+                    tmp.copyTo(coverFile, overwrite = true)
+                    tmp.delete()
+                }
+                prefs.edit()
+                    .putString(KEY_COVER_THUMB_HASH, newHash)
+                    .putString(KEY_COVER_THUMB_COUNTDOWN_ID, expectedCountdownId)
+                    .apply()
+            }
+        } else if (!shouldHaveCover ||
+            prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null) != expectedCountdownId
+        ) {
             if (coverFile.exists()) {
                 coverFile.delete()
             }
-            if (!tmp.renameTo(coverFile)) {
-                tmp.copyTo(coverFile, overwrite = true)
-                tmp.delete()
-            }
-        } else if (coverFile.exists()) {
-            coverFile.delete()
+            prefs.edit()
+                .remove(KEY_COVER_THUMB_HASH)
+                .remove(KEY_COVER_THUMB_COUNTDOWN_ID)
+                .apply()
         }
 
         refreshAllWidgetsAndRescheduleTick()
         if (isLockScreenWallpaperEnabled()) {
             runCatching {
-                LockScreenWallpaperCoordinator(appContext).composeAndApplyIfEnabled()
+                LockScreenWallpaperCoordinator(appContext).composeAndApplyIfEnabled(force = false)
             }.onFailure { err ->
                 Log.w(TAG, "Failed to update lock-screen wallpaper after projection sync", err)
             }

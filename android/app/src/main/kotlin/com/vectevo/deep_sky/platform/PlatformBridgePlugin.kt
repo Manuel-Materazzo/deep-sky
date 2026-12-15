@@ -553,7 +553,7 @@ class PlatformBridgePlugin(
                     offsetPercent = offsetPercent,
                 )
                 if (enabled) {
-                    lockScreenCoordinator.composeAndApplyIfEnabled()
+                    lockScreenCoordinator.composeAndApplyIfEnabled(force = true)
                 } else {
                     lockScreenCoordinator.clearLockScreenWallpaper(deleteBasePhoto = false)
                     false

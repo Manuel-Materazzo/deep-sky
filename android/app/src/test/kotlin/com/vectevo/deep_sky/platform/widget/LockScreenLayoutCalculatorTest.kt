@@ -1,6 +1,7 @@
 package com.vectevo.deep_sky.platform.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,5 +36,75 @@ class LockScreenLayoutCalculatorTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `computeRenderFingerprint is stable across repeated syncs in same display bucket`() {
+        val nowMs = 1_765_000_000_000L
+        val targetMs = nowMs + 5L * 24L * 60L * 60L * 1000L + 3L * 60L * 60L * 1000L + 30L * 60L * 1000L + 45_000L
+        val projectionA = WidgetProjection(
+            paired = true,
+            languageCode = "it",
+            themeMode = "dark",
+            skyPeriod = "night",
+            discreetHomeWidgets = false,
+            showFullDetailsOnLockScreen = true,
+            updatedAtEpochMs = nowMs,
+            countdown = CountdownSlotProjection(
+                countdownId = "cd-1",
+                emoji = "✈️",
+                title = "Lisbona",
+                location = "Aeroporto",
+                targetAtEpochMs = targetMs,
+                hasCoverThumbnail = true,
+            ),
+        )
+        val projectionB = projectionA.copy(updatedAtEpochMs = nowMs + 15_000L)
+
+        val fpA = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+        )
+        val fpB = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionB,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs + 15_000L,
+        )
+        assertEquals(fpA, fpB)
+
+        val fpOffsetChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 65,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+        )
+        assertNotEquals(fpA, fpOffsetChanged)
+
+        val fpCoverChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "def456",
+            nowMs = nowMs,
+        )
+        assertNotEquals(fpA, fpCoverChanged)
     }
 }
