@@ -13,4 +13,19 @@
     <string name="push_body_pairing_request">A pairing request is waiting for your confirmation.</string>
     <string name="countdown_reminder_day_before">One day left until a moment you\'re waiting for.</string>
     <string name="countdown_reminder_event_time">The moment you\'ve been waiting for is here ✨</string>
+    <string name="widget_countdown_label">Countdown</string>
+    <string name="widget_countdown_description">Your next moment together</string>
+    <string name="widget_badge_next_reunion">Next moment</string>
+    <string name="widget_badge_its_time">It\'s time! ✨</string>
+    <string name="widget_today_suffix">Today</string>
+    <string name="widget_discreet_title">Next event</string>
+    <string name="widget_discreet_subtitle">Details hidden</string>
+    <string name="widget_empty_title">Next moment together</string>
+    <string name="widget_empty_title_compact">Next moment</string>
+    <string name="widget_empty_subtitle">Let\'s count the days to the next hug.</string>
+    <string name="widget_empty_subtitle_compact">No active countdown</string>
+    <string name="widget_empty_cta">Plan</string>
+    <string name="widget_unpaired_title">Deep Sky</string>
+    <string name="widget_unpaired_subtitle">Open the app to begin</string>
+    <string name="widget_bg_sync_notification">Quiet refresh in progress…</string>
 </resources>

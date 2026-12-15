@@ -13,4 +13,19 @@
     <string name="push_body_pairing_request">Una richiesta di collegamento attende la tua conferma.</string>
     <string name="countdown_reminder_day_before">Manca un giorno a un momento che aspettate.</string>
     <string name="countdown_reminder_event_time">Il momento che aspettavate è arrivato ✨</string>
+    <string name="widget_countdown_label">Countdown</string>
+    <string name="widget_countdown_description">Il vostro prossimo momento insieme</string>
+    <string name="widget_badge_next_reunion">Prossimo riabbraccio</string>
+    <string name="widget_badge_its_time">È il momento! ✨</string>
+    <string name="widget_today_suffix">Oggi</string>
+    <string name="widget_discreet_title">Prossimo evento</string>
+    <string name="widget_discreet_subtitle">Dettagli nascosti</string>
+    <string name="widget_empty_title">Prossimo momento insieme</string>
+    <string name="widget_empty_title_compact">Prossimo momento</string>
+    <string name="widget_empty_subtitle">Contiamo i giorni fino al prossimo abbraccio.</string>
+    <string name="widget_empty_subtitle_compact">Nessun countdown attivo</string>
+    <string name="widget_empty_cta">Pianifica</string>
+    <string name="widget_unpaired_title">Deep Sky</string>
+    <string name="widget_unpaired_subtitle">Apri l\'app per iniziare</string>
+    <string name="widget_bg_sync_notification">Aggiornamento silenzioso in corso…</string>
 </resources>

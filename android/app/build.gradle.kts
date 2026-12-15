@@ -108,4 +108,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.zxing:core:3.5.3")
+    // Apache-2.0 WorkManager for push-triggered headless widget/lock-screen refresh (`S5b-AND-02`, `SEC-02`, `ADR-0015`).
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    testImplementation("junit:junit:4.13.2")
 }

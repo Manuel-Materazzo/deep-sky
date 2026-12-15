@@ -24,7 +24,10 @@ import com.vectevo.deep_sky.platform.push.DeepSkyFirebaseMessagingService
 import com.vectevo.deep_sky.platform.push.RuntimeFirebaseCoordinator
 import com.vectevo.deep_sky.platform.reminders.CountdownReminderCoordinator
 import com.vectevo.deep_sky.platform.scanner.QrScannerActivity
+import com.vectevo.deep_sky.platform.widget.CountdownWidgetProvider
 import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
+import com.vectevo.deep_sky.platform.widget.LockScreenWallpaperCoordinator
+import com.vectevo.deep_sky.platform.widget.WidgetProjection
 import java.util.concurrent.Executors
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -38,10 +41,12 @@ import io.flutter.plugin.common.MethodChannel
 class PlatformBridgePlugin(
     private val context: Context,
     private val activity: Activity? = null,
+    private val isForeground: Boolean = true,
     private val installerCoordinator: ApkInstallerCoordinator = ApkInstallerCoordinator(context),
     private val widgetCoordinator: HomeWidgetCoordinator = HomeWidgetCoordinator(context),
     private val pushCoordinator: RuntimeFirebaseCoordinator = RuntimeFirebaseCoordinator(context),
     private val reminderCoordinator: CountdownReminderCoordinator = CountdownReminderCoordinator(context),
+    private val lockScreenCoordinator: LockScreenWallpaperCoordinator = LockScreenWallpaperCoordinator(context),
 ) : MethodChannel.MethodCallHandler {
 
     companion object {
@@ -49,15 +54,21 @@ class PlatformBridgePlugin(
         private const val REQ_POST_NOTIFICATIONS = 4102
         private const val REQ_SCAN_QR = 4104
         private const val REQ_PICK_COUNTDOWN_PHOTO = 4105
+        private const val REQ_PICK_LOCK_BASE_PHOTO = 4106
 
         @Volatile
         private var activePluginRef: WeakReference<PlatformBridgePlugin>? = null
 
+        fun isForegroundEngineAttached(): Boolean = activePluginRef?.get() != null
+
         /**
          * Forwards a foreground FCM data-only wakeup to the attached Flutter engine (`AU-18`).
+         * Returns `true` when a foreground engine was attached to handle it immediately.
          */
-        fun dispatchForegroundWakeup(l10nKey: String) {
-            activePluginRef?.get()?.notifyForegroundWakeup(l10nKey)
+        fun dispatchForegroundWakeup(l10nKey: String): Boolean {
+            val plugin = activePluginRef?.get() ?: return false
+            plugin.notifyForegroundWakeup(l10nKey)
+            return true
         }
     }
 
@@ -65,6 +76,7 @@ class PlatformBridgePlugin(
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
     private var pendingPickPhotoResult: MethodChannel.Result? = null
+    private var pendingPickLockBasePhotoResult: MethodChannel.Result? = null
     private var pendingDeepLink: String? = null
     private var pendingNotificationRoute: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -77,13 +89,15 @@ class PlatformBridgePlugin(
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).also {
             it.setMethodCallHandler(this)
         }
-        activePluginRef = WeakReference(this)
+        if (isForeground) {
+            activePluginRef = WeakReference(this)
+        }
     }
 
     fun detach() {
         methodChannel?.setMethodCallHandler(null)
         methodChannel = null
-        if (activePluginRef?.get() === this) {
+        if (isForeground && activePluginRef?.get() === this) {
             activePluginRef = null
         }
     }
@@ -95,10 +109,11 @@ class PlatformBridgePlugin(
     }
 
     fun handleIntent(intent: Intent?) {
-        // R34-I3: MainActivity is exported, so honor the route extra only for the notification-tap
-        // action that DeepSkyFirebaseMessagingService sets on its own PendingIntent.
+        // R34-I3: MainActivity is exported, so honor the route extra only for Deep Sky's own
+        // notification-tap or widget-tap PendingIntents.
         val notificationRoute = if (
-            intent?.action == DeepSkyFirebaseMessagingService.ACTION_NOTIFICATION_TAP
+            intent?.action == DeepSkyFirebaseMessagingService.ACTION_NOTIFICATION_TAP ||
+            intent?.action == CountdownWidgetProvider.ACTION_WIDGET_TAP
         ) {
             intent
                 .getStringExtra(DeepSkyFirebaseMessagingService.EXTRA_NOTIFICATION_ROUTE)
@@ -256,6 +271,19 @@ class PlatformBridgePlugin(
                 reminderCoordinator.cancelAll()
                 result.success(null)
             }
+            "syncWidgetSnapshot" -> handleSyncWidgetSnapshot(call, result)
+            "clearWidgetData" -> {
+                ioExecutor.execute {
+                    widgetCoordinator.clearAll()
+                    mainHandler.post { result.success(null) }
+                }
+            }
+            "requestPinCountdownWidget" -> result.success(widgetCoordinator.requestPinCountdownWidget())
+            "getWidgetCapabilities" -> result.success(widgetCoordinator.getCapabilitiesMap())
+            "pickLockScreenBasePhoto" -> handlePickLockScreenBasePhoto(result)
+            "loadLockScreenBasePhotoPreview" -> handleLoadLockScreenBasePhotoPreview(result)
+            "applyLockScreenWallpaper" -> handleApplyLockScreenWallpaper(call, result)
+            "clearLockScreenWallpaper" -> handleClearLockScreenWallpaper(call, result)
             else -> result.notImplemented()
         }
     }
@@ -444,6 +472,117 @@ class PlatformBridgePlugin(
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun handlePickLockScreenBasePhoto(result: MethodChannel.Result) {
+        val hostActivity = activity
+        if (hostActivity == null) {
+            result.error("picker_unavailable", "No host activity available to launch photo picker.", null)
+            return
+        }
+        pendingPickLockBasePhotoResult?.success(null)
+        pendingPickLockBasePhotoResult = result
+
+        val pickerIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+        }
+        try {
+            hostActivity.startActivityForResult(pickerIntent, REQ_PICK_LOCK_BASE_PHOTO)
+        } catch (_: Exception) {
+            pendingPickLockBasePhotoResult = null
+            result.error("picker_unavailable", "Unable to start system photo picker.", null)
+        }
+    }
+
+    private fun handleLoadLockScreenBasePhotoPreview(result: MethodChannel.Result) {
+        ioExecutor.execute {
+            val preview = runCatching {
+                if (!widgetCoordinator.hasLockScreenBasePhoto()) {
+                    null
+                } else {
+                    val bytes = widgetCoordinator.lockBasePhotoFile().readBytes()
+                    CountdownPhotoProcessor.createPreviewJpeg(bytes)
+                }
+            }.getOrNull()
+            mainHandler.post { result.success(preview) }
+        }
+    }
+
+    private fun handleSyncWidgetSnapshot(call: MethodCall, result: MethodChannel.Result) {
+        val rawProjection = call.argument<Map<*, *>>("projection")
+        if (rawProjection == null) {
+            result.error("invalid_args", "Missing widget projection payload.", null)
+            return
+        }
+        val projection = WidgetProjection.fromMap(rawProjection)
+        val thumbBytes = call.argument<ByteArray>("coverThumbnailBytes")
+        val fromBackground = call.argument<Boolean>("fromBackground") ?: false
+        ioExecutor.execute {
+            val applied = runCatching {
+                widgetCoordinator.saveProjectionAndRefresh(
+                    projection = projection,
+                    coverThumbnailBytes = thumbBytes,
+                    fromBackground = fromBackground,
+                )
+            }.getOrElse { err ->
+                mainHandler.post {
+                    result.error("widget_sync_failed", err.message ?: "Failed to sync widget.", null)
+                }
+                return@execute
+            }
+            mainHandler.post { result.success(applied) }
+        }
+    }
+
+    private fun handleApplyLockScreenWallpaper(call: MethodCall, result: MethodChannel.Result) {
+        val enabled = call.argument<Boolean>("enabled") ?: false
+        val backdropMode = call.argument<String>("backdropMode") ?: HomeWidgetCoordinator.BACKDROP_SKY
+        val offsetPercent = call.argument<Number>("verticalOffsetPercent")?.toInt()
+            ?: widgetCoordinator.getLockScreenOffsetPercent()
+        ioExecutor.execute {
+            val outcome = runCatching {
+                widgetCoordinator.setLockScreenWallpaperConfig(
+                    enabled = enabled,
+                    backdropMode = backdropMode,
+                    offsetPercent = offsetPercent,
+                )
+                if (enabled) {
+                    lockScreenCoordinator.composeAndApplyIfEnabled()
+                } else {
+                    lockScreenCoordinator.clearLockScreenWallpaper(deleteBasePhoto = false)
+                    false
+                }
+            }
+            mainHandler.post {
+                outcome
+                    .onSuccess { applied -> result.success(applied) }
+                    .onFailure { err ->
+                        result.error(
+                            "wallpaper_failed",
+                            err.message ?: "Failed to update lock-screen wallpaper.",
+                            null,
+                        )
+                    }
+            }
+        }
+    }
+
+    private fun handleClearLockScreenWallpaper(call: MethodCall, result: MethodChannel.Result) {
+        val deleteBasePhoto = call.argument<Boolean>("deleteBasePhoto") ?: false
+        ioExecutor.execute {
+            runCatching {
+                lockScreenCoordinator.clearLockScreenWallpaper(deleteBasePhoto = deleteBasePhoto)
+            }
+            mainHandler.post { result.success(true) }
+        }
+    }
+
     private fun handleSyncCountdownReminders(call: MethodCall, result: MethodChannel.Result) {
         val rawItems = call.argument<List<Map<String, Any?>>>("reminders").orEmpty()
         val specs = rawItems.mapNotNull { entry ->
@@ -465,6 +604,47 @@ class PlatformBridgePlugin(
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQ_PICK_LOCK_BASE_PHOTO) {
+            val callback = pendingPickLockBasePhotoResult ?: return true
+            pendingPickLockBasePhotoResult = null
+            if (resultCode != Activity.RESULT_OK) {
+                callback.success(null)
+                return true
+            }
+            val uri = data?.data
+            if (uri == null) {
+                callback.success(null)
+                return true
+            }
+            ioExecutor.execute {
+                val processedPreview = runCatching {
+                    val (targetW, targetH) = lockScreenCoordinator.targetCanvasSize()
+                    val fullBytes = CountdownPhotoProcessor.processToExifStrippedLockScreenJpeg(
+                        context = context,
+                        uri = uri,
+                        targetWidth = targetW,
+                        targetHeight = targetH,
+                    )
+                    widgetCoordinator.saveLockScreenBasePhotoBytes(fullBytes)
+                    if (widgetCoordinator.isLockScreenWallpaperEnabled()) {
+                        lockScreenCoordinator.composeAndApplyIfEnabled()
+                    }
+                    CountdownPhotoProcessor.createPreviewJpeg(fullBytes)
+                }
+                mainHandler.post {
+                    processedPreview
+                        .onSuccess { bytes -> callback.success(bytes) }
+                        .onFailure { err ->
+                            callback.error(
+                                "photo_processing_failed",
+                                err.message ?: "Unable to process selected photo.",
+                                null,
+                            )
+                        }
+                }
+            }
+            return true
+        }
         if (requestCode == REQ_PICK_COUNTDOWN_PHOTO) {
             val callback = pendingPickPhotoResult ?: return true
             pendingPickPhotoResult = null

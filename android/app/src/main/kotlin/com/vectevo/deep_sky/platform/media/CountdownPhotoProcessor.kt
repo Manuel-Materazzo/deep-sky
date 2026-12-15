@@ -22,6 +22,9 @@ object CountdownPhotoProcessor {
     private const val MAX_HEIGHT = 720
     private const val TARGET_ASPECT = 16.0 / 9.0
     private const val JPEG_QUALITY = 85
+    private const val LOCK_MAX_WIDTH = 1440
+    private const val LOCK_MAX_HEIGHT = 3200
+    private const val LOCK_JPEG_QUALITY = 88
 
     fun processToExifStripped16x9Jpeg(context: Context, uri: Uri): ByteArray {
         val resolver = context.contentResolver
@@ -86,6 +89,110 @@ object CountdownPhotoProcessor {
         }
     }
 
+    /**
+     * Decodes a user-selected image URI, applies EXIF orientation, center-crops to match the
+     * target portrait lock-screen dimensions (capped at 1440x3200), and re-encodes as a clean
+     * JPEG with all EXIF/GPS/XMP metadata stripped (`S5b-AND-01`, `S-05`, `ADR-0015`).
+     */
+    fun processToExifStrippedLockScreenJpeg(
+        context: Context,
+        uri: Uri,
+        targetWidth: Int,
+        targetHeight: Int,
+    ): ByteArray {
+        val safeTargetW = targetWidth.coerceIn(720, LOCK_MAX_WIDTH)
+        val safeTargetH = targetHeight.coerceIn(1280, LOCK_MAX_HEIGHT)
+        val targetAspect = safeTargetW.toDouble() / safeTargetH.toDouble()
+        val resolver = context.contentResolver
+
+        val orientation = resolver.openInputStream(uri)?.use { stream ->
+            runCatching {
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL,
+                )
+            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        } ?: ExifInterface.ORIENTATION_NORMAL
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: throw IllegalStateException("Unable to open selected image.")
+
+        val srcWidth = bounds.outWidth
+        val srcHeight = bounds.outHeight
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            throw IllegalArgumentException("Unsupported or corrupted image.")
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = computeInSampleSize(srcWidth, srcHeight, safeTargetW * 2, safeTargetH * 2)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        } ?: throw IllegalStateException("Failed to decode selected image.")
+
+        var oriented = decoded
+        try {
+            oriented = applyExifOrientation(decoded, orientation)
+            val cropped = centerCropToAspect(oriented, targetAspect)
+            try {
+                val scaled = scaleDownToBounds(cropped, safeTargetW, safeTargetH)
+                try {
+                    val out = ByteArrayOutputStream()
+                    // Re-encoding a raw Bitmap to JPEG inherently drops all EXIF/GPS/XMP segments (S-05).
+                    val ok = scaled.compress(Bitmap.CompressFormat.JPEG, LOCK_JPEG_QUALITY, out)
+                    if (!ok) {
+                        throw IllegalStateException("JPEG compression failed.")
+                    }
+                    return out.toByteArray()
+                } finally {
+                    if (scaled !== cropped) {
+                        scaled.recycle()
+                    }
+                }
+            } finally {
+                if (cropped !== oriented) {
+                    cropped.recycle()
+                }
+            }
+        } finally {
+            if (oriented !== decoded) {
+                oriented.recycle()
+            }
+            decoded.recycle()
+        }
+    }
+
+    /**
+     * Produces a lightweight preview JPEG (`<= 360x640`) for the Flutter Settings live preview card.
+     */
+    fun createPreviewJpeg(
+        rawJpeg: ByteArray,
+        maxWidth: Int = 360,
+        maxHeight: Int = 640,
+    ): ByteArray {
+        val decoded = BitmapFactory.decodeByteArray(rawJpeg, 0, rawJpeg.size)
+            ?: throw IllegalArgumentException("Unable to decode lock-screen base image.")
+        try {
+            val scaled = scaleDownToBounds(decoded, maxWidth, maxHeight)
+            try {
+                val out = ByteArrayOutputStream()
+                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)) {
+                    throw IllegalStateException("Preview JPEG compression failed.")
+                }
+                return out.toByteArray()
+            } finally {
+                if (scaled !== decoded) {
+                    scaled.recycle()
+                }
+            }
+        } finally {
+            decoded.recycle()
+        }
+    }
+
     private fun computeInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
         var inSampleSize = 1
         while ((width / inSampleSize) > reqWidth || (height / inSampleSize) > reqHeight) {
@@ -115,34 +222,40 @@ object CountdownPhotoProcessor {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
-    private fun centerCrop16x9(bitmap: Bitmap): Bitmap {
+    private fun centerCrop16x9(bitmap: Bitmap): Bitmap =
+        centerCropToAspect(bitmap, TARGET_ASPECT)
+
+    private fun centerCropToAspect(bitmap: Bitmap, targetAspect: Double): Bitmap {
         val w = bitmap.width
         val h = bitmap.height
         val currentAspect = w.toDouble() / h.toDouble()
-        if (kotlin.math.abs(currentAspect - TARGET_ASPECT) < 0.01) {
+        if (kotlin.math.abs(currentAspect - targetAspect) < 0.01) {
             return bitmap
         }
         val cropW: Int
         val cropH: Int
-        if (currentAspect > TARGET_ASPECT) {
+        if (currentAspect > targetAspect) {
             cropH = h
-            cropW = min(w, (h * TARGET_ASPECT).roundToInt().coerceAtLeast(1))
+            cropW = min(w, (h * targetAspect).roundToInt().coerceAtLeast(1))
         } else {
             cropW = w
-            cropH = min(h, (w / TARGET_ASPECT).roundToInt().coerceAtLeast(1))
+            cropH = min(h, (w / targetAspect).roundToInt().coerceAtLeast(1))
         }
         val x = ((w - cropW) / 2).coerceAtLeast(0)
         val y = ((h - cropH) / 2).coerceAtLeast(0)
         return Bitmap.createBitmap(bitmap, x, y, cropW, cropH)
     }
 
-    private fun scaleDownIfNeeded(bitmap: Bitmap): Bitmap {
-        if (bitmap.width <= MAX_WIDTH && bitmap.height <= MAX_HEIGHT) {
+    private fun scaleDownIfNeeded(bitmap: Bitmap): Bitmap =
+        scaleDownToBounds(bitmap, MAX_WIDTH, MAX_HEIGHT)
+
+    private fun scaleDownToBounds(bitmap: Bitmap, maxW: Int, maxH: Int): Bitmap {
+        if (bitmap.width <= maxW && bitmap.height <= maxH) {
             return bitmap
         }
         val ratio = min(
-            MAX_WIDTH.toDouble() / bitmap.width.toDouble(),
-            MAX_HEIGHT.toDouble() / bitmap.height.toDouble(),
+            maxW.toDouble() / bitmap.width.toDouble(),
+            maxH.toDouble() / bitmap.height.toDouble(),
         )
         val targetW = (bitmap.width * ratio).roundToInt().coerceAtLeast(1)
         val targetH = (bitmap.height * ratio).roundToInt().coerceAtLeast(1)
