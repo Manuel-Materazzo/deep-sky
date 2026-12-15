@@ -320,4 +320,100 @@ void main() {
       expect(checkedWindowImages, 2);
     },
   );
+
+  test('SceneStateMapper derives seasonal christmas_tree and pet_sleeping states by local date', () {
+    const SceneStateMapper mapper = SceneStateMapper();
+
+    SceneStateSnapshot deriveAt(DateTime local) => mapper.derive(
+      events: const <CachedEventEntry>[],
+      localDeviceId: 'dev-a',
+      nowUtc: local.toUtc(),
+      nowLocal: local,
+    );
+
+    // Regular month (November): tree hidden, pet sleeping.
+    final SceneStateSnapshot nov = deriveAt(DateTime(2026, 11, 30, 12, 0));
+    expect(nov.slotStates['christmas_tree'], 'hidden');
+    expect(nov.slotStates['pet_sleeping'], 'sleeping');
+
+    // December 1..30: tree visible, pet christmas.
+    for (final DateTime date in <DateTime>[
+      DateTime(2026, 12, 1, 0, 5),
+      DateTime(2026, 12, 15, 12, 0),
+      DateTime(2026, 12, 30, 23, 59),
+    ]) {
+      final SceneStateSnapshot dec = deriveAt(date);
+      expect(dec.slotStates['christmas_tree'], 'visible');
+      expect(dec.slotStates['pet_sleeping'], 'christmas');
+    }
+
+    // Dec 31: tree still visible, pet switches to new_year.
+    final SceneStateSnapshot dec31 = deriveAt(DateTime(2026, 12, 31, 18, 0));
+    expect(dec31.slotStates['christmas_tree'], 'visible');
+    expect(dec31.slotStates['pet_sleeping'], 'new_year');
+
+    // Jan 1..5: tree hidden, pet new_year.
+    for (final DateTime date in <DateTime>[
+      DateTime(2027, 1, 1, 0, 1),
+      DateTime(2027, 1, 5, 23, 59),
+    ]) {
+      final SceneStateSnapshot janNewYear = deriveAt(date);
+      expect(janNewYear.slotStates['christmas_tree'], 'hidden');
+      expect(janNewYear.slotStates['pet_sleeping'], 'new_year');
+    }
+
+    // Jan 6: back to regular state.
+    final SceneStateSnapshot jan6 = deriveAt(DateTime(2027, 1, 6, 8, 0));
+    expect(jan6.slotStates['christmas_tree'], 'hidden');
+    expect(jan6.slotStates['pet_sleeping'], 'sleeping');
+  });
+
+  testWidgets(
+    'HybridSceneCanvas skips touch target for christmas_tree when hidden and renders it when visible',
+    (WidgetTester tester) async {
+      final SceneManifest v1Manifest = parser.parseJson(
+        File('content/packs/v1/manifest.json').readAsStringSync(),
+      );
+
+      Widget buildCanvas(Map<String, String> slotStates) {
+        return MaterialApp(
+          theme: DeepSkyTheme.dark(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              child: HybridSceneCanvas(
+                manifest: v1Manifest,
+                packAssetRoot: 'content/packs/v1',
+                reduceMotion: true,
+                slotStates: slotStates,
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(
+        buildCanvas(const <String, String>{
+          'window': 'day',
+          'christmas_tree': 'hidden',
+          'pet_sleeping': 'sleeping',
+        }),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('scene-slot-christmas_tree')), findsNothing);
+
+      await tester.pumpWidget(
+        buildCanvas(const <String, String>{
+          'window': 'day',
+          'christmas_tree': 'visible',
+          'pet_sleeping': 'christmas',
+        }),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const Key('scene-slot-christmas_tree')),
+        findsOneWidget,
+      );
+    },
+  );
 }

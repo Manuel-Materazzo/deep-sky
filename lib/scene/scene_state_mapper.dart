@@ -350,10 +350,22 @@ class SceneStateMapper {
       countdowns: List<SharedCountdown>.unmodifiable(allCountdowns),
     );
 
+    final bool isDecember = resolvedNowLocal.month == DateTime.december;
+    final bool isNewYearWindow =
+        (resolvedNowLocal.month == DateTime.december &&
+            resolvedNowLocal.day == 31) ||
+        (resolvedNowLocal.month == DateTime.january &&
+            resolvedNowLocal.day <= 5);
+    final String petState = isNewYearWindow
+        ? 'new_year'
+        : (isDecember ? 'christmas' : 'sleeping');
+
     return SceneStateSnapshot(
       slotStates: <String, String>{
         'window': activeSky.manifestState,
         'floor_lamp': activeUnseenPartnerThought != null ? 'lit' : 'calm',
+        'christmas_tree': isDecember ? 'visible' : 'hidden',
+        'pet_sleeping': petState,
       },
       sharedSnapshot: sharedSnapshot,
       skyPeriod: activeSky,

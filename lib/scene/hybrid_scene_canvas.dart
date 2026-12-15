@@ -376,6 +376,16 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     return slot.defaultState;
   }
 
+  List<SceneLayer> _resolveSlotLayers(
+    SceneSlot slot, [
+    String? resolvedStateKey,
+  ]) {
+    final String stateKey = resolvedStateKey ?? _resolveSlotStateKey(slot);
+    return slot.states[stateKey] ??
+        slot.states[slot.defaultState] ??
+        const <SceneLayer>[];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool disableAnimations =
@@ -470,7 +480,8 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
 
               // Interactive normalized touch areas sorted for predictable TalkBack traversal.
               for (int i = 0; i < sortedSlots.length; i++)
-                if (sortedSlots[i].id != 'floor')
+                if (sortedSlots[i].id != 'floor' &&
+                    _resolveSlotLayers(sortedSlots[i]).isNotEmpty)
                   _buildSlotTouchTarget(
                     slot: sortedSlots[i],
                     sortIndex: i + 1,
@@ -531,10 +542,7 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     required bool hasCouchSlot,
   }) {
     final String stateKey = _resolveSlotStateKey(slot);
-    final List<SceneLayer> rawLayers =
-        slot.states[stateKey] ??
-        slot.states[slot.defaultState] ??
-        const <SceneLayer>[];
+    final List<SceneLayer> rawLayers = _resolveSlotLayers(slot, stateKey);
     final List<SceneLayer> layers = List<SceneLayer>.from(rawLayers)
       ..sort((SceneLayer a, SceneLayer b) => a.zOffset.compareTo(b.zOffset));
 
