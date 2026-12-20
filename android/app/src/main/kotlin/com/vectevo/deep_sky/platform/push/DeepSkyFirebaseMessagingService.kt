@@ -11,6 +11,8 @@ import com.google.firebase.messaging.RemoteMessage
 import com.vectevo.deep_sky.MainActivity
 import com.vectevo.deep_sky.R
 import com.vectevo.deep_sky.platform.PlatformBridgePlugin
+import com.vectevo.deep_sky.platform.widget.BackgroundWidgetSyncWorker
+import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
 
 /**
  * Handles background data-only FCM wakeup messages and token rotation (`SP-01`, `S-02`, `S3-AND-01`).
@@ -42,8 +44,13 @@ class DeepSkyFirebaseMessagingService : FirebaseMessagingService() {
         // Privacy rule S-02: ignore any unexpected display fields and resolve purely from l10nKey.
         val key = message.data["l10nKey"] ?: "wakeup.generic"
         coordinator.recordWakeup(key, System.currentTimeMillis())
-        // AU-18: If the Flutter engine is currently attached, wake Dart to trigger silent sync.
-        PlatformBridgePlugin.dispatchForegroundWakeup(key)
+        // AU-18 / ADR-0015: If the Flutter engine is currently attached, wake Dart directly.
+        // Otherwise, if any Countdown widget or lock-screen wallpaper is active, enqueue
+        // expedited WorkManager headless E2EE sync (`S5b-AND-02`).
+        val handledInForeground = PlatformBridgePlugin.dispatchForegroundWakeup(key)
+        if (!handledInForeground && HomeWidgetCoordinator(applicationContext).needsBackgroundRefresh()) {
+            BackgroundWidgetSyncWorker.enqueue(applicationContext)
+        }
 
         val bodyResId = when (key) {
             "wakeup.thinking_of_you" -> R.string.push_body_thinking_of_you

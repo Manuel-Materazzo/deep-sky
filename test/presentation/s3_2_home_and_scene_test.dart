@@ -278,6 +278,17 @@ void main() {
         expect(find.byKey(const Key('scene-slot-couch')), findsOneWidget);
         expect(find.byKey(const Key('scene-slot-floor_lamp')), findsOneWidget);
         expect(find.byKey(const Key('scene-slot-floor')), findsNothing);
+
+        // S3-5 / S2-D02: Countdown card rests directly on the continuous
+        // illustrated floor of HybridSceneCanvas rather than below it.
+        final Rect sceneRect = tester.getRect(
+          find.byKey(const Key('ds2-scene-canvas')),
+        );
+        final Rect countdownRect = tester.getRect(
+          find.byKey(const Key('home-countdown-empty-card')),
+        );
+        expect(countdownRect.top, greaterThanOrEqualTo(sceneRect.top));
+        expect(countdownRect.bottom, lessThanOrEqualTo(sceneRect.bottom));
       },
     );
   }

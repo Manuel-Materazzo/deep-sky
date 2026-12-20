@@ -1,0 +1,500 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:deep_sky/data/background_widget_sync.dart';
+import 'package:deep_sky/data/secure_key_store.dart';
+import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
+import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/platform_capabilities.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
+import 'package:deep_sky/platform/native_bridge.dart';
+import 'package:deep_sky/presentation/deep_sky_controller.dart';
+import 'package:deep_sky/presentation/screens/settings_page.dart';
+import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+
+class _RecordingWidgetNativeBridge extends NativeBridge {
+  final List<WidgetProjection> syncedProjections = <WidgetProjection>[];
+  final List<Uint8List?> syncedThumbnails = <Uint8List?>[];
+  final List<bool> fromBackgroundFlags = <bool>[];
+  int clearWidgetDataCalls = 0;
+  int clearRemindersCalls = 0;
+  int requestPinCalls = 0;
+  int applyWallpaperCalls = 0;
+  int clearWallpaperCalls = 0;
+  bool pinShouldSucceed = true;
+  bool lockWallpaperEnabled = false;
+  LockScreenBackdropMode backdropMode = LockScreenBackdropMode.sky;
+  int offsetPercent = 58;
+  bool hasBasePhoto = false;
+  Uint8List? pickedPreviewBytes;
+
+  @override
+  Future<PlatformCapabilities> getPlatformCapabilities() async =>
+      const PlatformCapabilities(
+        packageName: 'com.vectevo.deep_sky',
+        androidApiLevel: 35,
+        versionName: '1.4.0',
+        versionCode: 5,
+        supportsRequestInstallPackages: false,
+      );
+
+  @override
+  Future<bool> syncWidgetSnapshot(
+    WidgetProjection projection, {
+    Uint8List? coverThumbnailBytes,
+    bool fromBackground = false,
+  }) async {
+    syncedProjections.add(projection);
+    syncedThumbnails.add(coverThumbnailBytes);
+    fromBackgroundFlags.add(fromBackground);
+    return true;
+  }
+
+  @override
+  Future<void> clearWidgetData() async {
+    clearWidgetDataCalls++;
+    lockWallpaperEnabled = false;
+    hasBasePhoto = false;
+  }
+
+  @override
+  Future<void> clearCountdownReminders() async {
+    clearRemindersCalls++;
+  }
+
+  @override
+  Future<bool> requestPinCountdownWidget() async {
+    requestPinCalls++;
+    return pinShouldSucceed;
+  }
+
+  @override
+  Future<WidgetCapabilities> getWidgetCapabilities() async =>
+      WidgetCapabilities(
+        supported: true,
+        canPinAppWidget: true,
+        activeWidgetCount: 1,
+        supportsLockScreenWidgets: false,
+        supportsLockScreenWallpaper: true,
+        lockScreenWallpaperEnabled: lockWallpaperEnabled,
+        backdropMode: backdropMode,
+        verticalOffsetPercent: offsetPercent,
+        hasLockScreenBasePhoto: hasBasePhoto,
+      );
+
+  @override
+  Future<Uint8List?> pickLockScreenBasePhoto() async {
+    if (pickedPreviewBytes != null) {
+      hasBasePhoto = true;
+    }
+    return pickedPreviewBytes;
+  }
+
+  @override
+  Future<Uint8List?> loadLockScreenBasePhotoPreview() async =>
+      hasBasePhoto ? pickedPreviewBytes : null;
+
+  @override
+  Future<bool> applyLockScreenWallpaper({
+    required bool enabled,
+    required LockScreenBackdropMode backdropMode,
+    required int verticalOffsetPercent,
+  }) async {
+    applyWallpaperCalls++;
+    lockWallpaperEnabled = enabled;
+    this.backdropMode = backdropMode;
+    offsetPercent = verticalOffsetPercent;
+    return enabled;
+  }
+
+  @override
+  Future<bool> clearLockScreenWallpaper({bool deleteBasePhoto = false}) async {
+    clearWallpaperCalls++;
+    lockWallpaperEnabled = false;
+    if (deleteBasePhoto) {
+      hasBasePhoto = false;
+      pickedPreviewBytes = null;
+    }
+    return true;
+  }
+}
+
+Future<LocalDeviceIdentity> _seedIdentity(
+  InMemorySecureKeyStore store, {
+  String coupleId = 'couple-5b',
+  String deviceId = 'dev-a-5b',
+}) async {
+  final DeepSkyCrypto crypto = DeepSkyCrypto();
+  final authKp = await crypto.generateDeviceAuthKeyPair();
+  final kemKp = await crypto.generateDeviceKemKeyPair();
+  final LocalDeviceIdentity id = LocalDeviceIdentity(
+    serverUrl: 'https://couple.example.test',
+    coupleId: coupleId,
+    deviceId: deviceId,
+    deviceLabel: 'Phone A',
+    authPrivateKeySeed: Uint8List.fromList(
+      await authKp.extractPrivateKeyBytes(),
+    ),
+    authPublicKey: Uint8List.fromList((await authKp.extractPublicKey()).bytes),
+    kemPrivateKey: Uint8List.fromList(await kemKp.extractPrivateKeyBytes()),
+    kemPublicKey: Uint8List.fromList((await kemKp.extractPublicKey()).bytes),
+    recoverySeed: Uint8List.fromList(List<int>.generate(32, (int i) => i + 11)),
+    pairingCompleted: true,
+    nameSetupCompleted: true,
+    recoverySavedConfirmed: true,
+    memberSlot: 'A',
+  );
+  await store.write('deep_sky.device_identity.v1', jsonEncode(id.toJson()));
+  return id;
+}
+
+Uint8List _sampleJpegBytes(int width, int height) {
+  final img.Image canvas = img.Image(width: width, height: height);
+  img.fill(canvas, color: img.ColorRgb8(244, 114, 182));
+  return Uint8List.fromList(img.encodeJpg(canvas, quality: 85));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final String manifestRaw = File('content/packs/v1/manifest.json')
+      .readAsStringSync();
+
+  test(
+    'controller pushes widget projection on mutations and wipes on unpair',
+    () async {
+      final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+      await _seedIdentity(store);
+      final _RecordingWidgetNativeBridge bridge =
+          _RecordingWidgetNativeBridge();
+
+      final List<Map<String, Object?>> stored = <Map<String, Object?>>[];
+      final MockClient server = MockClient((http.Request req) async {
+        if (req.url.path == '/api/v1/system/compatibility') {
+          return http.Response(
+            '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/sync/envelopes' && req.method == 'GET') {
+          return http.Response(
+            jsonEncode(<String, Object?>{
+              'items': stored,
+              'nextAfterSeq': stored.length,
+              'hasMore': false,
+              'coupleKeyEpoch': 1,
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/sync/envelopes' && req.method == 'POST') {
+          final Map<String, Object?> body =
+              jsonDecode(req.body) as Map<String, Object?>;
+          final Map<String, Object?> row = <String, Object?>{
+            ...body,
+            'coupleId': 'couple-5b',
+            'senderDeviceId': 'dev-a-5b',
+            'seq': stored.length + 1,
+            'createdAtServer': DateTime.now().toUtc().toIso8601String(),
+          };
+          stored.add(row);
+          return http.Response(jsonEncode(row), 201);
+        }
+        if (req.url.path == '/api/v1/pairing/devices') {
+          return http.Response('[]', 200);
+        }
+        if (req.url.path == '/api/v1/pairing/couple' &&
+            req.method == 'DELETE') {
+          return http.Response('', 204);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final DateTime fixedNow = DateTime.utc(2026, 12, 8, 12, 0);
+      final DeepSkyController ctrl = DeepSkyController(
+        keyStore: store,
+        httpClient: server,
+        nativeBridge: bridge,
+        loadAssetString: (_) async => manifestRaw,
+        clockUtc: () => fixedNow,
+        clockLocal: () => fixedNow,
+        enableSkyRefreshTimer: false,
+      );
+      await ctrl.initialize();
+      addTearDown(ctrl.dispose);
+
+      expect(bridge.syncedProjections, isNotEmpty);
+      expect(bridge.syncedProjections.last.countdown, isNull);
+
+      await ctrl.upsertCountdown(
+        title: 'Weekend al lago',
+        emoji: '⛰️',
+        location: 'Como',
+        targetAtUtc: fixedNow.add(const Duration(days: 3)),
+      );
+      expect(bridge.syncedProjections.last.countdown?.title, 'Weekend al lago');
+      expect(bridge.syncedProjections.last.countdown?.location, 'Como');
+
+      // Enabling discreet Home widgets redacts title/location immediately.
+      await ctrl.setDiscreetHomeWidgets(true);
+      expect(bridge.syncedProjections.last.isDiscreetOnly, isTrue);
+      expect(bridge.syncedProjections.last.countdown?.title, isNull);
+      expect(bridge.syncedProjections.last.countdown?.location, isNull);
+
+      // Unpair wipes widgets & lock-screen wallpaper (`S-03`).
+      await ctrl.unpairCouple();
+      expect(bridge.clearWidgetDataCalls, 1);
+    },
+  );
+
+  test('runHeadlessBackgroundWidgetSync decrypts countdown + thumbnail and wipes on 401', () async {
+    final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+    final LocalDeviceIdentity id = await _seedIdentity(store);
+    final DeepSkyCrypto crypto = DeepSkyCrypto();
+    final Uint8List rootKey = await crypto.deriveCoupleRootKey(
+      id.recoverySeed!,
+    );
+    final DateTime fixedNow = DateTime.utc(2026, 12, 8, 12, 0);
+
+    final Uint8List coverBytes = _sampleJpegBytes(800, 450);
+    final encryptedBlob = await crypto.encryptBlob(
+      epochSecret: rootKey,
+      coupleId: id.coupleId,
+      blobId: 'blob-bg-1',
+      keyEpoch: 1,
+      plaintext: coverBytes,
+    );
+    final EncryptedEnvelope env = await crypto.encryptEnvelope(
+      rootKey: rootKey,
+      coupleId: id.coupleId,
+      envelopeId: 'env-cd-1',
+      senderDeviceId: 'dev-partner',
+      channel: EnvelopeChannel.event,
+      keyEpoch: 1,
+      payload: DecryptedEnvelopePayload(
+        schemaVersion: 1,
+        eventType: 'countdown_upsert',
+        authorDeviceId: 'dev-partner',
+        authorMemberSlot: 'B',
+        createdAtClient: fixedNow,
+        body: <String, Object?>{
+          'countdownId': 'cd-bg-1',
+          'title': 'Natale Insieme',
+          'emoji': '🚂',
+          'location': 'Giovinazzo',
+          'targetAtUtc': fixedNow
+              .add(const Duration(days: 2))
+              .toIso8601String(),
+          'coverBlob': <String, Object?>{
+            'blobId': 'blob-bg-1',
+            'keyEpoch': 1,
+            'nonceBase64': base64UrlEncode(encryptedBlob.nonce),
+            'sha256Ciphertext': encryptedBlob.sha256Hex,
+            'mimeType': 'image/jpeg',
+            'sizeBytes': encryptedBlob.ciphertextWithTag.length,
+          },
+          'todos': const <Object?>[],
+          'deletedTodoIds': const <String>[],
+          'updatedAtUtc': fixedNow.toIso8601String(),
+        },
+      ),
+    );
+
+    bool revokeDevice = false;
+    final MockClient server = MockClient((http.Request req) async {
+      if (revokeDevice) {
+        return http.Response('{"code":"DEVICE_REVOKED"}', 401);
+      }
+      if (req.url.path == '/api/v1/sync/envelopes' && req.method == 'GET') {
+        return http.Response(
+          jsonEncode(<String, Object?>{
+            'items': <Map<String, Object?>>[
+              <String, Object?>{
+                ...env.toUploadJson(),
+                'coupleId': id.coupleId,
+                'senderDeviceId': 'dev-partner',
+                'seq': 1,
+                'createdAtServer': fixedNow.toIso8601String(),
+              },
+            ],
+            'nextAfterSeq': 1,
+            'hasMore': false,
+            'coupleKeyEpoch': 1,
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/v1/pairing/devices') {
+        return http.Response('[]', 200);
+      }
+      if (req.url.path == '/api/v1/blobs/blob-bg-1' && req.method == 'GET') {
+        return http.Response.bytes(encryptedBlob.ciphertextWithTag, 200);
+      }
+      return http.Response('{}', 404);
+    });
+
+    final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge();
+    final bool ok = await runHeadlessBackgroundWidgetSync(
+      keyStore: store,
+      crypto: crypto,
+      httpClient: server,
+      nativeBridge: bridge,
+      clockUtc: () => fixedNow,
+      clockLocal: () => fixedNow,
+      closeHttpClientOnFinish: false,
+    );
+
+    expect(ok, isTrue);
+    expect(bridge.syncedProjections, hasLength(1));
+    expect(bridge.fromBackgroundFlags.single, isTrue);
+    expect(bridge.syncedProjections.single.countdown?.title, 'Natale Insieme');
+    expect(bridge.syncedThumbnails.single, isNotNull);
+
+    // Revoked device triggers clean wipe on next background wakeup (`S-03`).
+    revokeDevice = true;
+    final bool wipedOk = await runHeadlessBackgroundWidgetSync(
+      keyStore: store,
+      crypto: crypto,
+      httpClient: server,
+      nativeBridge: bridge,
+      clockUtc: () => fixedNow,
+      clockLocal: () => fixedNow,
+    );
+    expect(wipedOk, isTrue);
+    expect(bridge.clearWidgetDataCalls, 1);
+    expect(bridge.clearRemindersCalls, 1);
+  });
+
+  testWidgets(
+    'SettingsPage renders WidgetSettingsCard in IT/EN, Light/Dark, and 200% text scale',
+    (WidgetTester tester) async {
+      final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+      final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge()
+        ..pickedPreviewBytes = _sampleJpegBytes(200, 360);
+
+      final MockClient server = MockClient((http.Request req) async {
+        if (req.url.path == '/api/v1/system/compatibility') {
+          return http.Response(
+            '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/sync/envelopes') {
+          return http.Response(
+            '{"items":[],"nextAfterSeq":0,"hasMore":false,"coupleKeyEpoch":1}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/pairing/devices') {
+          return http.Response('[]', 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final DeepSkyController ctrl = DeepSkyController(
+        keyStore: store,
+        httpClient: server,
+        nativeBridge: bridge,
+        loadAssetString: (_) async => manifestRaw,
+        enableSkyRefreshTimer: false,
+      );
+      addTearDown(ctrl.dispose);
+
+      await tester.runAsync(() async {
+        await _seedIdentity(store);
+        await ctrl.initialize();
+      });
+
+      Widget buildSettingsApp({required ThemeMode themeMode}) {
+        return MaterialApp(
+          key: ValueKey<ThemeMode>(themeMode),
+          theme: DeepSkyTheme.light(),
+          darkTheme: DeepSkyTheme.dark(),
+          themeMode: themeMode,
+          builder: (BuildContext context, Widget? child) {
+            return MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            );
+          },
+          home: SettingsPage(controller: ctrl),
+        );
+      }
+
+      await tester.pumpWidget(buildSettingsApp(themeMode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+
+      final Finder scrollable = find.byType(Scrollable).first;
+      final Finder widgetsCard = find.byKey(const Key('settings-widgets-card'));
+      await tester.scrollUntilVisible(widgetsCard, 300, scrollable: scrollable);
+      expect(widgetsCard, findsOneWidget);
+
+      final Finder previewFinder = find.byKey(
+        const Key('lock-screen-wallpaper-preview'),
+      );
+      await tester.ensureVisible(previewFinder);
+      await tester.pumpAndSettle();
+      expect(previewFinder, findsOneWidget);
+
+      // Scroll to pin button and toggles and interact with them.
+      final Finder pinBtn = find.byKey(
+        const Key('pin-countdown-widget-button'),
+      );
+      await tester.ensureVisible(pinBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(pinBtn);
+      await tester.pumpAndSettle();
+      expect(bridge.requestPinCalls, 1);
+
+      final Finder wallpaperSwitch = find.byKey(
+        const Key('lock-screen-wallpaper-switch'),
+      );
+      await tester.ensureVisible(wallpaperSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(wallpaperSwitch);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isTrue);
+      expect(bridge.applyWallpaperCalls, greaterThanOrEqualTo(1));
+
+      final Finder pickPhotoBtn = find.byKey(
+        const Key('lock-screen-pick-photo-button'),
+      );
+      await tester.ensureVisible(pickPhotoBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(pickPhotoBtn);
+      await tester.pumpAndSettle();
+      expect(
+        ctrl.localSceneViewState.lockScreenBackdropMode,
+        LockScreenBackdropMode.photo,
+      );
+
+      final Finder clearBtn = find.byKey(const Key('lock-screen-clear-button'));
+      await tester.ensureVisible(clearBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
+      expect(bridge.clearWallpaperCalls, greaterThanOrEqualTo(1));
+
+      // Switch to English + Light theme and verify zero overflow at 200% text scale.
+      await tester.runAsync(() => ctrl.setLanguageCode('en'));
+      await tester.pumpWidget(buildSettingsApp(themeMode: ThemeMode.light));
+      await tester.pumpAndSettle();
+      final Finder enTitle = find.text('Widgets & lock screen');
+      await tester.scrollUntilVisible(
+        enTitle,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(enTitle, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

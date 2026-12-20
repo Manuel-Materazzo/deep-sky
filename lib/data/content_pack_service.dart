@@ -498,6 +498,7 @@ class ContentPackService {
     required String expectedPackId,
     SemanticVersion? serverMinPackVersion,
     bool manualForce = false,
+    void Function(bool isDownloading)? onDownloadStateChanged,
   }) => _synchronized(
     () => _syncFromServerLocked(
       expectedPackId: expectedPackId,
@@ -506,6 +507,7 @@ class ContentPackService {
       currentActivePackVersion: currentActivePackVersion,
       serverMinPackVersion: serverMinPackVersion,
       manualForce: manualForce,
+      onDownloadStateChanged: onDownloadStateChanged,
     ),
   );
 
@@ -516,6 +518,7 @@ class ContentPackService {
     required SemanticVersion currentActivePackVersion,
     SemanticVersion? serverMinPackVersion,
     bool manualForce = false,
+    void Function(bool isDownloading)? onDownloadStateChanged,
   }) async {
     if (!manualForce && _isConnectionUnmetered != null) {
       final bool unmetered = await _isConnectionUnmetered();
@@ -684,6 +687,7 @@ class ContentPackService {
     int downloaded = 0;
     int reused = 0;
 
+    onDownloadStateChanged?.call(true);
     try {
       for (final ContentPackFileEntry entry in checksums.files.values) {
         final File blobFile = File(
@@ -853,6 +857,8 @@ class ContentPackService {
         } catch (_) {}
       }
       rethrow;
+    } finally {
+      onDownloadStateChanged?.call(false);
     }
   }
 

@@ -1,6 +1,8 @@
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/push_models.dart';
 import 'package:deep_sky/domain/update/apk_update_models.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:flutter/services.dart';
 
 /// Bridge to Android native capabilities (installer, widgets, runtime FCM)
@@ -431,6 +433,226 @@ class NativeBridge {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  /// Returns the app-private cache directory for decrypted E2EE blobs (`AD-06`, `G5-06`, `ADR-0014`).
+  Future<String?> getBlobCacheRootDir() async {
+    try {
+      final String? path = await _channel.invokeMethod<String>(
+        'getBlobCacheRootDir',
+      );
+      if (path == null || path.trim().isEmpty) {
+        return null;
+      }
+      return path.trim();
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Launches the native Android Photo Picker / desktop file picker and returns
+  /// an EXIF-stripped 16:9 JPEG byte buffer, or `null` if cancelled (`S5-AND-01`, `S-05`).
+  Future<Uint8List?> pickCountdownCoverPhoto() async {
+    try {
+      final Uint8List? bytes = await _channel.invokeMethod<Uint8List>(
+        'pickCountdownCoverPhoto',
+      );
+      if (bytes == null || bytes.isEmpty) {
+        return null;
+      }
+      return bytes;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Reconciles strictly on-device Countdown reminders (`S5-AND-01`, `S-01`, `S-02`).
+  Future<void> syncCountdownReminders(
+    List<CountdownReminderSpec> reminders,
+  ) async {
+    try {
+      await _channel.invokeMethod<void>(
+        'syncCountdownReminders',
+        <String, Object?>{
+          'reminders': reminders
+              .map((CountdownReminderSpec r) => r.toChannelMap())
+              .toList(growable: false),
+        },
+      );
+    } on MissingPluginException {
+      // Headless tests or desktop platforms without alarm scheduling.
+    } on PlatformException {
+      // Best-effort local reminder reconciliation.
+    }
+  }
+
+  /// Cancels all scheduled Countdown reminders (called on unpair / revocation, `S-03`).
+  Future<void> clearCountdownReminders() async {
+    try {
+      await _channel.invokeMethod<void>('clearCountdownReminders');
+    } on MissingPluginException {
+      // Headless tests / non-Android hosts.
+    } on PlatformException {
+      // Best-effort cleanup.
+    }
+  }
+
+  /// Displays a discreet local notification on desktop hosts (Windows, `S5-APP-02`, `S-02`).
+  Future<bool> showLocalNotification({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final bool? shown = await _channel.invokeMethod<bool>(
+        'showLocalNotification',
+        <String, Object?>{'title': title, 'body': body},
+      );
+      return shown ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Persists [projection] + optional downscaled cover thumbnail to Android widget storage
+  /// and triggers `CountdownWidgetProvider` + opted-in `FLAG_LOCK` refresh (`S5b-APP-01`, `ADR-0015`).
+  Future<bool> syncWidgetSnapshot(
+    WidgetProjection projection, {
+    Uint8List? coverThumbnailBytes,
+    bool fromBackground = false,
+  }) async {
+    try {
+      final bool? applied = await _channel.invokeMethod<bool>(
+        'syncWidgetSnapshot',
+        <String, Object?>{
+          'projection': projection.toJson(),
+          if (coverThumbnailBytes != null && coverThumbnailBytes.isNotEmpty)
+            'coverThumbnailBytes': coverThumbnailBytes,
+          'fromBackground': fromBackground,
+        },
+      );
+      return applied ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Clears all widget projections, thumbnails, base photos, tick alarms, and
+  /// Deep Sky `FLAG_LOCK` wallpaper (`S-03`, `AD-06`, `ADR-0015`).
+  Future<void> clearWidgetData() async {
+    try {
+      await _channel.invokeMethod<void>('clearWidgetData');
+    } on MissingPluginException {
+      // Headless tests / non-Android hosts.
+    } on PlatformException {
+      // Best-effort cleanup.
+    }
+  }
+
+  /// Requests the Android launcher to pin the Countdown widget (`API 26+`, `ADR-0015`).
+  Future<bool> requestPinCountdownWidget() async {
+    try {
+      final bool? accepted = await _channel.invokeMethod<bool>(
+        'requestPinCountdownWidget',
+      );
+      return accepted ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Queries native Android widget & lock-screen wallpaper capabilities (`S5b-APP-01`).
+  Future<WidgetCapabilities> getWidgetCapabilities() async {
+    try {
+      final Map<Object?, Object?>? result = await _channel
+          .invokeMethod<Map<Object?, Object?>>('getWidgetCapabilities');
+      if (result == null) {
+        return const WidgetCapabilities();
+      }
+      return WidgetCapabilities.fromMap(result);
+    } on MissingPluginException {
+      return const WidgetCapabilities();
+    } on PlatformException {
+      return const WidgetCapabilities();
+    }
+  }
+
+  /// Launches the native Android Photo Picker for an EXIF-stripped lock-screen base photo
+  /// and returns a lightweight preview JPEG buffer (`S5b-AND-01`, `S-05`).
+  Future<Uint8List?> pickLockScreenBasePhoto() async {
+    try {
+      final Uint8List? preview = await _channel.invokeMethod<Uint8List>(
+        'pickLockScreenBasePhoto',
+      );
+      if (preview == null || preview.isEmpty) {
+        return null;
+      }
+      return preview;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Loads a lightweight preview of the stored EXIF-stripped lock-screen base photo, if any.
+  Future<Uint8List?> loadLockScreenBasePhotoPreview() async {
+    try {
+      final Uint8List? preview = await _channel.invokeMethod<Uint8List>(
+        'loadLockScreenBasePhotoPreview',
+      );
+      if (preview == null || preview.isEmpty) {
+        return null;
+      }
+      return preview;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Persists opt-in `FLAG_LOCK` wallpaper settings and recomposes/clears the lock screen (`ADR-0015`).
+  Future<bool> applyLockScreenWallpaper({
+    required bool enabled,
+    required LockScreenBackdropMode backdropMode,
+    required int verticalOffsetPercent,
+  }) async {
+    try {
+      final bool? applied = await _channel.invokeMethod<bool>(
+        'applyLockScreenWallpaper',
+        <String, Object?>{
+          'enabled': enabled,
+          'backdropMode': backdropMode.storageValue,
+          'verticalOffsetPercent': verticalOffsetPercent,
+        },
+      );
+      return applied ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Immediately clears the Deep Sky `FLAG_LOCK` lock-screen wallpaper (`ADR-0015`).
+  Future<bool> clearLockScreenWallpaper({bool deleteBasePhoto = false}) async {
+    try {
+      final bool? cleared = await _channel.invokeMethod<bool>(
+        'clearLockScreenWallpaper',
+        <String, Object?>{'deleteBasePhoto': deleteBasePhoto},
+      );
+      return cleared ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 }

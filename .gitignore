@@ -76,3 +76,6 @@ deploy/backups/
 
 # Widget Preview related
 .widget_preview/
+
+# Flutter golden test failure output (generated)
+test/golden/failures/

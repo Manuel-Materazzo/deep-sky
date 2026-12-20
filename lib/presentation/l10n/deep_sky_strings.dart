@@ -822,6 +822,10 @@ class DeepSkyStrings {
       ? 'Contenuto troppo grande per essere inviato.'
       : 'The content is too large to send.';
 
+  String get coupleStorageQuotaExceededError => isIt
+      ? 'Lo spazio condiviso è pieno. Rimuovi una foto o un vecchio momento per liberare spazio.'
+      : 'Your shared space is full. Remove a photo or an older moment to free up space.';
+
   String get conflictErrorGeneric => isIt
       ? 'Operazione non completata: lo stato potrebbe essere cambiato. Riprova.'
       : 'Action could not be completed: state may have changed. Please try again.';
@@ -932,4 +936,309 @@ class DeepSkyStrings {
   String get moodBarSemanticsLabel => isIt
       ? 'Stato d\'animo di oggi, tocca per condividere o aggiornare come ti senti'
       : 'Mood of the day, tap to share or update how you feel';
+
+  // S3-5 Countdown (`F-06`, `SL-04`, `S5-D01`, `S5-D02`, `S5-D03`, `S5-D04`)
+  String get countdownEmptyTitle =>
+      isIt ? 'Prossimo momento insieme' : 'Next moment together';
+
+  String get countdownEmptySubtitle => isIt
+      ? 'Contiamo i giorni fino al prossimo abbraccio.'
+      : 'Let\'s count the days until our next embrace.';
+
+  String get countdownEmptySemanticsLabel => isIt
+      ? 'Nessun countdown attivo. Tocca per creare un nuovo momento insieme.'
+      : 'No active countdown. Tap to create a new moment together.';
+
+  String get countdownNextReunionBadge =>
+      isIt ? 'Prossimo riabbraccio' : 'Next moment';
+
+  String get countdownCelebratoryBadge =>
+      isIt ? 'È il momento! ✨' : 'It\'s time! ✨';
+
+  String get countdownAllButton => isIt ? 'Tutti' : 'All';
+
+  String get countdownSheetNewTitle =>
+      isIt ? 'Nuovo momento insieme' : 'New moment together';
+
+  String get countdownSheetEditTitle =>
+      isIt ? 'Modifica momento' : 'Edit moment';
+
+  String get countdownSymbolTitleLabel =>
+      isIt ? 'SIMBOLO & TITOLO' : 'SYMBOL & TITLE';
+
+  String get countdownTitleHint => isIt
+      ? 'Es. Weekend al lago, Il nostro anniversario...'
+      : 'E.g. Weekend by the lake, Our anniversary...';
+
+  String get countdownTitleRequiredError => isIt
+      ? 'Inserisci un titolo per il vostro momento.'
+      : 'Enter a title for your moment.';
+
+  String get countdownDeletedByPartnerError => isIt
+      ? 'Questo momento è stato rimosso dall\'altro dispositivo.'
+      : 'This moment was removed by your partner.';
+
+  String get countdownPhotoInvalidError => isIt
+      ? 'Impossibile leggere la foto selezionata. Scegli un\'altra immagine.'
+      : 'Could not read the selected photo. Please choose another image.';
+
+  String get countdownEmojiTooltip => isIt ? 'Scegli simbolo' : 'Choose symbol';
+
+  String get countdownLocationLabel =>
+      isIt ? 'DESTINAZIONE O LUOGO' : 'DESTINATION OR PLACE';
+
+  String get countdownOptionalTag => isIt ? '(facoltativo)' : '(optional)';
+
+  String get countdownLocationHint => isIt
+      ? 'Es. La nostra casetta, Binario 4...'
+      : 'E.g. Our little home, Platform 4...';
+
+  String get countdownDateTimeLabel =>
+      isIt ? 'DATA & ORA D\'INCONTRO' : 'DATE & TIME';
+
+  String get countdownDayLabel => isIt ? 'Giorno' : 'Day';
+
+  String get countdownTimeLabel => isIt ? 'Orario' : 'Time';
+
+  String get countdownCoverLabel => isIt ? 'IMMAGINE RICORDO' : 'MEMORY PHOTO';
+
+  String get countdownCoverAspectHint => isIt ? 'Formato 16:9' : '16:9 format';
+
+  String get countdownPickPhoto => isIt ? 'Scegli foto' : 'Choose photo';
+
+  String get countdownChangePhoto => isIt ? 'Cambia foto' : 'Change photo';
+
+  String get countdownRemovePhoto => isIt ? 'Rimuovi' : 'Remove';
+
+  String get countdownCoverEmptyHint => isIt
+      ? 'Aggiungi una foto ricordo (facoltativa)'
+      : 'Add a memory photo (optional)';
+
+  String get countdownTodosLabel =>
+      isIt ? 'COSE DA FARE INSIEME' : 'THINGS TO DO TOGETHER';
+
+  String countdownTodosCompletedPill(int done, int total) =>
+      isIt ? '$done/$total completate' : '$done/$total done';
+
+  String get countdownTodoAddHint => isIt
+      ? 'Aggiungi un impegno o desiderio...'
+      : 'Add a plan or little wish...';
+
+  String get countdownCreateCta =>
+      isIt ? 'Crea Countdown ✨' : 'Create Countdown ✨';
+
+  String get countdownSaveCta => isIt ? 'Salva modifiche ✨' : 'Save changes ✨';
+
+  String get countdownSavedFeedback =>
+      isIt ? 'Momento custodito con amore' : 'Moment kept with love';
+
+  String get countdownDeleteAction =>
+      isIt ? 'Elimina questo momento' : 'Delete this moment';
+
+  String get countdownDeleteConfirmTitle =>
+      isIt ? 'Eliminare questo momento?' : 'Delete this moment?';
+
+  String get countdownDeleteConfirmBody => isIt
+      ? 'Il countdown e la sua lista saranno rimossi per entrambi.'
+      : 'This countdown and its checklist will be removed for both of you.';
+
+  String get countdownListTitle => isIt ? 'I vostri momenti' : 'Your moments';
+
+  String get countdownUpcomingSection => isIt ? 'In arrivo' : 'Upcoming';
+
+  String get countdownPastSection => isIt ? 'Momenti passati' : 'Past moments';
+
+  String get countdownNewMomentButton => isIt ? 'Nuovo momento' : 'New moment';
+
+  String get countdownNoUpcomingHint => isIt
+      ? 'Nessun momento in programma per ora.'
+      : 'No upcoming moments planned yet.';
+
+  String get countdownReminderDayBefore => isIt
+      ? 'Manca un giorno a un momento che aspettate.'
+      : 'One day left until a moment you\'re waiting for.';
+
+  String get countdownReminderEventTime => isIt
+      ? 'Il momento che aspettavate è arrivato ✨'
+      : 'The moment you\'ve been waiting for is here ✨';
+
+  String get windowsNotifThinkingOfYou => isIt
+      ? 'C\'è una luce accesa nella vostra casa.'
+      : 'A gentle light is on in your home.';
+
+  String get windowsNotifNewMoment => isIt
+      ? 'Qualcosa di nuovo è apparso sotto il vostro cielo.'
+      : 'Something new appeared under your sky.';
+
+  String get windowsNotifSettingsNote => isIt
+      ? 'Su Windows le notifiche locali arrivano mentre Deep Sky è aperto (anche ridotto a icona).'
+      : 'On Windows, local notifications arrive while Deep Sky is open (including when minimized).';
+
+  String formatCountdownRemaining(Duration remaining) {
+    if (remaining <= Duration.zero) {
+      return isIt ? 'Ora ✨' : 'Now ✨';
+    }
+    final int days = remaining.inDays;
+    final int hours = remaining.inHours % 24;
+    final int minutes = remaining.inMinutes % 60;
+    final String dUnit = isIt ? 'g' : 'd';
+    if (days > 0) {
+      return '$days$dUnit • ${hours}h • ${minutes}m';
+    }
+    if (hours > 0) {
+      return '${hours}h • ${minutes}m';
+    }
+    final int safeMin = minutes < 1 ? 1 : minutes;
+    return '${safeMin}m';
+  }
+
+  String formatCountdownDate(DateTime localDate) {
+    const List<String> monthsIt = <String>[
+      'Gen',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mag',
+      'Giu',
+      'Lug',
+      'Ago',
+      'Set',
+      'Ott',
+      'Nov',
+      'Dic',
+    ];
+    const List<String> monthsEn = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final String month = (isIt ? monthsIt : monthsEn)[localDate.month - 1];
+    return '${localDate.day} $month ${localDate.year}';
+  }
+
+  String formatCountdownTime(DateTime localDate) {
+    final String hh = localDate.hour.toString().padLeft(2, '0');
+    final String mm = localDate.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  // --- S3-5b: Android Widgets & Lock-Screen Wallpaper Composer ---
+
+  String get settingsWidgetsTitle =>
+      isIt ? 'Widget e schermata di blocco' : 'Widgets & lock screen';
+
+  String get settingsWidgetsSubtitle => isIt
+      ? 'Tieni il prossimo momento vicino, con privacy automatica sulla schermata di blocco.'
+      : 'Keep your next moment close, with discreet defaults on the lock screen.';
+
+  String settingsWidgetsActiveCount(int count) => isIt
+      ? (count == 1
+            ? '1 widget Countdown attivo nella Home.'
+            : '$count widget Countdown attivi nella Home.')
+      : (count == 1
+            ? '1 Countdown widget active on your Home screen.'
+            : '$count Countdown widgets active on your Home screen.');
+
+  String get settingsWidgetsNoneActive =>
+      isIt ? 'Nessun widget posizionato al momento.' : 'No widget placed yet.';
+
+  String get settingsWidgetsAddButton =>
+      isIt ? 'Aggiungi widget Countdown' : 'Add Countdown widget';
+
+  String get settingsWidgetsPinSent => isIt
+      ? 'Richiesta inviata al launcher per aggiungere il widget.'
+      : 'Request sent to your launcher to add the widget.';
+
+  String get settingsWidgetsPinUnsupported => isIt
+      ? 'Il launcher attuale richiede l\'aggiunta manuale dalla schermata Home (pressione prolungata -> Widget).'
+      : 'Your launcher requires adding the widget manually from the Home screen (long press -> Widgets).';
+
+  String get settingsWidgetsDiscreetHomeTitle =>
+      isIt ? 'Widget discreti nella Home' : 'Discreet Home widgets';
+
+  String get settingsWidgetsDiscreetHomeSubtitle => isIt
+      ? 'Nasconde titolo, luogo e foto sui widget della schermata Home, mostrando solo il tempo rimasto.'
+      : 'Hides title, place, and cover photo on Home screen widgets, showing only remaining time.';
+
+  String get settingsWidgetsLockFullTitle => isIt
+      ? 'Mostra dettagli completi su schermata di blocco'
+      : 'Show full details on lock screen';
+
+  String get settingsWidgetsLockFullSubtitle => isIt
+      ? 'Disattivato per impostazione predefinita: su schermata di blocco resta visibile solo il conto alla rovescia discreto.'
+      : 'Off by default: only the discreet countdown appears before unlocking your phone.';
+
+  String get settingsLockWallpaperTitle =>
+      isIt ? 'Sfondo schermata di blocco' : 'Lock-screen wallpaper';
+
+  String get settingsLockWallpaperSubtitle => isIt
+      ? 'Aggiorna solo lo sfondo di blocco con il vostro Countdown (funziona su Android 8–16+ senza drenare batteria).'
+      : 'Updates only your lock-screen wallpaper with your Countdown (works across Android 8–16+ with zero idle drain).';
+
+  String get settingsLockBackdropLabel =>
+      isIt ? 'Sfondo di base' : 'Base backdrop';
+
+  String get settingsLockBackdropSky =>
+      isIt ? 'Cielo Deep Sky' : 'Deep Sky gradient';
+
+  String get settingsLockBackdropPhoto =>
+      isIt ? 'Foto personale' : 'Personal photo';
+
+  String get settingsLockChoosePhotoButton =>
+      isIt ? 'Scegli foto di sfondo' : 'Choose background photo';
+
+  String get settingsLockChangePhotoButton =>
+      isIt ? 'Cambia foto di sfondo' : 'Change background photo';
+
+  String get settingsLockPhotoMissingError => isIt
+      ? 'Scegli prima una foto personale oppure seleziona Cielo Deep Sky.'
+      : 'Choose a personal photo first or select Deep Sky gradient.';
+
+  String get settingsLockPhotoReadyFeedback => isIt
+      ? 'Foto di sfondo salvata in privato (metadati EXIF rimossi).'
+      : 'Background photo saved privately (EXIF metadata stripped).';
+
+  String settingsLockOffsetLabel(int percent) => isIt
+      ? 'Posizione verticale card ($percent%)'
+      : 'Card vertical position ($percent%)';
+
+  String get settingsLockOffsetHint => isIt
+      ? 'Sposta verso il basso per lasciare spazio all\'orologio di blocco.'
+      : 'Adjust downward to leave room for your lock-screen clock.';
+
+  String get settingsLockPreviewCaption =>
+      isIt ? 'Anteprima schermata di blocco' : 'Lock-screen preview';
+
+  String get settingsLockClearButton =>
+      isIt ? 'Metti in pausa / Ripristina sfondo' : 'Pause / Clear wallpaper';
+
+  String get settingsLockWallpaperAppliedFeedback => isIt
+      ? 'Sfondo della schermata di blocco aggiornato.'
+      : 'Lock-screen wallpaper updated.';
+
+  String get settingsLockWallpaperClearedFeedback => isIt
+      ? 'Sfondo Deep Sky della schermata di blocco rimosso.'
+      : 'Deep Sky lock-screen wallpaper cleared.';
+
+  String get settingsWidgetsDesktopNote => isIt
+      ? 'I widget e lo sfondo della schermata di blocco sono disponibili sull\'app Android.'
+      : 'Home widgets and the lock-screen wallpaper composer are available in the Android app.';
+
+  String get widgetDiscreetPreviewTitle =>
+      isIt ? 'Prossimo evento' : 'Next event';
+
+  String get widgetDiscreetPreviewSubtitle =>
+      isIt ? 'Dettagli nascosti' : 'Details hidden';
+
+  String get widgetEmptyPreviewTitle =>
+      isIt ? 'Prossimo momento' : 'Next moment';
 }

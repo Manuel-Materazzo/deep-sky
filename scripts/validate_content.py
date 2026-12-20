@@ -28,7 +28,7 @@ ALLOWED_REPEATS = {"none", "loop", "reverse"}
 KIB = 1024
 MAX_FLOOR_ASSET_BYTES = 400 * KIB
 MAX_OBJECT_ASSET_BYTES = 250 * KIB
-MAX_PACK_TOTAL_BYTES = int(1.8 * 1024 * KIB)
+MAX_PACK_TOTAL_BYTES = int(2.2 * 1024 * KIB)
 
 
 def _is_int(v: object) -> bool:

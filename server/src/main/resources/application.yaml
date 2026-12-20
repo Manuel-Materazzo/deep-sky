@@ -44,6 +44,8 @@ deepsky:
   quotas:
     max-blob-bytes: ${DEEPSKY_MAX_BLOB_BYTES:10485760}
     max-couple-storage-bytes: ${DEEPSKY_MAX_COUPLE_STORAGE_BYTES:1073741824}
+  blobs:
+    dir: ${DEEPSKY_BLOB_DIR:${java.io.tmpdir}/deepsky-blobs}
   firebase:
     enabled: ${DEEPSKY_FIREBASE_ENABLED:false}
     project-id: ${DEEPSKY_FIREBASE_PROJECT_ID:}

@@ -101,6 +101,31 @@
       "animations": []
     },
     {
+      "id": "christmas_tree",
+      "description": "Seasonal Christmas tree displayed on the left side of the room during December",
+      "zIndex": 25,
+      "replaceable": true,
+      "anchor": { "x": 0.13, "y": 0.52 },
+      "bounds": { "x": 0.02, "y": 0.28, "width": 0.23, "height": 0.48 },
+      "touchArea": { "x": 0.04, "y": 0.30, "width": 0.19, "height": 0.44 },
+      "accessibilityLabel": {
+        "it": "Albero di Natale decorato nel soggiorno",
+        "en": "Decorated Christmas tree in the living room"
+      },
+      "defaultState": "hidden",
+      "states": {
+        "hidden": {
+          "layers": []
+        },
+        "visible": {
+          "layers": [
+            { "id": "tree_base", "asset": "assets/christmas_tree.png", "zOffset": 0, "opacity": 1.0 }
+          ]
+        }
+      },
+      "animations": []
+    },
+    {
       "id": "couch",
       "description": "Warm pink and cream couch with cushions resting on the rug and parquet floor",
       "zIndex": 30,
@@ -188,6 +213,21 @@
         "sleeping": {
           "layers": [
             { "id": "pet_base", "asset": "assets/pet_sleeping.png", "zOffset": 0, "opacity": 1.0 }
+          ]
+        },
+        "christmas": {
+          "layers": [
+            { "id": "pet_base", "asset": "assets/pet_christmas.png", "zOffset": 0, "opacity": 1.0 }
+          ]
+        },
+        "new_year": {
+          "layers": [
+            { "id": "pet_base", "asset": "assets/pet_new_year.png", "zOffset": 0, "opacity": 1.0 }
+          ]
+        },
+        "download": {
+          "layers": [
+            { "id": "pet_base", "asset": "assets/pet_loading.png", "zOffset": 0, "opacity": 1.0 }
           ]
         }
       },

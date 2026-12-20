@@ -7,6 +7,7 @@ import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,11 @@ void main() {
         quietHoursEndMinutes: 313,
         languageCode: 'en',
         dismissedUpdateVersionCode: 98765,
+        discreetHomeWidgets: true,
+        showFullDetailsOnLockScreen: false,
+        lockScreenWallpaperEnabled: true,
+        lockScreenBackdropMode: LockScreenBackdropMode.photo,
+        lockScreenVerticalOffsetPercent: 71,
       ),
     );
 
@@ -153,6 +159,11 @@ void main() {
       'languageCode',
       'dismissedUpdateVersionCode',
       '98765',
+      'discreetHomeWidgets',
+      'showFullDetailsOnLockScreen',
+      'lockScreenWallpaperEnabled',
+      'lockScreenBackdropMode',
+      'lockScreenVerticalOffsetPercent',
     ];
     expect(requestDumps, isNotEmpty);
     for (final String dump in requestDumps) {

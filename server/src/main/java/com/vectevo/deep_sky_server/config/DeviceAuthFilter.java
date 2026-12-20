@@ -34,9 +34,15 @@ public class DeviceAuthFilter extends OncePerRequestFilter {
 	private static final String UNIFORM_AUTH_FAILURE = "Device unknown, revoked, or invalid signature";
 
 	private final DeviceAuthLookup deviceAuthLookup;
+	private final int maxBlobBodyBytes;
 
 	public DeviceAuthFilter(DeviceAuthLookup deviceAuthLookup) {
+		this(deviceAuthLookup, RequestBodySizeLimitFilter.DEFAULT_MAX_BLOB_BODY_BYTES);
+	}
+
+	public DeviceAuthFilter(DeviceAuthLookup deviceAuthLookup, long maxBlobBodyBytes) {
 		this.deviceAuthLookup = deviceAuthLookup;
+		this.maxBlobBodyBytes = (int) Math.min(Integer.MAX_VALUE - 1, Math.max(MAX_BODY_BYTES, maxBlobBodyBytes));
 	}
 
 	@Override
@@ -101,8 +107,11 @@ public class DeviceAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 
-		byte[] bodyBytes = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
-		if (bodyBytes.length > MAX_BODY_BYTES) {
+		int bodyLimit = RequestBodySizeLimitFilter.isBlobUploadRequest(request.getMethod(), request.getRequestURI())
+				? maxBlobBodyBytes
+				: MAX_BODY_BYTES;
+		byte[] bodyBytes = request.getInputStream().readNBytes(bodyLimit + 1);
+		if (bodyBytes.length > bodyLimit) {
 			response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
 			return;
 		}

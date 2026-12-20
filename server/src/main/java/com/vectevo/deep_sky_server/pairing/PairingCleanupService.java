@@ -1,6 +1,7 @@
 package com.vectevo.deep_sky_server.pairing;
 
 import com.vectevo.deep_sky_server.push.PushService;
+import com.vectevo.deep_sky_server.shared.CoupleBlobPurger;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -32,6 +33,7 @@ public class PairingCleanupService {
 	private final DeviceRepository deviceRepository;
 	private final CoupleRepository coupleRepository;
 	private final PushService pushService;
+	private final CoupleBlobPurger coupleBlobPurger;
 
 	public PairingCleanupService(
 			RequestNonceRepository requestNonceRepository,
@@ -39,13 +41,15 @@ public class PairingCleanupService {
 			PairingInviteRepository pairingInviteRepository,
 			DeviceRepository deviceRepository,
 			CoupleRepository coupleRepository,
-			PushService pushService) {
+			PushService pushService,
+			CoupleBlobPurger coupleBlobPurger) {
 		this.requestNonceRepository = requestNonceRepository;
 		this.recoveryChallengeRepository = recoveryChallengeRepository;
 		this.pairingInviteRepository = pairingInviteRepository;
 		this.deviceRepository = deviceRepository;
 		this.coupleRepository = coupleRepository;
 		this.pushService = pushService;
+		this.coupleBlobPurger = coupleBlobPurger;
 	}
 
 	@Scheduled(fixedDelayString = "${deepsky.cleanup.interval:PT5M}")
@@ -115,6 +119,7 @@ public class PairingCleanupService {
 		}
 		for (UUID coupleId : orphanIds) {
 			pushService.unregisterCouple(coupleId);
+			coupleBlobPurger.purgeCoupleBlobs(coupleId);
 			deviceRepository.deleteByCoupleId(coupleId);
 		}
 		coupleRepository.deleteAllByIdInBatch(orphanIds);
@@ -137,6 +142,7 @@ public class PairingCleanupService {
 			coupleRepository.deleteKeyDeliveriesByCoupleId(coupleId);
 			coupleRepository.deleteRecoveryChallengesByCoupleId(coupleId);
 			coupleRepository.deleteInvitesByCoupleId(coupleId);
+			coupleBlobPurger.purgeCoupleBlobs(coupleId);
 			deviceRepository.deleteByCoupleId(coupleId);
 		}
 		coupleRepository.deleteAllByIdInBatch(expiredIds);

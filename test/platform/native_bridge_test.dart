@@ -1,6 +1,7 @@
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/push_models.dart';
 import 'package:deep_sky/domain/update/apk_update_models.dart';
+import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:deep_sky/platform/native_bridge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -324,5 +325,111 @@ void main() {
       'endMinutes': 450,
     });
     expect(calls[2].arguments, <String, Object?>{'languageCode': 'en'});
+  });
+
+  test('widget and lock-screen wallpaper bridge methods forward args and degrade gracefully', () async {
+    // MissingPluginException graceful defaults
+    expect(await bridge.requestPinCountdownWidget(), isFalse);
+    expect((await bridge.getWidgetCapabilities()).supported, isFalse);
+    expect(await bridge.pickLockScreenBasePhoto(), isNull);
+    expect(await bridge.loadLockScreenBasePhotoPreview(), isNull);
+    expect(
+      await bridge.applyLockScreenWallpaper(
+        enabled: true,
+        backdropMode: LockScreenBackdropMode.sky,
+        verticalOffsetPercent: 58,
+      ),
+      isFalse,
+    );
+    expect(await bridge.clearLockScreenWallpaper(), isFalse);
+    await bridge.clearWidgetData();
+
+    final List<MethodCall> calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+          calls.add(call);
+          switch (call.method) {
+            case 'syncWidgetSnapshot':
+              return true;
+            case 'requestPinCountdownWidget':
+              return true;
+            case 'getWidgetCapabilities':
+              return <String, Object>{
+                'supported': true,
+                'canPinAppWidget': true,
+                'activeWidgetCount': 2,
+                'supportsLockScreenWidgets': false,
+                'supportsLockScreenWallpaper': true,
+                'lockScreenWallpaperEnabled': true,
+                'backdropMode': 'photo',
+                'verticalOffsetPercent': 64,
+                'hasLockScreenBasePhoto': true,
+              };
+            case 'pickLockScreenBasePhoto':
+            case 'loadLockScreenBasePhotoPreview':
+              return Uint8List.fromList(<int>[1, 2, 3]);
+            case 'applyLockScreenWallpaper':
+            case 'clearLockScreenWallpaper':
+              return true;
+            default:
+              return null;
+          }
+        });
+
+    const WidgetProjection projection = WidgetProjection(
+      paired: true,
+      languageCode: 'it',
+      themeMode: 'dark',
+      skyPeriod: 'night',
+      discreetHomeWidgets: false,
+      showFullDetailsOnLockScreen: false,
+      updatedAtEpochMs: 1796749200000,
+      countdown: CountdownWidgetSlot(
+        countdownId: 'cd-1',
+        emoji: '✨',
+        title: 'Natale',
+        targetAtEpochMs: 1797000000000,
+      ),
+    );
+    expect(
+      await bridge.syncWidgetSnapshot(
+        projection,
+        coverThumbnailBytes: Uint8List.fromList(<int>[9, 8]),
+        fromBackground: true,
+      ),
+      isTrue,
+    );
+    expect(await bridge.requestPinCountdownWidget(), isTrue);
+    final WidgetCapabilities caps = await bridge.getWidgetCapabilities();
+    expect(caps.supported, isTrue);
+    expect(caps.activeWidgetCount, 2);
+    expect(caps.backdropMode, LockScreenBackdropMode.photo);
+    expect(caps.verticalOffsetPercent, 64);
+    expect(await bridge.pickLockScreenBasePhoto(), isNotNull);
+    expect(await bridge.loadLockScreenBasePhotoPreview(), isNotNull);
+    expect(
+      await bridge.applyLockScreenWallpaper(
+        enabled: true,
+        backdropMode: LockScreenBackdropMode.photo,
+        verticalOffsetPercent: 64,
+      ),
+      isTrue,
+    );
+    expect(
+      await bridge.clearLockScreenWallpaper(deleteBasePhoto: true),
+      isTrue,
+    );
+    await bridge.clearWidgetData();
+
+    expect(calls.map((MethodCall c) => c.method).toList(), <String>[
+      'syncWidgetSnapshot',
+      'requestPinCountdownWidget',
+      'getWidgetCapabilities',
+      'pickLockScreenBasePhoto',
+      'loadLockScreenBasePhotoPreview',
+      'applyLockScreenWallpaper',
+      'clearLockScreenWallpaper',
+      'clearWidgetData',
+    ]);
   });
 }

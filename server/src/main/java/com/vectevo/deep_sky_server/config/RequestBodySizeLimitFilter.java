@@ -23,6 +23,25 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 
 	public static final int MAX_PUBLIC_BODY_BYTES = 64 * 1024;
 	public static final int MAX_API_BODY_BYTES = 1024 * 1024;
+	public static final int DEFAULT_MAX_BLOB_BODY_BYTES = 10 * 1024 * 1024;
+
+	private final int maxBlobBodyBytes;
+
+	public RequestBodySizeLimitFilter() {
+		this(DEFAULT_MAX_BLOB_BODY_BYTES);
+	}
+
+	public RequestBodySizeLimitFilter(long maxBlobBodyBytes) {
+		this.maxBlobBodyBytes = (int) Math.min(Integer.MAX_VALUE - 1, Math.max(MAX_API_BODY_BYTES, maxBlobBodyBytes));
+	}
+
+	static boolean isBlobUploadRequest(String method, String uri) {
+		if (!"PUT".equalsIgnoreCase(method) || uri == null || !uri.startsWith("/api/v1/blobs/")) {
+			return false;
+		}
+		String tail = uri.substring("/api/v1/blobs/".length());
+		return !tail.isEmpty() && !tail.contains("/");
+	}
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -36,9 +55,14 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
 			HttpServletResponse response,
 			FilterChain filterChain)
 			throws ServletException, IOException {
-		int maxBytes = PublicRoutes.isPublicApiRequest(request.getMethod(), request.getRequestURI())
-				? MAX_PUBLIC_BODY_BYTES
-				: MAX_API_BODY_BYTES;
+		int maxBytes;
+		if (PublicRoutes.isPublicApiRequest(request.getMethod(), request.getRequestURI())) {
+			maxBytes = MAX_PUBLIC_BODY_BYTES;
+		} else if (isBlobUploadRequest(request.getMethod(), request.getRequestURI())) {
+			maxBytes = maxBlobBodyBytes;
+		} else {
+			maxBytes = MAX_API_BODY_BYTES;
+		}
 
 		long contentLength = request.getContentLengthLong();
 		if (contentLength > maxBytes) {

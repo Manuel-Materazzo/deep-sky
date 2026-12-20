@@ -87,7 +87,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(StorageQuotaExceededException.class)
 	public ResponseEntity<ApiError> handleQuotaExceeded(StorageQuotaExceededException ex) {
-		return ResponseEntity.status(413)
+		return ResponseEntity.status(ex.getHttpStatus())
 				.body(new ApiError(ex.getErrorCode(), ex.getMessage(), Instant.now()));
 	}
 

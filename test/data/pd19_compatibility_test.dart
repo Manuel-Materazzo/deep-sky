@@ -311,4 +311,48 @@ void main() {
     expect(derived.partnerTodayMood?.customLabel, 'Caffè lento!');
     expect(derived.myTodayMood, isNull);
   });
+
+  test('PD-19 (S3-5): CoupleRoomSnapshot countdowns stay additive in schemaVersion=1 and malformed countdowns are ignored safely', () {
+    // Legacy S3-4 snapshot without countdowns field loads cleanly with empty countdowns
+    final CoupleRoomSnapshot legacySnap = CoupleRoomSnapshot.fromJson(
+      <String, Object?>{
+        'schemaVersion': 1,
+        'coupleId': 'couple-pd19',
+        'lastEventSeq': 10,
+      },
+    );
+    expect(legacySnap.countdowns, isEmpty);
+
+    // S3-5 snapshot with valid + malformed countdown entries keeps valid and drops malformed
+    final CoupleRoomSnapshot v13Snap = CoupleRoomSnapshot.fromJson(
+      <String, Object?>{
+        'schemaVersion': 1,
+        'coupleId': 'couple-pd19',
+        'lastEventSeq': 12,
+        'countdowns': <Object?>[
+          <String, Object?>{
+            'countdownId': 'cd-1',
+            'title': 'Riabbraccio',
+            'emoji': '🚂',
+            'targetAtUtc': '2026-12-21T17:30:00Z',
+            'todos': <Object?>[
+              <String, Object?>{
+                'id': 't1',
+                'text': 'Biglietti',
+                'done': true,
+                'updatedAtUtc': '2026-11-29T18:00:00Z',
+              },
+              <String, Object?>{'id': 'bad-todo'},
+            ],
+            'updatedAtUtc': '2026-11-29T18:05:00Z',
+            'authorDeviceId': 'dev-a',
+          },
+          <String, Object?>{'countdownId': 'broken-missing-target'},
+        ],
+      },
+    );
+    expect(v13Snap.countdowns.length, 1);
+    expect(v13Snap.countdowns.first.title, 'Riabbraccio');
+    expect(v13Snap.countdowns.first.todos.length, 1);
+  });
 }

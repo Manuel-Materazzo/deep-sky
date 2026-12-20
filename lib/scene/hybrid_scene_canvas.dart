@@ -376,6 +376,16 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     return slot.defaultState;
   }
 
+  List<SceneLayer> _resolveSlotLayers(
+    SceneSlot slot, [
+    String? resolvedStateKey,
+  ]) {
+    final String stateKey = resolvedStateKey ?? _resolveSlotStateKey(slot);
+    return slot.states[stateKey] ??
+        slot.states[slot.defaultState] ??
+        const <SceneLayer>[];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool disableAnimations =
@@ -470,7 +480,8 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
 
               // Interactive normalized touch areas sorted for predictable TalkBack traversal.
               for (int i = 0; i < sortedSlots.length; i++)
-                if (sortedSlots[i].id != 'floor')
+                if (sortedSlots[i].id != 'floor' &&
+                    _resolveSlotLayers(sortedSlots[i]).isNotEmpty)
                   _buildSlotTouchTarget(
                     slot: sortedSlots[i],
                     sortIndex: i + 1,
@@ -531,10 +542,7 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
     required bool hasCouchSlot,
   }) {
     final String stateKey = _resolveSlotStateKey(slot);
-    final List<SceneLayer> rawLayers =
-        slot.states[stateKey] ??
-        slot.states[slot.defaultState] ??
-        const <SceneLayer>[];
+    final List<SceneLayer> rawLayers = _resolveSlotLayers(slot, stateKey);
     final List<SceneLayer> layers = List<SceneLayer>.from(rawLayers)
       ..sort((SceneLayer a, SceneLayer b) => a.zOffset.compareTo(b.zOffset));
 
@@ -702,6 +710,37 @@ class _HybridSceneCanvasState extends State<HybridSceneCanvas>
           width: width,
           height: height,
           child: IgnorePointer(child: child),
+        ),
+      );
+    }
+
+    if (slot.id == 'pet_sleeping' && stateKey == 'download') {
+      final FittedSizes fitted = applyBoxFit(
+        BoxFit.contain,
+        const Size(4, 3),
+        Size(width, height),
+      );
+      final double imgW = fitted.destination.width;
+      final double imgH = fitted.destination.height;
+      final double imgLeft = left + (width - imgW) * 0.5;
+      final double imgTop = top + (height - imgH) * 0.5;
+      final double spinnerSize = (imgH * 0.13).clamp(10.0, 20.0);
+      widgets.add(
+        Positioned(
+          left: imgLeft + imgW * 0.25 - spinnerSize * 0.5,
+          top: imgTop + imgH * 0.34 - spinnerSize * 0.5,
+          width: spinnerSize,
+          height: spinnerSize,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: CircularProgressIndicator(
+                key: const Key('pet-download-forehead-spinner'),
+                value: disableAnimations ? 0.75 : null,
+                strokeWidth: 2.0,
+                color: tokens.calmAccent,
+              ),
+            ),
+          ),
         ),
       );
     }

@@ -1,14 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:deep_sky/data/couple_api_client.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
+import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/screens/settings_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/countdown_editor_sheet.dart';
+import 'package:deep_sky/presentation/widgets/countdown_home_card.dart';
+import 'package:deep_sky/presentation/widgets/countdown_list_sheet.dart';
 import 'package:deep_sky/presentation/widgets/invite_verification_section.dart';
 import 'package:deep_sky/presentation/widgets/mood_composer_sheet.dart';
 import 'package:deep_sky/presentation/widgets/thought_composer_sheet.dart';
@@ -398,7 +403,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints viewport) {
           final double viewportW = viewport.maxWidth;
-          final double viewportH = viewport.maxHeight;
           // Panoramic 4:3 framing: slightly wider than compact portrait phones for gentle horizontal pan.
           final double sceneWidth = isWalllessHome
               ? math.max(viewportW, math.min(viewportW * 1.18, 480.0))
@@ -406,67 +410,155 @@ class _HomeShellPageState extends State<HomeShellPage> {
           final double baseSceneH = manifest == null
               ? 0.0
               : sceneWidth / manifest.numericAspectRatio;
-          // Ensure the continuous parquet floor fills the rest of the viewport cleanly.
-          final double extraFloorH = isWalllessHome
-              ? math.max(96.0, viewportH - baseSceneH - 132.0)
-              : 0.0;
+
+          final Widget countdownSection = Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            child: Semantics(
+              sortKey: const OrdinalSortKey(2),
+              child: CountdownHomeCard(
+                countdown: c.sceneState.homeCountdown,
+                isCelebratory: c.sceneState.homeCountdownCelebratory,
+                totalCountdowns: c.sceneState.countdowns.length,
+                nowUtc: c.currentNowUtc,
+                canWrite: canWrite,
+                strings: s,
+                onTapEmpty: () =>
+                    _openCountdownEditor(c: c, s: s, canWrite: canWrite),
+                onTapActive: (SharedCountdown item) => _openCountdownEditor(
+                  c: c,
+                  s: s,
+                  canWrite: canWrite,
+                  existing: item,
+                ),
+                onTapAll: () =>
+                    _openCountdownList(c: c, s: s, canWrite: canWrite),
+                loadCoverBytes: c.loadCountdownCoverBytes,
+                peekCoverBytes: c.peekCountdownCoverBytes,
+              ),
+            ),
+          );
 
           return RefreshIndicator(
             onRefresh: c.refreshSync,
-            child: SingleChildScrollView(
+            child: CustomScrollView(
               key: const Key('home-feed-scroll'),
               physics: const AlwaysScrollableScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: viewportH),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (c.shouldShowPushOptInPrompt)
-                            _buildPushOptInCard(context, c, s, tokens),
-                          if (c.shouldShowHomeUpdateBanner)
-                            _buildHomeUpdateBanner(context, c, s, tokens),
-                          Semantics(
-                            sortKey: const OrdinalSortKey(0),
-                            child: _buildDualStateThoughtCard(
-                              context: context,
-                              c: c,
-                              s: s,
-                              tokens: tokens,
-                              canWrite: canWrite,
-                            ),
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (c.shouldShowPushOptInPrompt)
+                          _buildPushOptInCard(context, c, s, tokens),
+                        if (c.shouldShowHomeUpdateBanner)
+                          _buildHomeUpdateBanner(context, c, s, tokens),
+                        Semantics(
+                          sortKey: const OrdinalSortKey(0),
+                          child: _buildDualStateThoughtCard(
+                            context: context,
+                            c: c,
+                            s: s,
+                            tokens: tokens,
+                            canWrite: canWrite,
                           ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            sortKey: const OrdinalSortKey(0.5),
-                            button: true,
-                            label: s.moodBarSemanticsLabel,
-                            child: _buildHomeMoodBar(
-                              context: context,
-                              c: c,
-                              s: s,
-                              tokens: tokens,
-                              canWrite: canWrite,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Semantics(
+                          sortKey: const OrdinalSortKey(0.5),
+                          button: true,
+                          label: s.moodBarSemanticsLabel,
+                          child: _buildHomeMoodBar(
+                            context: context,
+                            c: c,
+                            s: s,
+                            tokens: tokens,
+                            canWrite: canWrite,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    if (manifest != null)
-                      if (isWalllessHome)
-                        SingleChildScrollView(
-                          key: const Key('home-scene-pan-scroll'),
-                          controller: _panController,
-                          scrollDirection: Axis.horizontal,
-                          physics: sceneWidth > viewportW
-                              ? const BouncingScrollPhysics()
-                              : const NeverScrollableScrollPhysics(),
-                          child: SizedBox(
-                            width: sceneWidth,
+                  ),
+                ),
+                if (manifest != null && isWalllessHome)
+                  // Continuous parquet floor extends behind and beneath the S3-5 Countdown card (`F-06`, `S2-D02`, `S5-D01`).
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder:
+                                (BuildContext context, BoxConstraints box) {
+                                  final double extraFloorH = math.max(
+                                    16.0,
+                                    box.maxHeight - baseSceneH,
+                                  );
+                                  return SingleChildScrollView(
+                                    key: const Key('home-scene-pan-scroll'),
+                                    controller: _panController,
+                                    scrollDirection: Axis.horizontal,
+                                    physics: sceneWidth > viewportW
+                                        ? const BouncingScrollPhysics()
+                                        : const NeverScrollableScrollPhysics(),
+                                    child: SizedBox(
+                                      width: sceneWidth,
+                                      child: HybridSceneCanvas(
+                                        key: const Key('ds2-scene-canvas'),
+                                        manifest: manifest,
+                                        packAssetRoot: c.activePackAssetRoot,
+                                        isFileSystem: c.activePackIsFileSystem,
+                                        isNight: c.isNight,
+                                        reduceMotion: c.reduceMotion,
+                                        slotStates: c.sceneState.slotStates,
+                                        activeMoods:
+                                            c.sceneState.activeRoomMoods,
+                                        overrides: c.assetOverrides,
+                                        languageCode: c.languageCode,
+                                        onActiveLayersResolved:
+                                            c.activePackIsFileSystem
+                                            ? _onActiveLayersResolved
+                                            : null,
+                                        expandFloorDownward: true,
+                                        extraFloorHeight: extraFloorH,
+                                        floorBaseColor: tokens.floorParquetBase,
+                                        lightSendTrigger:
+                                            c.thoughtSentEventSequence,
+                                        onSlotTapped: (SceneSlot slot) =>
+                                            _handleSceneSlotTap(
+                                              slot,
+                                              c,
+                                              canWrite,
+                                            ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SizedBox(height: baseSceneH),
+                            countdownSection,
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (manifest != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
                             child: HybridSceneCanvas(
                               key: const Key('ds2-scene-canvas'),
                               manifest: manifest,
@@ -481,47 +573,91 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               onActiveLayersResolved: c.activePackIsFileSystem
                                   ? _onActiveLayersResolved
                                   : null,
-                              expandFloorDownward: true,
-                              extraFloorHeight: extraFloorH,
-                              floorBaseColor: tokens.floorParquetBase,
                               lightSendTrigger: c.thoughtSentEventSequence,
                               onSlotTapped: (SceneSlot slot) =>
                                   _handleSceneSlotTap(slot, c, canWrite),
                             ),
                           ),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: HybridSceneCanvas(
-                            key: const Key('ds2-scene-canvas'),
-                            manifest: manifest,
-                            packAssetRoot: c.activePackAssetRoot,
-                            isFileSystem: c.activePackIsFileSystem,
-                            isNight: c.isNight,
-                            reduceMotion: c.reduceMotion,
-                            slotStates: c.sceneState.slotStates,
-                            activeMoods: c.sceneState.activeRoomMoods,
-                            overrides: c.assetOverrides,
-                            languageCode: c.languageCode,
-                            onActiveLayersResolved: c.activePackIsFileSystem
-                                ? _onActiveLayersResolved
-                                : null,
-                            lightSendTrigger: c.thoughtSentEventSequence,
-                            onSlotTapped: (SceneSlot slot) =>
-                                _handleSceneSlotTap(slot, c, canWrite),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
+                        countdownSection,
+                      ],
+                    ),
+                  ),
+              ],
             ),
           );
         },
       ),
+    );
+  }
+
+  void _openCountdownEditor({
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required bool canWrite,
+    SharedCountdown? existing,
+  }) {
+    showCountdownEditorSheet(
+      context: context,
+      initialCountdown: existing,
+      nowLocal: c.currentNowLocal,
+      canWrite: canWrite,
+      strings: s,
+      onPickCoverPhoto: c.pickCountdownCoverPhoto,
+      onLoadCoverBytes: c.loadCountdownCoverBytes,
+      peekCoverBytes: c.peekCountdownCoverBytes,
+      onSave:
+          ({
+            String? existingCountdownId,
+            required String title,
+            required String emoji,
+            String? location,
+            required DateTime targetAtUtc,
+            EncryptedBlobRef? existingCoverBlob,
+            Uint8List? newCoverPhotoBytes,
+            bool removeCoverPhoto = false,
+            required List<CountdownTodoItem> todos,
+            List<String> deletedTodoIds = const <String>[],
+            required bool notifyPartner,
+          }) async {
+            await c.upsertCountdown(
+              existingCountdownId: existingCountdownId,
+              title: title,
+              emoji: emoji,
+              location: location,
+              targetAtUtc: targetAtUtc,
+              existingCoverBlob: existingCoverBlob,
+              newCoverPhotoBytes: newCoverPhotoBytes,
+              removeCoverPhoto: removeCoverPhoto,
+              todos: todos,
+              deletedTodoIds: deletedTodoIds,
+              notifyPartner: notifyPartner,
+            );
+            return c.errorNotice == null;
+          },
+      onDelete: existing == null
+          ? null
+          : (SharedCountdown target) async {
+              await c.deleteCountdown(target);
+              return c.errorNotice == null;
+            },
+    );
+  }
+
+  void _openCountdownList({
+    required DeepSkyController c,
+    required DeepSkyStrings s,
+    required bool canWrite,
+  }) {
+    showCountdownListSheet(
+      context: context,
+      upcomingCountdowns: c.sceneState.upcomingCountdowns,
+      pastCountdowns: c.sceneState.pastCountdowns,
+      nowUtc: c.currentNowUtc,
+      canWrite: canWrite,
+      strings: s,
+      onCreateNew: () => _openCountdownEditor(c: c, s: s, canWrite: canWrite),
+      onSelectCountdown: (SharedCountdown item) =>
+          _openCountdownEditor(c: c, s: s, canWrite: canWrite, existing: item),
     );
   }
 

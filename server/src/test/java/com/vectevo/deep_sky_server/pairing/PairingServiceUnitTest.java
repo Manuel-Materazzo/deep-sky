@@ -40,6 +40,7 @@ class PairingServiceUnitTest {
 	private KeyDeliveryRepository keyDeliveryRepository;
 	private RecoveryChallengeRepository challengeRepository;
 	private PushService pushService;
+	private com.vectevo.deep_sky_server.shared.CoupleBlobPurger coupleBlobPurger;
 	private ApplicationEventPublisher eventPublisher;
 	private PairingService pairingService;
 
@@ -51,6 +52,7 @@ class PairingServiceUnitTest {
 		keyDeliveryRepository = mock(KeyDeliveryRepository.class);
 		challengeRepository = mock(RecoveryChallengeRepository.class);
 		pushService = mock(PushService.class);
+		coupleBlobPurger = mock(com.vectevo.deep_sky_server.shared.CoupleBlobPurger.class);
 		eventPublisher = mock(ApplicationEventPublisher.class);
 		pairingService = new PairingService(
 				coupleRepository,
@@ -168,7 +170,8 @@ class PairingServiceUnitTest {
 				inviteRepository,
 				deviceRepository,
 				coupleRepository,
-				pushService);
+				pushService,
+				coupleBlobPurger);
 		UUID orphanCoupleId = UUID.randomUUID();
 		Instant cutoff = Instant.now();
 		when(coupleRepository.findOrphanNeverPairedCoupleIds(cutoff)).thenReturn(List.of(orphanCoupleId));
@@ -176,6 +179,7 @@ class PairingServiceUnitTest {
 		int removed = cleanup.purgeOrphanNeverPairedCouples(cutoff);
 		assertThat(removed).isEqualTo(1);
 		verify(pushService).unregisterCouple(orphanCoupleId);
+		verify(coupleBlobPurger).purgeCoupleBlobs(orphanCoupleId);
 		verify(deviceRepository).deleteByCoupleId(orphanCoupleId);
 		verify(coupleRepository).deleteAllByIdInBatch(List.of(orphanCoupleId));
 	}
