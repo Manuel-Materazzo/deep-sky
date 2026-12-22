@@ -100,13 +100,21 @@ class LocalSceneViewState {
     this.lockScreenWallpaperEnabled = false,
     this.lockScreenBackdropMode = LockScreenBackdropMode.sky,
     this.lockScreenVerticalOffsetPercent = defaultLockScreenOffsetPercent,
+    this.lockScreenHorizontalOffsetPercent =
+        defaultLockScreenHorizontalOffsetPercent,
+    this.lockScreenCardShape = LockScreenCardShape.card,
+    this.lockScreenScalePercent = defaultLockScreenScalePercent,
   });
 
   static const int defaultQuietStartMinutes = 22 * 60 + 30;
   static const int defaultQuietEndMinutes = 7 * 60 + 30;
-  static const int minLockScreenOffsetPercent = 20;
-  static const int maxLockScreenOffsetPercent = 82;
+  static const int minLockScreenOffsetPercent = 0;
+  static const int maxLockScreenOffsetPercent = 100;
   static const int defaultLockScreenOffsetPercent = 58;
+  static const int defaultLockScreenHorizontalOffsetPercent = 50;
+  static const int minLockScreenScalePercent = 75;
+  static const int maxLockScreenScalePercent = 115;
+  static const int defaultLockScreenScalePercent = 100;
 
   final int lastSeenEventSeq;
   final String? lastSeenThoughtEnvelopeId;
@@ -121,6 +129,9 @@ class LocalSceneViewState {
   final bool lockScreenWallpaperEnabled;
   final LockScreenBackdropMode lockScreenBackdropMode;
   final int lockScreenVerticalOffsetPercent;
+  final int lockScreenHorizontalOffsetPercent;
+  final LockScreenCardShape lockScreenCardShape;
+  final int lockScreenScalePercent;
 
   /// Evaluates whether [localTime] falls inside the device-local quiet hours window (`S2-D10`).
   bool isQuietHoursActiveAt(DateTime localTime) {
@@ -153,6 +164,9 @@ class LocalSceneViewState {
     bool? lockScreenWallpaperEnabled,
     LockScreenBackdropMode? lockScreenBackdropMode,
     int? lockScreenVerticalOffsetPercent,
+    int? lockScreenHorizontalOffsetPercent,
+    LockScreenCardShape? lockScreenCardShape,
+    int? lockScreenScalePercent,
   }) {
     return LocalSceneViewState(
       lastSeenEventSeq: lastSeenEventSeq ?? this.lastSeenEventSeq,
@@ -177,6 +191,16 @@ class LocalSceneViewState {
           (lockScreenVerticalOffsetPercent ??
                   this.lockScreenVerticalOffsetPercent)
               .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockScreenHorizontalOffsetPercent:
+          (lockScreenHorizontalOffsetPercent ??
+                  this.lockScreenHorizontalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockScreenCardShape: lockScreenCardShape ?? this.lockScreenCardShape,
+      lockScreenScalePercent:
+          (lockScreenScalePercent ?? this.lockScreenScalePercent).clamp(
+            minLockScreenScalePercent,
+            maxLockScreenScalePercent,
+          ),
     );
   }
 
@@ -195,6 +219,9 @@ class LocalSceneViewState {
     'lockScreenWallpaperEnabled': lockScreenWallpaperEnabled,
     'lockScreenBackdropMode': lockScreenBackdropMode.storageValue,
     'lockScreenVerticalOffsetPercent': lockScreenVerticalOffsetPercent,
+    'lockScreenHorizontalOffsetPercent': lockScreenHorizontalOffsetPercent,
+    'lockScreenCardShape': lockScreenCardShape.storageValue,
+    'lockScreenScalePercent': lockScreenScalePercent,
   };
 
   factory LocalSceneViewState.fromJson(Map<String, Object?> json) {
@@ -229,6 +256,17 @@ class LocalSceneViewState {
           (json['lockScreenVerticalOffsetPercent'] as int? ??
                   defaultLockScreenOffsetPercent)
               .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockScreenHorizontalOffsetPercent:
+          (json['lockScreenHorizontalOffsetPercent'] as int? ??
+                  defaultLockScreenHorizontalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockScreenCardShape: LockScreenCardShape.fromStorage(
+        json['lockScreenCardShape'] as String?,
+      ),
+      lockScreenScalePercent:
+          (json['lockScreenScalePercent'] as int? ??
+                  defaultLockScreenScalePercent)
+              .clamp(minLockScreenScalePercent, maxLockScreenScalePercent),
     );
   }
 }

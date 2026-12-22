@@ -8,38 +8,117 @@ import org.junit.Test
 class LockScreenLayoutCalculatorTest {
 
     @Test
-    fun `clampOffsetPercent keeps card clear of top clock and bottom shortcuts`() {
+    fun `clampOffsetPercent and clampScalePercent enforce exact safe ranges`() {
         assertEquals(
             LockScreenLayoutCalculator.MIN_OFFSET_PERCENT,
             LockScreenLayoutCalculator.clampOffsetPercent(-10),
         )
         assertEquals(
             LockScreenLayoutCalculator.MAX_OFFSET_PERCENT,
-            LockScreenLayoutCalculator.clampOffsetPercent(99),
+            LockScreenLayoutCalculator.clampOffsetPercent(120),
         )
         assertEquals(58, LockScreenLayoutCalculator.clampOffsetPercent(58))
+
+        assertEquals(
+            LockScreenLayoutCalculator.MIN_SCALE_PERCENT,
+            LockScreenLayoutCalculator.clampScalePercent(40),
+        )
+        assertEquals(
+            LockScreenLayoutCalculator.MAX_SCALE_PERCENT,
+            LockScreenLayoutCalculator.clampScalePercent(150),
+        )
+        assertEquals(100, LockScreenLayoutCalculator.clampScalePercent(100))
     }
 
     @Test
-    fun `computeCardBounds stays within canvas bounds across aspect ratios`() {
+    fun `computeCardBounds stays within safe bounds across all shapes, scales, and 2D positions`() {
         val sizes = listOf(1080 to 2400, 1440 to 3200, 720 to 1280)
         for ((w, h) in sizes) {
-            for (discreet in listOf(true, false)) {
-                for (pct in listOf(0, 20, 58, 82, 100)) {
-                    val bounds = LockScreenLayoutCalculator.computeCardBounds(w, h, pct, discreet)
-                    assertTrue(bounds.left > 0f)
-                    assertTrue(bounds.right < w.toFloat())
-                    assertTrue(bounds.top >= h * 0.15f)
-                    assertTrue(bounds.bottom <= h * 0.87f)
-                    assertTrue(bounds.width > 0f && bounds.height > 0f)
-                    assertTrue(bounds.cornerRadius >= 18f)
+            for (shape in LockScreenLayoutCalculator.CardShape.entries) {
+                for (discreet in listOf(true, false)) {
+                    for (scale in listOf(75, 100, 115)) {
+                        for (xPct in listOf(0, 50, 100)) {
+                            for (yPct in listOf(0, 58, 100)) {
+                                val bounds = LockScreenLayoutCalculator.computeCardBounds(
+                                    canvasWidth = w,
+                                    canvasHeight = h,
+                                    offsetPercent = yPct,
+                                    discreet = discreet,
+                                    horizontalOffsetPercent = xPct,
+                                    shape = shape,
+                                    scalePercent = scale,
+                                )
+                                assertTrue(bounds.left >= bounds.safeLeft - 0.01f)
+                                assertTrue(bounds.right <= bounds.safeRight + 0.01f)
+                                assertTrue(bounds.top >= bounds.safeTop - 0.01f)
+                                assertTrue(bounds.bottom <= bounds.safeBottom + 0.01f)
+                                assertTrue(bounds.width > 0f && bounds.height > 0f)
+                                if (shape == LockScreenLayoutCalculator.CardShape.SQUARE ||
+                                    shape == LockScreenLayoutCalculator.CardShape.CIRCLE
+                                ) {
+                                    assertEquals(bounds.width, bounds.height, 0.05f)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
     @Test
-    fun `computeRenderFingerprint is stable across repeated syncs in same display bucket`() {
+    fun `computeCardBounds is strictly proportional across scaled canvas dimensions`() {
+        for (shape in LockScreenLayoutCalculator.CardShape.entries) {
+            val full = LockScreenLayoutCalculator.computeCardBounds(
+                canvasWidth = 1080,
+                canvasHeight = 2400,
+                offsetPercent = 64,
+                discreet = false,
+                horizontalOffsetPercent = 25,
+                shape = shape,
+                scalePercent = 92,
+            )
+            val quarter = LockScreenLayoutCalculator.computeCardBounds(
+                canvasWidth = 270,
+                canvasHeight = 600,
+                offsetPercent = 64,
+                discreet = false,
+                horizontalOffsetPercent = 25,
+                shape = shape,
+                scalePercent = 92,
+            )
+            assertEquals(full.left / 1080f, quarter.left / 270f, 1e-4f)
+            assertEquals(full.top / 2400f, quarter.top / 600f, 1e-4f)
+            assertEquals(full.width / 1080f, quarter.width / 270f, 1e-4f)
+            assertEquals(full.height / 2400f, quarter.height / 600f, 1e-4f)
+            assertEquals(full.cornerRadius / 1080f, quarter.cornerRadius / 270f, 1e-4f)
+        }
+    }
+
+    @Test
+    fun `horizontal positioning moves non-full-width shapes cleanly from left to right`() {
+        val leftSquare = LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 58,
+            discreet = false,
+            horizontalOffsetPercent = 0,
+            shape = LockScreenLayoutCalculator.CardShape.SQUARE,
+        )
+        val rightSquare = LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 58,
+            discreet = false,
+            horizontalOffsetPercent = 100,
+            shape = LockScreenLayoutCalculator.CardShape.SQUARE,
+        )
+        assertTrue(rightSquare.left > leftSquare.left + 300f)
+        assertEquals(leftSquare.top, rightSquare.top, 0.01f)
+    }
+
+    @Test
+    fun `computeRenderFingerprint tracks shape, 2D position, scale, and cover changes`() {
         val nowMs = 1_765_000_000_000L
         val targetMs = nowMs + 5L * 24L * 60L * 60L * 1000L + 3L * 60L * 60L * 1000L + 30L * 60L * 1000L + 45_000L
         val projectionA = WidgetProjection(
@@ -70,6 +149,9 @@ class LockScreenLayoutCalculatorTest {
             basePhotoHash = "none",
             coverThumbnailHash = "abc123",
             nowMs = nowMs,
+            horizontalOffsetPercent = 50,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARD,
+            scalePercent = 100,
         )
         val fpB = LockScreenWallpaperCoordinator.computeRenderFingerprint(
             projection = projectionB,
@@ -80,10 +162,13 @@ class LockScreenLayoutCalculatorTest {
             basePhotoHash = "none",
             coverThumbnailHash = "abc123",
             nowMs = nowMs + 15_000L,
+            horizontalOffsetPercent = 50,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARD,
+            scalePercent = 100,
         )
         assertEquals(fpA, fpB)
 
-        val fpOffsetChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+        val fpOffsetYChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
             projection = projectionA,
             canvasWidth = 1080,
             canvasHeight = 2400,
@@ -93,7 +178,46 @@ class LockScreenLayoutCalculatorTest {
             coverThumbnailHash = "abc123",
             nowMs = nowMs,
         )
-        assertNotEquals(fpA, fpOffsetChanged)
+        assertNotEquals(fpA, fpOffsetYChanged)
+
+        val fpOffsetXChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            horizontalOffsetPercent = 20,
+        )
+        assertNotEquals(fpA, fpOffsetXChanged)
+
+        val fpShapeChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            cardShape = LockScreenLayoutCalculator.CardShape.CIRCLE,
+        )
+        assertNotEquals(fpA, fpShapeChanged)
+
+        val fpScaleChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA,
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            scalePercent = 85,
+        )
+        assertNotEquals(fpA, fpScaleChanged)
 
         val fpCoverChanged = LockScreenWallpaperCoordinator.computeRenderFingerprint(
             projection = projectionA,

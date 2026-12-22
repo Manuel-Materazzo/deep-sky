@@ -776,6 +776,10 @@ class DeepSkyController extends ChangeNotifier {
           backdropMode: mode,
           verticalOffsetPercent:
               localSceneViewState.lockScreenVerticalOffsetPercent,
+          horizontalOffsetPercent:
+              localSceneViewState.lockScreenHorizontalOffsetPercent,
+          cardShape: localSceneViewState.lockScreenCardShape,
+          scalePercent: localSceneViewState.lockScreenScalePercent,
         );
         widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
       } else {
@@ -816,6 +820,10 @@ class DeepSkyController extends ChangeNotifier {
           backdropMode: mode,
           verticalOffsetPercent:
               localSceneViewState.lockScreenVerticalOffsetPercent,
+          horizontalOffsetPercent:
+              localSceneViewState.lockScreenHorizontalOffsetPercent,
+          cardShape: localSceneViewState.lockScreenCardShape,
+          scalePercent: localSceneViewState.lockScreenScalePercent,
         );
         widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
         await refreshWidgetCapabilities();
@@ -827,23 +835,90 @@ class DeepSkyController extends ChangeNotifier {
   }
 
   Future<void> setLockScreenVerticalOffsetPercent(int percent) async {
-    final int clamped = percent.clamp(
-      LocalSceneViewState.minLockScreenOffsetPercent,
-      LocalSceneViewState.maxLockScreenOffsetPercent,
-    );
+    await updateLockScreenLayout(verticalOffsetPercent: percent);
+  }
+
+  /// Atomically updates lock-screen widget shape, 2D position, size, backdrop, and
+  /// privacy detail toggle, applying the composed `FLAG_LOCK` wallpaper once (`ADR-0015`).
+  Future<bool> updateLockScreenLayout({
+    LockScreenBackdropMode? backdropMode,
+    LockScreenCardShape? cardShape,
+    int? horizontalOffsetPercent,
+    int? verticalOffsetPercent,
+    int? scalePercent,
+    bool? showFullDetailsOnLockScreen,
+    bool? enableWallpaper,
+  }) async {
+    widgetFeedback = null;
+    widgetFeedbackIsError = false;
+    final DeepSkyStrings s = DeepSkyStrings(languageCode);
+    final LockScreenBackdropMode nextBackdrop =
+        backdropMode ?? localSceneViewState.lockScreenBackdropMode;
+    final bool nextEnabled =
+        enableWallpaper ?? localSceneViewState.lockScreenWallpaperEnabled;
+    if (nextEnabled &&
+        nextBackdrop == LockScreenBackdropMode.photo &&
+        !widgetCapabilities.hasLockScreenBasePhoto &&
+        lockScreenBasePhotoPreview == null) {
+      widgetFeedback = s.settingsLockPhotoMissingError;
+      widgetFeedbackIsError = true;
+      notifyListeners();
+      return false;
+    }
+
+    final bool detailsChanged =
+        showFullDetailsOnLockScreen != null &&
+        showFullDetailsOnLockScreen !=
+            localSceneViewState.showFullDetailsOnLockScreen;
+
     localSceneViewState = localSceneViewState.copyWith(
-      lockScreenVerticalOffsetPercent: clamped,
+      lockScreenWallpaperEnabled: nextEnabled,
+      lockScreenBackdropMode: nextBackdrop,
+      lockScreenCardShape: cardShape ?? localSceneViewState.lockScreenCardShape,
+      lockScreenHorizontalOffsetPercent:
+          horizontalOffsetPercent ??
+          localSceneViewState.lockScreenHorizontalOffsetPercent,
+      lockScreenVerticalOffsetPercent:
+          verticalOffsetPercent ??
+          localSceneViewState.lockScreenVerticalOffsetPercent,
+      lockScreenScalePercent:
+          scalePercent ?? localSceneViewState.lockScreenScalePercent,
+      showFullDetailsOnLockScreen:
+          showFullDetailsOnLockScreen ??
+          localSceneViewState.showFullDetailsOnLockScreen,
     );
     await _localSceneStore.save(localSceneViewState);
-    if (localSceneViewState.lockScreenWallpaperEnabled) {
-      await _nativeBridge.applyLockScreenWallpaper(
-        enabled: true,
-        backdropMode: localSceneViewState.lockScreenBackdropMode,
-        verticalOffsetPercent: clamped,
-      );
-      await refreshWidgetCapabilities();
+
+    if (detailsChanged || nextEnabled) {
+      await _syncWidgetProjection(force: true);
+    }
+
+    if (nextEnabled) {
+      widgetBusy = true;
+      notifyListeners();
+      try {
+        await _nativeBridge.applyLockScreenWallpaper(
+          enabled: true,
+          backdropMode: localSceneViewState.lockScreenBackdropMode,
+          verticalOffsetPercent:
+              localSceneViewState.lockScreenVerticalOffsetPercent,
+          horizontalOffsetPercent:
+              localSceneViewState.lockScreenHorizontalOffsetPercent,
+          cardShape: localSceneViewState.lockScreenCardShape,
+          scalePercent: localSceneViewState.lockScreenScalePercent,
+        );
+        widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
+        widgetFeedbackIsError = false;
+        await refreshWidgetCapabilities();
+      } finally {
+        widgetBusy = false;
+      }
+    } else {
+      widgetFeedback = s.settingsLockLayoutSavedFeedback;
+      widgetFeedbackIsError = false;
     }
     notifyListeners();
+    return true;
   }
 
   Future<void> pickLockScreenBasePhoto() async {
@@ -868,6 +943,10 @@ class DeepSkyController extends ChangeNotifier {
           backdropMode: LockScreenBackdropMode.photo,
           verticalOffsetPercent:
               localSceneViewState.lockScreenVerticalOffsetPercent,
+          horizontalOffsetPercent:
+              localSceneViewState.lockScreenHorizontalOffsetPercent,
+          cardShape: localSceneViewState.lockScreenCardShape,
+          scalePercent: localSceneViewState.lockScreenScalePercent,
         );
       }
       widgetFeedback = s.settingsLockPhotoReadyFeedback;

@@ -18,6 +18,8 @@ Read these before making product, design, or architectural changes:
 - [docs/development-plan.md](docs/plans/development-plan.md) — Milestones (`M0`..`M8`), roles, engagement rules (`PD-01`..`PD-13`), and definition of done
 - Operative & Audit Docs: [docs/audits/audit-exclusions.md](docs/audits/audit-exclusions.md), [docs/adr/README.md](docs/adr/README.md), milestone specific plan documents such as [m3-operative-plan.md](docs/plans/m3-operative-plan.md)
 
+Keep docs up to date when editing the code.
+
 ---
 
 ## 2. Non-Negotiable Rules for Agents

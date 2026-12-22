@@ -363,6 +363,11 @@ void main() {
                 'lockScreenWallpaperEnabled': true,
                 'backdropMode': 'photo',
                 'verticalOffsetPercent': 64,
+                'horizontalOffsetPercent': 22,
+                'cardShape': 'square',
+                'scalePercent': 90,
+                'canvasWidth': 1080,
+                'canvasHeight': 2400,
                 'hasLockScreenBasePhoto': true,
               };
             case 'pickLockScreenBasePhoto':
@@ -405,6 +410,11 @@ void main() {
     expect(caps.activeWidgetCount, 2);
     expect(caps.backdropMode, LockScreenBackdropMode.photo);
     expect(caps.verticalOffsetPercent, 64);
+    expect(caps.horizontalOffsetPercent, 22);
+    expect(caps.cardShape, LockScreenCardShape.square);
+    expect(caps.scalePercent, 90);
+    expect(caps.canvasWidth, 1080);
+    expect(caps.canvasHeight, 2400);
     expect(await bridge.pickLockScreenBasePhoto(), isNotNull);
     expect(await bridge.loadLockScreenBasePhotoPreview(), isNotNull);
     expect(
@@ -412,6 +422,9 @@ void main() {
         enabled: true,
         backdropMode: LockScreenBackdropMode.photo,
         verticalOffsetPercent: 64,
+        horizontalOffsetPercent: 22,
+        cardShape: LockScreenCardShape.square,
+        scalePercent: 90,
       ),
       isTrue,
     );

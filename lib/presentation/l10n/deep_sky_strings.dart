@@ -1074,7 +1074,7 @@ class DeepSkyStrings {
       ? 'Su Windows le notifiche locali arrivano mentre Deep Sky è aperto (anche ridotto a icona).'
       : 'On Windows, local notifications arrive while Deep Sky is open (including when minimized).';
 
-  String formatCountdownRemaining(Duration remaining) {
+  String formatCountdownRemaining(Duration remaining, {bool compact = false}) {
     if (remaining <= Duration.zero) {
       return isIt ? 'Ora ✨' : 'Now ✨';
     }
@@ -1082,6 +1082,16 @@ class DeepSkyStrings {
     final int hours = remaining.inHours % 24;
     final int minutes = remaining.inMinutes % 60;
     final String dUnit = isIt ? 'g' : 'd';
+    if (compact) {
+      if (days > 0) {
+        return '$days$dUnit ${hours}h';
+      }
+      if (hours > 0) {
+        return '${hours}h ${minutes}m';
+      }
+      final int safeMin = minutes < 1 ? 1 : minutes;
+      return '${safeMin}m';
+    }
     if (days > 0) {
       return '$days$dUnit • ${hours}h • ${minutes}m';
     }
@@ -1225,9 +1235,70 @@ class DeepSkyStrings {
       ? 'Sfondo della schermata di blocco aggiornato.'
       : 'Lock-screen wallpaper updated.';
 
+  String get settingsLockLayoutSavedFeedback => isIt
+      ? 'Layout della schermata di blocco salvato.'
+      : 'Lock-screen layout saved.';
+
   String get settingsLockWallpaperClearedFeedback => isIt
       ? 'Sfondo Deep Sky della schermata di blocco rimosso.'
       : 'Deep Sky lock-screen wallpaper cleared.';
+
+  String get settingsLockCustomizeButton =>
+      isIt ? 'Personalizza forma e posizione' : 'Customize shape & position';
+
+  String get settingsLockPreviewTapHint =>
+      isIt ? 'Tocca per modificare' : 'Tap to edit';
+
+  String get lockEditorTitle =>
+      isIt ? 'Modifica widget di blocco' : 'Edit lock-screen widget';
+
+  String get lockEditorDragHint => isIt
+      ? 'Trascina il widget ovunque nell\'anteprima per posizionarlo.'
+      : 'Drag the widget anywhere on the preview to position it.';
+
+  String get lockEditorShapeLabel => isIt ? 'Forma' : 'Shape';
+
+  String lockShapeLabel(String shapeKey) {
+    switch (shapeKey) {
+      case 'pill':
+        return isIt ? 'Pillola' : 'Pill';
+      case 'square':
+        return isIt ? 'Quadrato' : 'Square';
+      case 'circle':
+        return isIt ? 'Cerchio' : 'Circle';
+      default:
+        return isIt ? 'Card ampia' : 'Wide card';
+    }
+  }
+
+  String lockEditorSizeLabel(int scalePercent) =>
+      isIt ? 'Dimensione ($scalePercent%)' : 'Size ($scalePercent%)';
+
+  String get lockEditorFineTuneLabel =>
+      isIt ? 'Regolazione fine X / Y' : 'Fine-tune X / Y';
+
+  String lockEditorHorizontalLabel(int percent) =>
+      isIt ? 'Orizzontale ($percent%)' : 'Horizontal ($percent%)';
+
+  String lockEditorVerticalLabel(int percent) =>
+      isIt ? 'Verticale ($percent%)' : 'Vertical ($percent%)';
+
+  String get lockEditorCenterButton => isIt ? 'Centra' : 'Center';
+
+  String get lockEditorResetTooltip =>
+      isIt ? 'Ripristina posizione predefinita' : 'Reset default layout';
+
+  String get lockEditorApplyButton =>
+      isIt ? 'Applica allo sfondo' : 'Apply to lock screen';
+
+  String get lockEditorSaveButton => isIt ? 'Salva layout' : 'Save layout';
+
+  String lockEditorSummary({
+    required String shapeLabel,
+    required int xPercent,
+    required int yPercent,
+    required int scalePercent,
+  }) => '$shapeLabel · X $xPercent% · Y $yPercent% · $scalePercent%';
 
   String get settingsWidgetsDesktopNote => isIt
       ? 'I widget e lo sfondo della schermata di blocco sono disponibili sull\'app Android.'

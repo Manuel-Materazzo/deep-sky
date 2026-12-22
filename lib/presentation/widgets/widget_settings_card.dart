@@ -1,42 +1,38 @@
 import 'dart:io' show Platform;
-import 'dart:typed_data';
 
-import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
+import 'package:deep_sky/presentation/screens/lock_screen_editor_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/lock_screen_preview_canvas.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Settings card for Android Home/Lock widgets and the opt-in `FLAG_LOCK`
 /// lock-screen wallpaper composer (`S5b-D02`, `S5b-APP-01`, `S-02`, `P-07`, `ADR-0015`).
-class WidgetSettingsCard extends StatefulWidget {
+class WidgetSettingsCard extends StatelessWidget {
   const WidgetSettingsCard({super.key, required this.controller});
 
   final DeepSkyController controller;
 
-  @override
-  State<WidgetSettingsCard> createState() => _WidgetSettingsCardState();
-}
-
-class _WidgetSettingsCardState extends State<WidgetSettingsCard> {
-  double? _draggingOffset;
+  Future<void> _openEditor(BuildContext context) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (BuildContext routeContext) =>
+            LockScreenEditorPage(controller: controller),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final DeepSkyController c = widget.controller;
+    final DeepSkyController c = controller;
     final DeepSkyStrings s = DeepSkyStrings(c.languageCode);
     final DeepSkyTokens tokens = DeepSkyTheme.tokensOf(context);
     final LocalSceneViewState local = c.localSceneViewState;
     final WidgetCapabilities caps = c.widgetCapabilities;
-    final int activeOffset =
-        (_draggingOffset?.round() ?? local.lockScreenVerticalOffsetPercent)
-            .clamp(
-              LocalSceneViewState.minLockScreenOffsetPercent,
-              LocalSceneViewState.maxLockScreenOffsetPercent,
-            );
     final bool isDesktopHost = !kIsWeb && !Platform.isAndroid;
 
     return Card(
@@ -180,57 +176,116 @@ class _WidgetSettingsCardState extends State<WidgetSettingsCard> {
                           : s.settingsLockChoosePhotoButton,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    s.settingsLockOffsetLabel(activeOffset),
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s.settingsLockOffsetHint,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: tokens.mutedInk),
-                  ),
-                  Slider(
-                    key: const Key('lock-screen-offset-slider'),
-                    min: LocalSceneViewState.minLockScreenOffsetPercent
-                        .toDouble(),
-                    max: LocalSceneViewState.maxLockScreenOffsetPercent
-                        .toDouble(),
-                    divisions:
-                        LocalSceneViewState.maxLockScreenOffsetPercent -
-                        LocalSceneViewState.minLockScreenOffsetPercent,
-                    value: activeOffset.toDouble(),
-                    label: '$activeOffset%',
-                    onChanged: c.widgetBusy
-                        ? null
-                        : (double v) {
-                            setState(() => _draggingOffset = v);
-                          },
-                    onChangeEnd: c.widgetBusy
-                        ? null
-                        : (double v) async {
-                            final int next = v.round();
-                            setState(() => _draggingOffset = null);
-                            await c.setLockScreenVerticalOffsetPercent(next);
-                          },
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   Center(
                     child: Semantics(
-                      label: s.settingsLockPreviewCaption,
-                      child: _LockScreenMiniPreview(
-                        controller: c,
-                        strings: s,
-                        tokens: tokens,
-                        offsetPercent: activeOffset,
-                        backdropMode: local.lockScreenBackdropMode,
-                        showFullDetails: local.showFullDetailsOnLockScreen,
-                        basePhotoPreview: c.lockScreenBasePhotoPreview,
+                      button: true,
+                      label:
+                          '${s.settingsLockPreviewCaption}. ${s.settingsLockPreviewTapHint}',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: c.widgetBusy ? null : () => _openEditor(context),
+                        child: SizedBox(
+                          key: const Key('lock-screen-wallpaper-preview'),
+                          height: 280,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: <Widget>[
+                              LockScreenPreviewCanvas(
+                                controller: c,
+                                strings: s,
+                                tokens: tokens,
+                                horizontalOffsetPercent:
+                                    local.lockScreenHorizontalOffsetPercent,
+                                verticalOffsetPercent:
+                                    local.lockScreenVerticalOffsetPercent,
+                                cardShape: local.lockScreenCardShape,
+                                scalePercent: local.lockScreenScalePercent,
+                                backdropMode: local.lockScreenBackdropMode,
+                                showFullDetails:
+                                    local.showFullDetailsOnLockScreen,
+                                basePhotoPreview: c.lockScreenBasePhotoPreview,
+                                interactive: false,
+                                borderRadius: 22,
+                              ),
+                              Positioned(
+                                bottom: 10,
+                                left: 6,
+                                right: 6,
+                                child: Center(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xCC13091E),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      child: MediaQuery.withNoTextScaling(
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            const Icon(
+                                              Icons.open_with_rounded,
+                                              size: 12,
+                                              color: Colors.white,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                s.settingsLockPreviewTapHint,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.lockEditorSummary(
+                      shapeLabel: s.lockShapeLabel(
+                        local.lockScreenCardShape.storageValue,
+                      ),
+                      xPercent: local.lockScreenHorizontalOffsetPercent,
+                      yPercent: local.lockScreenVerticalOffsetPercent,
+                      scalePercent: local.lockScreenScalePercent,
+                    ),
+                    key: const Key('lock-screen-layout-summary'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: tokens.mutedInk),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.tonalIcon(
+                    key: const Key('lock-screen-open-editor-button'),
+                    onPressed: c.widgetBusy ? null : () => _openEditor(context),
+                    icon: const Icon(Icons.tune_rounded),
+                    label: Text(s.settingsLockCustomizeButton),
+                  ),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     key: const Key('lock-screen-clear-button'),
                     onPressed:
@@ -265,222 +320,6 @@ class _WidgetSettingsCardState extends State<WidgetSettingsCard> {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LockScreenMiniPreview extends StatelessWidget {
-  const _LockScreenMiniPreview({
-    required this.controller,
-    required this.strings,
-    required this.tokens,
-    required this.offsetPercent,
-    required this.backdropMode,
-    required this.showFullDetails,
-    required this.basePhotoPreview,
-  });
-
-  final DeepSkyController controller;
-  final DeepSkyStrings strings;
-  final DeepSkyTokens tokens;
-  final int offsetPercent;
-  final LockScreenBackdropMode backdropMode;
-  final bool showFullDetails;
-  final Uint8List? basePhotoPreview;
-
-  @override
-  Widget build(BuildContext context) {
-    final SharedCountdown? active = controller.sceneState.homeCountdown;
-    final bool celebratory = controller.sceneState.homeCountdownCelebratory;
-    final String remainingText = active == null
-        ? ''
-        : (celebratory
-              ? strings.countdownCelebratoryBadge
-              : strings.formatCountdownRemaining(
-                  active.targetAtUtc.difference(controller.nowUtc),
-                ));
-    final double normalizedTop = ((offsetPercent - 15) / 75).clamp(0.18, 0.78);
-
-    return Container(
-      key: const Key('lock-screen-wallpaper-preview'),
-      width: 156,
-      height: 278,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: tokens.cardBorder.withValues(alpha: 0.65),
-          width: 1.5,
-        ),
-        gradient: tokens.wallGradientFor(controller.sceneState.skyPeriod),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            if (backdropMode == LockScreenBackdropMode.photo &&
-                basePhotoPreview != null)
-              Image.memory(
-                basePhotoPreview!,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    Color(0x4413091E),
-                    Color(0x1A190F24),
-                    Color(0x6613091E),
-                  ],
-                ),
-              ),
-            ),
-            const Positioned(
-              top: 18,
-              left: 0,
-              right: 0,
-              child: Column(
-                children: <Widget>[
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    size: 13,
-                    color: Colors.white70,
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    '21:42',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Align(
-              alignment: Alignment(0.0, (normalizedTop * 2.0) - 1.0),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: _buildPreviewCard(active, remainingText),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPreviewCard(SharedCountdown? active, String remainingText) {
-    final bool discreet = !showFullDetails;
-    if (active == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xB8251B31),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-        ),
-        child: Text(
-          strings.widgetEmptyPreviewTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-    }
-
-    if (discreet) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xC4251B31),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    '✨ ${strings.widgetDiscreetPreviewTitle}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    strings.widgetDiscreetPreviewSubtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 8),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              remainingText,
-              maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xD9190F24),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: tokens.calmAccent.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            '${active.emoji} ${active.title}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            remainingText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: tokens.amberSoft,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
       ),
     );
   }

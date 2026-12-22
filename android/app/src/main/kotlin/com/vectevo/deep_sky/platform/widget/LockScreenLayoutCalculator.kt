@@ -1,16 +1,50 @@
 package com.vectevo.deep_sky.platform.widget
 
-import kotlin.math.roundToInt
+import kotlin.math.min
 
 /**
  * Pure-Kotlin layout calculator for the opt-in `FLAG_LOCK` lock-screen wallpaper
  * composer (`S5b-AND-01`, `S5b-QA-01`, `ADR-0015`).
+ *
+ * Every coordinate is computed strictly proportionally to `(canvasWidth, canvasHeight)`
+ * so Flutter's WYSIWYG preview (`LockScreenLayoutCalculator` in Dart) and Android's
+ * native wallpaper bitmap match 1:1 with zero dead zones.
  */
 object LockScreenLayoutCalculator {
 
-    const val MIN_OFFSET_PERCENT: Int = 20
-    const val MAX_OFFSET_PERCENT: Int = 82
-    const val DEFAULT_OFFSET_PERCENT: Int = 58
+    const val MIN_OFFSET_PERCENT: Int = 0
+    const val MAX_OFFSET_PERCENT: Int = 100
+    const val DEFAULT_HORIZONTAL_PERCENT: Int = 50
+    const val DEFAULT_VERTICAL_PERCENT: Int = 58
+    const val DEFAULT_OFFSET_PERCENT: Int = DEFAULT_VERTICAL_PERCENT
+
+    const val MIN_SCALE_PERCENT: Int = 75
+    const val MAX_SCALE_PERCENT: Int = 115
+    const val DEFAULT_SCALE_PERCENT: Int = 100
+
+    const val SAFE_LEFT_FRACTION: Float = 0.045f
+    const val SAFE_RIGHT_FRACTION: Float = 0.955f
+    const val SAFE_TOP_FRACTION: Float = 0.10f
+    const val SAFE_BOTTOM_FRACTION: Float = 0.90f
+
+    enum class CardShape(val storageValue: String) {
+        CARD("card"),
+        PILL("pill"),
+        SQUARE("square"),
+        CIRCLE("circle"),
+        ;
+
+        companion object {
+            fun fromStorage(raw: String?): CardShape {
+                return when (raw?.trim()?.lowercase()) {
+                    "pill" -> PILL
+                    "square" -> SQUARE
+                    "circle" -> CIRCLE
+                    else -> CARD
+                }
+            }
+        }
+    }
 
     data class CardBounds(
         val left: Float,
@@ -18,6 +52,11 @@ object LockScreenLayoutCalculator {
         val right: Float,
         val bottom: Float,
         val cornerRadius: Float,
+        val shape: CardShape = CardShape.CARD,
+        val safeLeft: Float = 0f,
+        val safeTop: Float = 0f,
+        val safeRight: Float = 0f,
+        val safeBottom: Float = 0f,
     ) {
         val width: Float get() = right - left
         val height: Float get() = bottom - top
@@ -26,36 +65,79 @@ object LockScreenLayoutCalculator {
     fun clampOffsetPercent(rawPercent: Int): Int =
         rawPercent.coerceIn(MIN_OFFSET_PERCENT, MAX_OFFSET_PERCENT)
 
+    fun clampScalePercent(rawPercent: Int): Int =
+        rawPercent.coerceIn(MIN_SCALE_PERCENT, MAX_SCALE_PERCENT)
+
     fun computeCardBounds(
         canvasWidth: Int,
         canvasHeight: Int,
         offsetPercent: Int,
         discreet: Boolean,
+        horizontalOffsetPercent: Int = DEFAULT_HORIZONTAL_PERCENT,
+        shape: CardShape = CardShape.CARD,
+        scalePercent: Int = DEFAULT_SCALE_PERCENT,
     ): CardBounds {
-        val w = canvasWidth.coerceAtLeast(320).toFloat()
-        val h = canvasHeight.coerceAtLeast(480).toFloat()
-        val clampedPct = clampOffsetPercent(offsetPercent) / 100f
+        val w = canvasWidth.coerceAtLeast(1).toFloat()
+        val h = canvasHeight.coerceAtLeast(1).toFloat()
+        val scale = clampScalePercent(scalePercent) / 100f
+        val xFrac = clampOffsetPercent(horizontalOffsetPercent) / 100f
+        val yFrac = clampOffsetPercent(offsetPercent) / 100f
 
-        val horizontalPadding = w * 0.065f
-        val cardWidth = (w - horizontalPadding * 2f).coerceAtLeast(160f)
-        val cardHeight = if (discreet) {
-            (h * 0.115f).coerceIn(112f, 260f)
-        } else {
-            (cardWidth * 0.50f).coerceIn(180f, h * 0.34f)
+        val safeLeft = w * SAFE_LEFT_FRACTION
+        val safeRight = w * SAFE_RIGHT_FRACTION
+        val safeTop = h * SAFE_TOP_FRACTION
+        val safeBottom = h * SAFE_BOTTOM_FRACTION
+        val maxW = (safeRight - safeLeft).coerceAtLeast(1f)
+        val maxH = (safeBottom - safeTop).coerceAtLeast(1f)
+
+        val cardWidth: Float
+        val cardHeight: Float
+        val cornerRadius: Float
+
+        when (shape) {
+            CardShape.CARD -> {
+                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.56f, maxW)
+                val rawH = if (discreet) cardWidth * 0.27f else cardWidth * 0.50f
+                cardHeight = rawH.coerceIn(w * 0.16f, min(maxH, h * 0.38f))
+                cornerRadius = cardWidth * 0.068f
+            }
+            CardShape.PILL -> {
+                cardWidth = (w * 0.76f * scale).coerceIn(w * 0.48f, maxW)
+                cardHeight = (w * 0.165f * scale).coerceIn(w * 0.125f, min(maxH, w * 0.22f))
+                cornerRadius = cardHeight / 2f
+            }
+            CardShape.SQUARE -> {
+                val maxSide = min(maxW * 0.68f, maxH * 0.46f)
+                val side = (w * 0.44f * scale).coerceIn(w * 0.30f, maxSide.coerceAtLeast(w * 0.30f))
+                cardWidth = side
+                cardHeight = side
+                cornerRadius = side * 0.18f
+            }
+            CardShape.CIRCLE -> {
+                val maxDiameter = min(maxW * 0.56f, maxH * 0.38f)
+                val diameter = (w * 0.36f * scale).coerceIn(w * 0.25f, maxDiameter.coerceAtLeast(w * 0.25f))
+                cardWidth = diameter
+                cardHeight = diameter
+                cornerRadius = diameter / 2f
+            }
         }
 
-        val minTop = h * 0.16f
-        val maxTop = (h * 0.86f - cardHeight).coerceAtLeast(minTop)
-        val rawCenterY = h * clampedPct
-        val top = (rawCenterY - cardHeight / 2f).coerceIn(minTop, maxTop)
-        val cornerRadius = (cardWidth * 0.068f).roundToInt().toFloat().coerceIn(18f, 54f)
+        val usableW = (maxW - cardWidth).coerceAtLeast(0f)
+        val usableH = (maxH - cardHeight).coerceAtLeast(0f)
+        val left = safeLeft + usableW * xFrac
+        val top = safeTop + usableH * yFrac
 
         return CardBounds(
-            left = horizontalPadding,
+            left = left,
             top = top,
-            right = horizontalPadding + cardWidth,
+            right = left + cardWidth,
             bottom = top + cardHeight,
             cornerRadius = cornerRadius,
+            shape = shape,
+            safeLeft = safeLeft,
+            safeTop = safeTop,
+            safeRight = safeRight,
+            safeBottom = safeBottom,
         )
     }
 }

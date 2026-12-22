@@ -31,6 +31,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   bool lockWallpaperEnabled = false;
   LockScreenBackdropMode backdropMode = LockScreenBackdropMode.sky;
   int offsetPercent = 58;
+  int horizontalOffsetPercent = 50;
+  LockScreenCardShape cardShape = LockScreenCardShape.card;
+  int scalePercent = 100;
   bool hasBasePhoto = false;
   Uint8List? pickedPreviewBytes;
 
@@ -85,6 +88,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
         lockScreenWallpaperEnabled: lockWallpaperEnabled,
         backdropMode: backdropMode,
         verticalOffsetPercent: offsetPercent,
+        horizontalOffsetPercent: horizontalOffsetPercent,
+        cardShape: cardShape,
+        scalePercent: scalePercent,
         hasLockScreenBasePhoto: hasBasePhoto,
       );
 
@@ -105,11 +111,17 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
     required bool enabled,
     required LockScreenBackdropMode backdropMode,
     required int verticalOffsetPercent,
+    int horizontalOffsetPercent = 50,
+    LockScreenCardShape cardShape = LockScreenCardShape.card,
+    int scalePercent = 100,
   }) async {
     applyWallpaperCalls++;
     lockWallpaperEnabled = enabled;
     this.backdropMode = backdropMode;
     offsetPercent = verticalOffsetPercent;
+    this.horizontalOffsetPercent = horizontalOffsetPercent;
+    this.cardShape = cardShape;
+    this.scalePercent = scalePercent;
     return enabled;
   }
 
@@ -482,6 +494,82 @@ void main() {
       await tester.pumpAndSettle();
       expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
       expect(bridge.clearWallpaperCalls, greaterThanOrEqualTo(1));
+
+      // Open the dedicated interactive Lock-Screen Editor, select Square shape,
+      // drag on the preview canvas in 2D, and save layout.
+      final Finder openEditorBtn = find.byKey(
+        const Key('lock-screen-open-editor-button'),
+      );
+      await tester.ensureVisible(openEditorBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(openEditorBtn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('lock-screen-editor-page')), findsOneWidget);
+
+      final Finder squareChip = find.byKey(const Key('lock-shape-square-chip'));
+      await tester.ensureVisible(squareChip);
+      await tester.pumpAndSettle();
+      await tester.tap(squareChip);
+      await tester.pumpAndSettle();
+
+      // Drag the widget across the interactive canvas in 2D (left + up).
+      final Finder dragSurface = find.byKey(
+        const Key('lock-editor-drag-surface'),
+      );
+      expect(dragSurface, findsOneWidget);
+      await tester.drag(dragSurface, const Offset(-45, -35));
+      await tester.pumpAndSettle();
+
+      // Toggle fine-tune X/Y sliders and verify accessibility controls appear.
+      final Finder editorScrollable = find.byType(Scrollable).last;
+      final Finder fineTuneToggle = find.byKey(
+        const Key('lock-editor-finetune-toggle'),
+      );
+      await tester.scrollUntilVisible(
+        fineTuneToggle,
+        120,
+        scrollable: editorScrollable,
+      );
+      await tester.ensureVisible(fineTuneToggle);
+      await tester.pumpAndSettle();
+      await tester.tap(fineTuneToggle);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('lock-editor-x-slider')),
+        120,
+        scrollable: editorScrollable,
+      );
+      expect(find.byKey(const Key('lock-editor-x-slider')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('lock-editor-y-slider')),
+        120,
+        scrollable: editorScrollable,
+      );
+      expect(find.byKey(const Key('lock-editor-y-slider')), findsOneWidget);
+
+      final Finder applyBtn = find.byKey(const Key('lock-editor-apply-button'));
+      await tester.scrollUntilVisible(
+        applyBtn,
+        120,
+        scrollable: editorScrollable,
+      );
+      await tester.ensureVisible(applyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        ctrl.localSceneViewState.lockScreenCardShape,
+        LockScreenCardShape.square,
+      );
+      expect(
+        ctrl.localSceneViewState.lockScreenHorizontalOffsetPercent,
+        lessThan(50),
+      );
+      expect(
+        ctrl.localSceneViewState.lockScreenVerticalOffsetPercent,
+        lessThan(58),
+      );
 
       // Switch to English + Light theme and verify zero overflow at 200% text scale.
       await tester.runAsync(() => ctrl.setLanguageCode('en'));
