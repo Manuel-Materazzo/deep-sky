@@ -39,9 +39,12 @@ object CountdownPhotoProcessor {
         } ?: ExifInterface.ORIENTATION_NORMAL
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
+        val boundsStream = resolver.openInputStream(uri)
+            ?: throw IllegalStateException("Unable to open selected image.")
+        boundsStream.use { stream ->
+            // Returns null by design when inJustDecodeBounds is true.
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: throw IllegalStateException("Unable to open selected image.")
+        }
 
         val srcWidth = bounds.outWidth
         val srcHeight = bounds.outHeight
@@ -115,9 +118,12 @@ object CountdownPhotoProcessor {
         } ?: ExifInterface.ORIENTATION_NORMAL
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
+        val boundsStream = resolver.openInputStream(uri)
+            ?: throw IllegalStateException("Unable to open selected image.")
+        boundsStream.use { stream ->
+            // Returns null by design when inJustDecodeBounds is true.
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: throw IllegalStateException("Unable to open selected image.")
+        }
 
         val srcWidth = bounds.outWidth
         val srcHeight = bounds.outHeight
