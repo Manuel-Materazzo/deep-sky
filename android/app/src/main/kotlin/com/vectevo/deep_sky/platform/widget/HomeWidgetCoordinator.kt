@@ -29,6 +29,9 @@ class HomeWidgetCoordinator(private val context: Context) {
         private const val KEY_LOCK_WALLPAPER_ENABLED = "lock_wallpaper_enabled"
         private const val KEY_LOCK_WALLPAPER_BACKDROP = "lock_wallpaper_backdrop"
         private const val KEY_LOCK_WALLPAPER_OFFSET_PCT = "lock_wallpaper_offset_pct"
+        private const val KEY_LOCK_WALLPAPER_OFFSET_X_PCT = "lock_wallpaper_offset_x_pct"
+        private const val KEY_LOCK_WALLPAPER_SHAPE = "lock_wallpaper_shape"
+        private const val KEY_LOCK_WALLPAPER_SCALE_PCT = "lock_wallpaper_scale_pct"
         private const val KEY_LOCK_WALLPAPER_APPLIED_ONCE = "lock_wallpaper_applied_once"
         private const val KEY_LOCK_WALLPAPER_LAST_FINGERPRINT = "lock_wallpaper_last_fingerprint"
         private const val KEY_LOCK_BASE_PHOTO_HASH = "lock_base_photo_hash"
@@ -83,7 +86,28 @@ class HomeWidgetCoordinator(private val context: Context) {
         LockScreenLayoutCalculator.clampOffsetPercent(
             prefs.getInt(
                 KEY_LOCK_WALLPAPER_OFFSET_PCT,
-                LockScreenLayoutCalculator.DEFAULT_OFFSET_PERCENT,
+                LockScreenLayoutCalculator.DEFAULT_VERTICAL_PERCENT,
+            ),
+        )
+
+    fun getLockScreenHorizontalOffsetPercent(): Int =
+        LockScreenLayoutCalculator.clampOffsetPercent(
+            prefs.getInt(
+                KEY_LOCK_WALLPAPER_OFFSET_X_PCT,
+                LockScreenLayoutCalculator.DEFAULT_HORIZONTAL_PERCENT,
+            ),
+        )
+
+    fun getLockScreenCardShape(): LockScreenLayoutCalculator.CardShape =
+        LockScreenLayoutCalculator.CardShape.fromStorage(
+            prefs.getString(KEY_LOCK_WALLPAPER_SHAPE, LockScreenLayoutCalculator.CardShape.CARD.storageValue),
+        )
+
+    fun getLockScreenScalePercent(): Int =
+        LockScreenLayoutCalculator.clampScalePercent(
+            prefs.getInt(
+                KEY_LOCK_WALLPAPER_SCALE_PCT,
+                LockScreenLayoutCalculator.DEFAULT_SCALE_PERCENT,
             ),
         )
 
@@ -94,13 +118,21 @@ class HomeWidgetCoordinator(private val context: Context) {
         enabled: Boolean,
         backdropMode: String,
         offsetPercent: Int,
+        horizontalOffsetPercent: Int = getLockScreenHorizontalOffsetPercent(),
+        cardShape: LockScreenLayoutCalculator.CardShape = getLockScreenCardShape(),
+        scalePercent: Int = getLockScreenScalePercent(),
     ) {
         val cleanMode = if (backdropMode == BACKDROP_PHOTO) BACKDROP_PHOTO else BACKDROP_SKY
-        val cleanOffset = LockScreenLayoutCalculator.clampOffsetPercent(offsetPercent)
+        val cleanOffsetY = LockScreenLayoutCalculator.clampOffsetPercent(offsetPercent)
+        val cleanOffsetX = LockScreenLayoutCalculator.clampOffsetPercent(horizontalOffsetPercent)
+        val cleanScale = LockScreenLayoutCalculator.clampScalePercent(scalePercent)
         prefs.edit()
             .putBoolean(KEY_LOCK_WALLPAPER_ENABLED, enabled)
             .putString(KEY_LOCK_WALLPAPER_BACKDROP, cleanMode)
-            .putInt(KEY_LOCK_WALLPAPER_OFFSET_PCT, cleanOffset)
+            .putInt(KEY_LOCK_WALLPAPER_OFFSET_PCT, cleanOffsetY)
+            .putInt(KEY_LOCK_WALLPAPER_OFFSET_X_PCT, cleanOffsetX)
+            .putString(KEY_LOCK_WALLPAPER_SHAPE, cardShape.storageValue)
+            .putInt(KEY_LOCK_WALLPAPER_SCALE_PCT, cleanScale)
             .apply()
     }
 
@@ -346,6 +378,7 @@ class HomeWidgetCoordinator(private val context: Context) {
             false
         }
         val supportsLockWidgets = Build.VERSION.SDK_INT >= 36
+        val (canvasW, canvasH) = LockScreenWallpaperCoordinator(appContext).targetCanvasSize()
         return mapOf(
             "supported" to true,
             "canPinAppWidget" to canPin,
@@ -355,6 +388,11 @@ class HomeWidgetCoordinator(private val context: Context) {
             "lockScreenWallpaperEnabled" to isLockScreenWallpaperEnabled(),
             "backdropMode" to getLockScreenBackdropMode(),
             "verticalOffsetPercent" to getLockScreenOffsetPercent(),
+            "horizontalOffsetPercent" to getLockScreenHorizontalOffsetPercent(),
+            "cardShape" to getLockScreenCardShape().storageValue,
+            "scalePercent" to getLockScreenScalePercent(),
+            "canvasWidth" to canvasW,
+            "canvasHeight" to canvasH,
             "hasLockScreenBasePhoto" to hasLockScreenBasePhoto(),
         )
     }

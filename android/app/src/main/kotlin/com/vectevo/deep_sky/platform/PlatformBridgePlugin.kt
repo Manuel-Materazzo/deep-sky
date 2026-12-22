@@ -26,6 +26,7 @@ import com.vectevo.deep_sky.platform.reminders.CountdownReminderCoordinator
 import com.vectevo.deep_sky.platform.scanner.QrScannerActivity
 import com.vectevo.deep_sky.platform.widget.CountdownWidgetProvider
 import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
+import com.vectevo.deep_sky.platform.widget.LockScreenLayoutCalculator
 import com.vectevo.deep_sky.platform.widget.LockScreenWallpaperCoordinator
 import com.vectevo.deep_sky.platform.widget.WidgetProjection
 import java.util.concurrent.Executors
@@ -545,12 +546,22 @@ class PlatformBridgePlugin(
         val backdropMode = call.argument<String>("backdropMode") ?: HomeWidgetCoordinator.BACKDROP_SKY
         val offsetPercent = call.argument<Number>("verticalOffsetPercent")?.toInt()
             ?: widgetCoordinator.getLockScreenOffsetPercent()
+        val horizontalOffsetPercent = call.argument<Number>("horizontalOffsetPercent")?.toInt()
+            ?: widgetCoordinator.getLockScreenHorizontalOffsetPercent()
+        val cardShape = call.argument<String>("cardShape")?.let {
+            LockScreenLayoutCalculator.CardShape.fromStorage(it)
+        } ?: widgetCoordinator.getLockScreenCardShape()
+        val scalePercent = call.argument<Number>("scalePercent")?.toInt()
+            ?: widgetCoordinator.getLockScreenScalePercent()
         ioExecutor.execute {
             val outcome = runCatching {
                 widgetCoordinator.setLockScreenWallpaperConfig(
                     enabled = enabled,
                     backdropMode = backdropMode,
                     offsetPercent = offsetPercent,
+                    horizontalOffsetPercent = horizontalOffsetPercent,
+                    cardShape = cardShape,
+                    scalePercent = scalePercent,
                 )
                 if (enabled) {
                     lockScreenCoordinator.composeAndApplyIfEnabled(force = true)

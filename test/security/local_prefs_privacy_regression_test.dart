@@ -73,6 +73,9 @@ void main() {
         lockScreenWallpaperEnabled: true,
         lockScreenBackdropMode: LockScreenBackdropMode.photo,
         lockScreenVerticalOffsetPercent: 71,
+        lockScreenHorizontalOffsetPercent: 27,
+        lockScreenCardShape: LockScreenCardShape.circle,
+        lockScreenScalePercent: 93,
       ),
     );
 
@@ -164,6 +167,9 @@ void main() {
       'lockScreenWallpaperEnabled',
       'lockScreenBackdropMode',
       'lockScreenVerticalOffsetPercent',
+      'lockScreenHorizontalOffsetPercent',
+      'lockScreenCardShape',
+      'lockScreenScalePercent',
     ];
     expect(requestDumps, isNotEmpty);
     for (final String dump in requestDumps) {

@@ -623,6 +623,9 @@ class NativeBridge {
     required bool enabled,
     required LockScreenBackdropMode backdropMode,
     required int verticalOffsetPercent,
+    int horizontalOffsetPercent = 50,
+    LockScreenCardShape cardShape = LockScreenCardShape.card,
+    int scalePercent = 100,
   }) async {
     try {
       final bool? applied = await _channel.invokeMethod<bool>(
@@ -631,6 +634,9 @@ class NativeBridge {
           'enabled': enabled,
           'backdropMode': backdropMode.storageValue,
           'verticalOffsetPercent': verticalOffsetPercent,
+          'horizontalOffsetPercent': horizontalOffsetPercent,
+          'cardShape': cardShape.storageValue,
+          'scalePercent': scalePercent,
         },
       );
       return applied ?? false;

@@ -19,6 +19,29 @@ enum LockScreenBackdropMode {
   }
 }
 
+/// Visual shape of the Countdown card rendered onto the `FLAG_LOCK` wallpaper (`ADR-0015`).
+enum LockScreenCardShape {
+  card,
+  pill,
+  square,
+  circle;
+
+  String get storageValue => name;
+
+  static LockScreenCardShape fromStorage(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'pill':
+        return LockScreenCardShape.pill;
+      case 'square':
+        return LockScreenCardShape.square;
+      case 'circle':
+        return LockScreenCardShape.circle;
+      default:
+        return LockScreenCardShape.card;
+    }
+  }
+}
+
 /// Native Android widget and lock-screen wallpaper capabilities (`S5b-APP-01`, `ADR-0015`).
 class WidgetCapabilities {
   const WidgetCapabilities({
@@ -30,6 +53,11 @@ class WidgetCapabilities {
     this.lockScreenWallpaperEnabled = false,
     this.backdropMode = LockScreenBackdropMode.sky,
     this.verticalOffsetPercent = 58,
+    this.horizontalOffsetPercent = 50,
+    this.cardShape = LockScreenCardShape.card,
+    this.scalePercent = 100,
+    this.canvasWidth = 1080,
+    this.canvasHeight = 2400,
     this.hasLockScreenBasePhoto = false,
   });
 
@@ -41,7 +69,19 @@ class WidgetCapabilities {
   final bool lockScreenWallpaperEnabled;
   final LockScreenBackdropMode backdropMode;
   final int verticalOffsetPercent;
+  final int horizontalOffsetPercent;
+  final LockScreenCardShape cardShape;
+  final int scalePercent;
+  final int canvasWidth;
+  final int canvasHeight;
   final bool hasLockScreenBasePhoto;
+
+  /// Portrait aspect ratio matching Android's rendered `FLAG_LOCK` canvas.
+  double get canvasAspectRatio {
+    final int safeW = canvasWidth > 0 ? canvasWidth : 1080;
+    final int safeH = canvasHeight > 0 ? canvasHeight : 2400;
+    return (safeW / safeH).clamp(0.35, 0.75);
+  }
 
   factory WidgetCapabilities.fromMap(Map<Object?, Object?> map) {
     return WidgetCapabilities(
@@ -59,6 +99,12 @@ class WidgetCapabilities {
       ),
       verticalOffsetPercent:
           (map['verticalOffsetPercent'] as num?)?.toInt() ?? 58,
+      horizontalOffsetPercent:
+          (map['horizontalOffsetPercent'] as num?)?.toInt() ?? 50,
+      cardShape: LockScreenCardShape.fromStorage(map['cardShape'] as String?),
+      scalePercent: (map['scalePercent'] as num?)?.toInt() ?? 100,
+      canvasWidth: (map['canvasWidth'] as num?)?.toInt() ?? 1080,
+      canvasHeight: (map['canvasHeight'] as num?)?.toInt() ?? 2400,
       hasLockScreenBasePhoto: map['hasLockScreenBasePhoto'] as bool? ?? false,
     );
   }
