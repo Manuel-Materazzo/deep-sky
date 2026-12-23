@@ -30,6 +30,7 @@ Four constraints shape the design:
     "discreetHomeWidgets": false,
     "showFullDetailsOnLockScreen": false,
     "updatedAtEpochMs": 1796749200000,
+    "partnerInitial": "A",
     "slots": {
       "countdown": {
         "countdownId": "...",
@@ -43,11 +44,13 @@ Four constraints shape the design:
   }
   ```
   - `slots.countdown` is implemented in `S3-5b`; `slots.mood` and `slots.drawing` are reserved for future sprints without breaking the bridge contract (`PD-19`).
-  - **Minimal-data invariant (`S-01`, `S-02`):** The projection **never** stores countdown todo items, notes, recovery keys, or session tokens. If `discreetHomeWidgets` is `true` and `showFullDetailsOnLockScreen` is `false`, Flutter omits `title`, `location`, and cover thumbnail bytes entirely before crossing the platform channel.
-- **Countdown Widget (`CountdownWidgetProvider`):**
-  - Declared with `android:widgetCategory="home_screen|keyguard"`, responsive `2×2` (compact) and `4×2` (wide) layouts selected via `onAppWidgetOptionsChanged`, dark/light `Intimate Sanctuary` palette (`V-06`), and localized IT/EN strings (`N-07`).
-  - States: active upcoming (`Xg • Xh • Xm` / `Xd • Xh • Xm`), celebratory (`<= 24h` after `targetAtEpochMs`: *"È il momento! ✨"* / *"It's time! ✨"*), empty (no upcoming countdown), unpaired, and discreet (`S-02`).
-  - Tapping the widget opens `MainActivity` with route `"home"`. `MainActivity` **never** sets `showWhenLocked="true"`, so tapping a lock-screen widget always requires device unlock.
+  - **Minimal-data invariant (`S-01`, `S-02`):** The projection **never** stores countdown todo items, notes, recovery keys, or session tokens. If `discreetHomeWidgets` is `true` and `showFullDetailsOnLockScreen` is `false`, Flutter omits `partnerInitial`, `title`, `location`, and cover thumbnail bytes entirely before crossing the platform channel.
+- **Countdown Widgets (`CountdownWidgetProvider` & `CountdownCardlessWidgetProvider`):**
+  - Both are declared with `android:widgetCategory="home_screen|keyguard"`, dark/light `Intimate Sanctuary` palette (`V-06`), and localized IT/EN strings (`N-07`).
+  - **Card variant (`CountdownWidgetProvider`):** Defaults to `4×2` (`targetCellWidth="4"`, `targetCellHeight="2"`) and adapts across `4×2`, `2×2`, `1×4` strip, and `1×2` compact layouts with cover thumbnail or twilight-blush gradient backdrop.
+  - **Slim Cardless variant (`CountdownCardlessWidgetProvider`, `docs/design/S3-5b/widget-cardless`):** Defaults to a slimmer `1×4` transparent strip (`targetCellWidth="4"`, `targetCellHeight="1"`, `minHeight="40dp"`) with zero surrounding card frame and adapts across `1×4`, `4×2`, `2×2`, and `1×2` floating Heart-Bridge layouts (`[Tu]/[You] --- ♥ --- [Initial]`). In discreet mode (`S-02`), partner initial, title, and location are hidden (neutral `♥` avatar and generic copy).
+  - States: active upcoming (`Xg • Xh` / `Xd • Xh`, `Xh • Xm`, `Xm`), celebratory (`<= 24h` after `targetAtEpochMs`: *"È il momento! ✨"* / *"It's time! ✨"*), empty (no upcoming countdown), unpaired, and discreet (`S-02`).
+  - Tapping either widget opens `MainActivity` with route `"home"`. `MainActivity` **never** sets `showWhenLocked="true"`, so tapping a lock-screen widget always requires device unlock.
   - **Local time ticks without network or Flutter spin-up:** `HomeWidgetCoordinator` schedules lightweight native `AlarmManager` (`setAndAllowWhileIdle`, no `SCHEDULE_EXACT_ALARM`) ticks at appropriate intervals (hourly when > 24h away, every 15 minutes or minute-aligned when < 24h away, and at the exact event-reached and +24h boundaries) plus refreshes on `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, and `LOCALE_CHANGED`.
 
 ### 2. Privacy Defaults & Unpair Wipe (`S-02`, `S-03`, `AD-06`, `G5-06`)
@@ -63,7 +66,7 @@ Four constraints shape the design:
 - **Explicit per-device opt-in (`P-07`, `S-02`):** `android.permission.SET_WALLPAPER` (normal install-time permission) is declared in `AndroidManifest.xml`, but `LockScreenWallpaperCoordinator` **never** modifies the wallpaper unless the user explicitly enables the feature in Settings. A partner can never force lock-screen wallpaper changes on the other device.
 - **Composition pipeline (reusable by `S3-6` Drawing):**
   - **Base backdrop:** Either the Deep Sky time-of-day sky gradient (`day` / `twilight` / `night`, default) or a user-chosen base photo selected via the native Android Photo Picker (zero storage permissions, EXIF/GPS stripped per `S-05`, resized to device display dimensions, stored in `noBackupFilesDir/deep_sky_widgets/lock_base.jpg`).
-  - **Overlay card & interactive WYSIWYG editor:** Renders the Countdown card (`S-02` discreet mode by default, or full card if opted in) in four selectable shapes (`card`, `pill`, `square`, `circle`) with configurable size (`scalePercent`: `75%..115%`, default `100%`) and full 2D positioning (`horizontalOffsetPercent`: `0%..100%`, default `50%`; `verticalOffsetPercent`: `0%..100%`, default `58%`) over an AA-compliant frosted scrim (`V-07`). The Flutter `LockScreenEditorPage` and `LockScreenPreviewCanvas` mirror `LockScreenLayoutCalculator.kt` strictly proportionally inside the device's physical display aspect ratio (`WindowManager.maximumWindowMetrics` / `getRealMetrics`) for 1:1 WYSIWYG direct-drag positioning plus accessible X/Y fine-tune sliders (`V-07`). The compositor accepts pluggable card renderers so `S3-6` can render a shared drawing card on the same surface.
+  - **Overlay card & interactive WYSIWYG editor:** Renders the Countdown card (`S-02` discreet mode by default, or full card if opted in) in five selectable shapes (`card`, `cardless`, `pill`, `square`, `circle`) with configurable size (`scalePercent`: `75%..115%`, default `100%`) and full 2D positioning (`horizontalOffsetPercent`: `0%..100%`, default `50%`; `verticalOffsetPercent`: `0%..100%`, default `58%`) over an AA-compliant frosted scrim or drop-shadowed floating cardless typography (`V-07`). The Flutter `LockScreenEditorPage` and `LockScreenPreviewCanvas` mirror `LockScreenLayoutCalculator.kt` strictly proportionally inside the device's physical display aspect ratio (`WindowManager.maximumWindowMetrics` / `getRealMetrics`) for 1:1 WYSIWYG direct-drag positioning plus accessible X/Y fine-tune sliders (`V-07`). The compositor accepts pluggable card renderers so `S3-6` can render a shared drawing card on the same surface.
   - **One-tap Pause / Clear:** Turning off the Settings toggle or tapping *"Clear lock-screen wallpaper"* immediately invokes `WallpaperManager.clear(FLAG_LOCK)` (restoring the system default or letting the user re-apply their own wallpaper) and deletes the stored base photo if requested.
 
 ### 4. Push-Triggered Background Refresh (`WorkManager` + Headless Flutter Isolate)

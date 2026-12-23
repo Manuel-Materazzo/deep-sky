@@ -27,6 +27,8 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   int clearWidgetDataCalls = 0;
   int clearRemindersCalls = 0;
   int requestPinCalls = 0;
+  final List<CountdownWidgetVariant> pinnedVariants =
+      <CountdownWidgetVariant>[];
   int applyWallpaperCalls = 0;
   int clearWallpaperCalls = 0;
   bool pinShouldSucceed = true;
@@ -77,8 +79,11 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   }
 
   @override
-  Future<bool> requestPinCountdownWidget() async {
+  Future<bool> requestPinCountdownWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
     requestPinCalls++;
+    pinnedVariants.add(variant);
     return pinShouldSucceed;
   }
 
@@ -595,7 +600,19 @@ void main() {
         );
       }
       if (req.url.path == '/api/v1/pairing/devices') {
-        return http.Response('[]', 200);
+        return http.Response(
+          jsonEncode(<Map<String, Object?>>[
+            <String, Object?>{
+              'deviceId': 'dev-partner',
+              'label': 'Anna',
+              'enrolledVia': 'INVITE_JOIN',
+              'memberSlot': 'B',
+              'approved': true,
+              'createdAt': fixedNow.toIso8601String(),
+            },
+          ]),
+          200,
+        );
       }
       if (req.url.path == '/api/v1/blobs/blob-bg-1' && req.method == 'GET') {
         return http.Response.bytes(encryptedBlob.ciphertextWithTag, 200);
@@ -617,6 +634,7 @@ void main() {
     expect(ok, isTrue);
     expect(bridge.syncedProjections, hasLength(1));
     expect(bridge.fromBackgroundFlags.single, isTrue);
+    expect(bridge.syncedProjections.single.partnerInitial, 'A');
     expect(bridge.syncedProjections.single.countdown?.title, 'Natale Insieme');
     expect(bridge.syncedThumbnails.single, isNotNull);
 
@@ -707,7 +725,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(previewFinder, findsOneWidget);
 
-      // Scroll to pin button and toggles and interact with them.
+      // Scroll to pin buttons and toggles and interact with them.
       final Finder pinBtn = find.byKey(
         const Key('pin-countdown-widget-button'),
       );
@@ -716,6 +734,17 @@ void main() {
       await tester.tap(pinBtn);
       await tester.pumpAndSettle();
       expect(bridge.requestPinCalls, 1);
+      expect(bridge.pinnedVariants.last, CountdownWidgetVariant.card);
+
+      final Finder pinCardlessBtn = find.byKey(
+        const Key('pin-cardless-countdown-widget-button'),
+      );
+      await tester.ensureVisible(pinCardlessBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(pinCardlessBtn);
+      await tester.pumpAndSettle();
+      expect(bridge.requestPinCalls, 2);
+      expect(bridge.pinnedVariants.last, CountdownWidgetVariant.cardless);
 
       final Finder wallpaperSwitch = find.byKey(
         const Key('lock-screen-wallpaper-switch'),
@@ -757,6 +786,14 @@ void main() {
       await tester.tap(openEditorBtn);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('lock-screen-editor-page')), findsOneWidget);
+
+      final Finder cardlessChip = find.byKey(
+        const Key('lock-shape-cardless-chip'),
+      );
+      await tester.ensureVisible(cardlessChip);
+      await tester.pumpAndSettle();
+      await tester.tap(cardlessChip);
+      await tester.pumpAndSettle();
 
       final Finder squareChip = find.byKey(const Key('lock-shape-square-chip'));
       await tester.ensureVisible(squareChip);

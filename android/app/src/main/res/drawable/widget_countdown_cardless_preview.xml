@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="56dp"
+    android:viewportWidth="240"
+    android:viewportHeight="56">
+    <!-- Left avatar circle -->
+    <path
+        android:fillColor="#24FFF1F2"
+        android:pathData="M24,12a16,16 0 1,0 0,32a16,16 0 1,0 0,-32z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#73FBCFE8" />
+    <!-- Dashed bridge -->
+    <path
+        android:fillColor="#73FBCFE8"
+        android:pathData="M44,27.2h5v1.6h-5zM52,27.2h5v1.6h-5zM77,27.2h5v1.6h-5zM85,27.2h5v1.6h-5z" />
+    <!-- Center heart -->
+    <path
+        android:fillColor="#F472B6"
+        android:pathData="M67,33.5l-0.8,-0.73C63.36,30.2 61.5,28.5 61.5,26.4c0,-1.7 1.34,-3.04 3.04,-3.04 0.96,0 1.88,0.45 2.46,1.15 0.58,-0.7 1.5,-1.15 2.46,-1.15 1.7,0 3.04,1.34 3.04,3.04 0,2.1 -1.86,3.8 -4.7,6.37L67,33.5z" />
+    <!-- Right avatar circle -->
+    <path
+        android:fillColor="#2EFFAFD3"
+        android:pathData="M110,12a16,16 0 1,0 0,32a16,16 0 1,0 0,-32z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#80FFAFD3" />
+    <!-- Right countdown placeholder bars -->
+    <path
+        android:fillColor="#E6FFF1F2"
+        android:pathData="M158,18h72a3,3 0 0,1 0,6h-72a3,3 0 0,1 0,-6z" />
+    <path
+        android:fillColor="#99DAC0C9"
+        android:pathData="M174,31h56a2.5,2.5 0 0,1 0,5h-56a2.5,2.5 0 0,1 0,-5z" />
+</vector>

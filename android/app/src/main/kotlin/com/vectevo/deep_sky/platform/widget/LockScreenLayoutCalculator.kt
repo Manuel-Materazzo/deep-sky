@@ -29,6 +29,7 @@ object LockScreenLayoutCalculator {
 
     enum class CardShape(val storageValue: String) {
         CARD("card"),
+        CARDLESS("cardless"),
         PILL("pill"),
         SQUARE("square"),
         CIRCLE("circle"),
@@ -37,6 +38,7 @@ object LockScreenLayoutCalculator {
         companion object {
             fun fromStorage(raw: String?): CardShape {
                 return when (raw?.trim()?.lowercase()) {
+                    "cardless" -> CARDLESS
                     "pill" -> PILL
                     "square" -> SQUARE
                     "circle" -> CIRCLE
@@ -100,6 +102,12 @@ object LockScreenLayoutCalculator {
                 val rawH = if (discreet) cardWidth * 0.27f else cardWidth * 0.50f
                 cardHeight = rawH.coerceIn(w * 0.16f, min(maxH, h * 0.38f))
                 cornerRadius = cardWidth * 0.068f
+            }
+            CardShape.CARDLESS -> {
+                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.56f, maxW)
+                val rawH = if (discreet) cardWidth * 0.26f else cardWidth * 0.34f
+                cardHeight = rawH.coerceIn(w * 0.15f, min(maxH, h * 0.28f))
+                cornerRadius = cardWidth * 0.05f
             }
             CardShape.PILL -> {
                 cardWidth = (w * 0.76f * scale).coerceIn(w * 0.48f, maxW)

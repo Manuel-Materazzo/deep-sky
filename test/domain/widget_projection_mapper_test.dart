@@ -56,6 +56,7 @@ void main() {
       discreetHomeWidgets: false,
       showFullDetailsOnLockScreen: false,
       nowUtc: nowUtc,
+      partnerLabel: 'Anna',
     );
 
     expect(projection.schemaVersion, 1);
@@ -63,6 +64,7 @@ void main() {
     expect(projection.themeMode, 'dark');
     expect(projection.skyPeriod, 'night');
     expect(projection.isDiscreetOnly, isFalse);
+    expect(projection.partnerInitial, 'A');
     expect(projection.countdown, isNotNull);
     expect(projection.countdown!.title, 'Natale Insieme');
     expect(projection.countdown!.location, 'Giovinazzo');
@@ -73,6 +75,8 @@ void main() {
     expect(serialized, isNot(contains('Secret todo')));
     expect(serialized, isNot(contains('todos')));
     expect(serialized, isNot(contains('recoverySeed')));
+    expect(serialized, isNot(contains('Anna')));
+    expect(projection.toJson()['partnerInitial'], 'A');
   });
 
   test(
@@ -131,9 +135,11 @@ void main() {
       discreetHomeWidgets: true,
       showFullDetailsOnLockScreen: false,
       nowUtc: nowUtc,
+      partnerLabel: 'Anna',
     );
 
     expect(discreetProj.isDiscreetOnly, isTrue);
+    expect(discreetProj.partnerInitial, isNull);
     expect(discreetProj.countdown, isNotNull);
     expect(discreetProj.countdown!.title, isNull);
     expect(discreetProj.countdown!.location, isNull);
@@ -143,6 +149,24 @@ void main() {
     final String serialized = jsonEncode(discreetProj.toJson());
     expect(serialized, isNot(contains('Natale Insieme')));
     expect(serialized, isNot(contains('Giovinazzo')));
+    expect(serialized, isNot(contains('partnerInitial')));
+  });
+
+  test('extractPartnerInitial ignores placeholder device labels', () {
+    expect(WidgetProjectionMapper.extractPartnerInitial('anna'), 'A');
+    expect(
+      WidgetProjectionMapper.extractPartnerInitial('Telefono principale'),
+      isNull,
+    );
+    expect(
+      WidgetProjectionMapper.extractPartnerInitial('Primary phone'),
+      isNull,
+    );
+    expect(
+      WidgetProjectionMapper.extractPartnerInitial('Android device'),
+      isNull,
+    );
+    expect(WidgetProjectionMapper.extractPartnerInitial('   '), isNull);
   });
 
   test('unpaired state produces null countdown slot', () {

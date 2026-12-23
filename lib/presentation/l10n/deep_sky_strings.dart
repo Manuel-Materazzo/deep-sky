@@ -1164,6 +1164,9 @@ class DeepSkyStrings {
   String get settingsWidgetsAddButton =>
       isIt ? 'Aggiungi widget Countdown' : 'Add Countdown widget';
 
+  String get settingsWidgetsAddCardlessButton =>
+      isIt ? 'Aggiungi widget senza scheda' : 'Add slim cardless widget';
+
   String get settingsWidgetsPinSent => isIt
       ? 'Richiesta inviata al launcher per aggiungere il widget.'
       : 'Request sent to your launcher to add the widget.';
@@ -1268,6 +1271,8 @@ class DeepSkyStrings {
 
   String lockShapeLabel(String shapeKey) {
     switch (shapeKey) {
+      case 'cardless':
+        return isIt ? 'Senza scheda' : 'Cardless';
       case 'pill':
         return isIt ? 'Pillola' : 'Pill';
       case 'square':
@@ -1320,4 +1325,9 @@ class DeepSkyStrings {
 
   String get widgetEmptyPreviewTitle =>
       isIt ? 'Prossimo momento' : 'Next moment';
+
+  String get widgetCardlessSelfLabel => isIt ? 'Tu' : 'You';
+
+  String get widgetCardlessNextReunionPrefix =>
+      isIt ? 'Prossimo riabbraccio' : 'Next moment';
 }

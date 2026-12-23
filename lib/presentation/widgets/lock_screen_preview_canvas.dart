@@ -264,6 +264,10 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
                           discreet: !widget.showFullDetails,
                           celebratory: celebratory,
                           coverBytes: coverBytes,
+                          partnerInitial:
+                              WidgetProjectionMapper.extractPartnerInitial(
+                                widget.controller.partnerDisplayLabel,
+                              ),
                         ),
                       ),
                     ),
@@ -520,6 +524,7 @@ class _LockScreenCardVisual extends StatelessWidget {
     required this.discreet,
     required this.celebratory,
     required this.coverBytes,
+    this.partnerInitial,
   });
 
   final LockScreenCardBounds bounds;
@@ -529,11 +534,37 @@ class _LockScreenCardVisual extends StatelessWidget {
   final bool discreet;
   final bool celebratory;
   final Uint8List? coverBytes;
+  final String? partnerInitial;
 
   @override
   Widget build(BuildContext context) {
     final double radius = bounds.cornerRadius;
     if (active == null) {
+      if (bounds.shape == LockScreenCardShape.cardless) {
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.all((bounds.width * 0.05).clamp(4.0, 12.0)),
+            child: Text(
+              strings.widgetEmptyPreviewTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFFFFF1F2),
+                fontSize: (bounds.width * 0.065).clamp(7.0, 14.0),
+                fontWeight: FontWeight.w600,
+                shadows: const <Shadow>[
+                  Shadow(
+                    color: Color(0xB313091E),
+                    offset: Offset(0, 1),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return Container(
         decoration: BoxDecoration(
           color: const Color(0xC2251B31),
@@ -559,6 +590,8 @@ class _LockScreenCardVisual extends StatelessWidget {
     switch (bounds.shape) {
       case LockScreenCardShape.card:
         return _buildWideCard(radius);
+      case LockScreenCardShape.cardless:
+        return _buildCardless();
       case LockScreenCardShape.pill:
         return _buildPill(radius);
       case LockScreenCardShape.square:
@@ -566,6 +599,162 @@ class _LockScreenCardVisual extends StatelessWidget {
       case LockScreenCardShape.circle:
         return _buildCircle(radius);
     }
+  }
+
+  Widget _buildCardless() {
+    final double unit = bounds.width / 360.0;
+    final String selfLabel = strings.widgetCardlessSelfLabel;
+    final String partnerLabel = discreet ? '♥' : (partnerInitial ?? '♥');
+    final bool warmCelebratory = celebratory && !discreet;
+    final String headerText = discreet
+        ? '${strings.widgetDiscreetPreviewTitle}: $remainingText'
+        : (celebratory
+              ? remainingText
+              : '${strings.widgetCardlessNextReunionPrefix}: $remainingText');
+    final String loc = active!.location?.trim() ?? '';
+    final String caption = <String>[
+      '${active!.emoji} ${active!.title}'.trim(),
+      if (loc.isNotEmpty) loc,
+    ].join(' • ');
+    final double avatarSize = (discreet ? 44.0 : 52.0) * unit;
+    const List<Shadow> textShadows = <Shadow>[
+      Shadow(color: Color(0xB313091E), offset: Offset(0, 1), blurRadius: 4),
+    ];
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 4.0 * unit,
+        vertical: 2.0 * unit,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            headerText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: warmCelebratory
+                  ? const Color(0xFFFDE68A)
+                  : const Color(0xFFFFF1F2),
+              fontSize: (13.0 * unit).clamp(6.0, 17.0),
+              fontWeight: FontWeight.w700,
+              height: 1.1,
+              shadows: textShadows,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8.0 * unit),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: avatarSize,
+                  height: avatarSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: warmCelebratory
+                        ? const Color(0x33FBBF24)
+                        : const Color(0x24FFF1F2),
+                    border: Border.all(
+                      color: warmCelebratory
+                          ? const Color(0x99FDE68A)
+                          : const Color(0x73FBCFE8),
+                      width: (1.2 * unit).clamp(0.7, 2.0),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    selfLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: const Color(0xFFFFF1F2),
+                      fontSize: (15.5 * unit).clamp(6.5, 20.0),
+                      fontWeight: FontWeight.w700,
+                      shadows: textShadows,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8.0 * unit),
+                    child: CustomPaint(
+                      size: Size(double.infinity, avatarSize * 0.5),
+                      painter: _CardlessBridgePainter(
+                        lineColor: warmCelebratory
+                            ? const Color(0x80FDE68A)
+                            : const Color(0x73FBCFE8),
+                        unit: unit,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '♥',
+                          style: TextStyle(
+                            color: warmCelebratory
+                                ? const Color(0xFFFBBF24)
+                                : const Color(0xFFF472B6),
+                            fontSize: (19.0 * unit).clamp(8.0, 24.0),
+                            height: 1.0,
+                            shadows: const <Shadow>[
+                              Shadow(color: Color(0x8CF472B6), blurRadius: 10),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  width: avatarSize,
+                  height: avatarSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: warmCelebratory
+                        ? const Color(0x33FBBF24)
+                        : const Color(0x2EFFAFD3),
+                    border: Border.all(
+                      color: warmCelebratory
+                          ? const Color(0x99FDE68A)
+                          : const Color(0x80FFAFD3),
+                      width: (1.2 * unit).clamp(0.7, 2.0),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    partnerLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: warmCelebratory
+                          ? const Color(0xFFFDE68A)
+                          : const Color(0xFFFDA4AF),
+                      fontSize: (15.5 * unit).clamp(6.5, 20.0),
+                      fontWeight: FontWeight.w700,
+                      shadows: textShadows,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!discreet)
+            Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: warmCelebratory
+                    ? const Color(0xFFFDE68A)
+                    : const Color(0xFFDAC0C9),
+                fontSize: (11.0 * unit).clamp(5.0, 14.0),
+                height: 1.1,
+                shadows: textShadows,
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
+    );
   }
 
   Widget _buildBackgroundSurface(double radius, {bool darkVeil = false}) {
@@ -1021,4 +1210,39 @@ class _LockScreenCardVisual extends StatelessWidget {
       ],
     );
   }
+}
+
+class _CardlessBridgePainter extends CustomPainter {
+  const _CardlessBridgePainter({required this.lineColor, required this.unit});
+
+  final Color lineColor;
+  final double unit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = lineColor
+      ..strokeWidth = (1.6 * unit).clamp(0.9, 2.5)
+      ..strokeCap = StrokeCap.round;
+    final double y = size.height / 2.0;
+    final double midX = size.width / 2.0;
+    final double gapHalf = (16.0 * unit).clamp(8.0, 22.0);
+    final double dash = (5.5 * unit).clamp(2.5, 8.0);
+    final double space = (4.5 * unit).clamp(2.0, 6.5);
+
+    double x = 0.0;
+    while (x + dash < midX - gapHalf) {
+      canvas.drawLine(Offset(x, y), Offset(x + dash, y), paint);
+      x += dash + space;
+    }
+    x = midX + gapHalf;
+    while (x + dash <= size.width) {
+      canvas.drawLine(Offset(x, y), Offset(x + dash, y), paint);
+      x += dash + space;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CardlessBridgePainter oldDelegate) =>
+      oldDelegate.lineColor != lineColor || oldDelegate.unit != unit;
 }

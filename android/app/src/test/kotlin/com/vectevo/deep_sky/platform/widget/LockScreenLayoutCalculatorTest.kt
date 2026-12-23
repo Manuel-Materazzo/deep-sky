@@ -230,5 +230,70 @@ class LockScreenLayoutCalculatorTest {
             nowMs = nowMs,
         )
         assertNotEquals(fpA, fpCoverChanged)
+
+        // Cardless shape is slimmer than wide card and tracks partner initial only in full mode.
+        val wideCardBounds = LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 58,
+            discreet = false,
+            shape = LockScreenLayoutCalculator.CardShape.CARD,
+        )
+        val cardlessBounds = LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 58,
+            discreet = false,
+            shape = LockScreenLayoutCalculator.CardShape.CARDLESS,
+        )
+        assertTrue(cardlessBounds.height < wideCardBounds.height)
+
+        val fpCardlessFullA = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA.copy(partnerInitial = "A"),
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARDLESS,
+        )
+        val fpCardlessFullB = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA.copy(partnerInitial = "M"),
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARDLESS,
+        )
+        assertNotEquals(fpCardlessFullA, fpCardlessFullB)
+
+        val fpCardlessDiscreetA = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA.copy(showFullDetailsOnLockScreen = false, partnerInitial = "A"),
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARDLESS,
+        )
+        val fpCardlessDiscreetB = LockScreenWallpaperCoordinator.computeRenderFingerprint(
+            projection = projectionA.copy(showFullDetailsOnLockScreen = false, partnerInitial = "M"),
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            backdropMode = HomeWidgetCoordinator.BACKDROP_SKY,
+            offsetPercent = 58,
+            basePhotoHash = "none",
+            coverThumbnailHash = "abc123",
+            nowMs = nowMs,
+            cardShape = LockScreenLayoutCalculator.CardShape.CARDLESS,
+        )
+        assertEquals(fpCardlessDiscreetA, fpCardlessDiscreetB)
     }
 }

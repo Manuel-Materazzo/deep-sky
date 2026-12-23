@@ -41,14 +41,65 @@ object CountdownWidgetFormatter {
         }
     }
 
-    fun resolveLayoutBucket(minWidthDp: Int, minHeightDp: Int): WidgetLayoutBucket {
-        val isShort = minHeightDp in 1..95
+    fun resolveLayoutBucket(
+        minWidthDp: Int,
+        minHeightDp: Int,
+        defaultShort: Boolean = false,
+    ): WidgetLayoutBucket {
+        val isShort = if (minHeightDp == 0) defaultShort else minHeightDp in 1..95
         val isWide = minWidthDp >= 210 || minWidthDp == 0
         return when {
             isShort && isWide -> WidgetLayoutBucket.STRIP_1X4
             isShort -> WidgetLayoutBucket.COMPACT_1X2
             isWide -> WidgetLayoutBucket.WIDE_4X2
             else -> WidgetLayoutBucket.SQUARE_2X2
+        }
+    }
+
+    /**
+     * Resolves the two avatar labels (`self`, `partner`) for the cardless Heart-Bridge
+     * widget (`S5b-D01`, `S-02`, `N-07`).
+     *
+     * In discreet mode (or when partner initial is absent), never exposes the partner's
+     * initial — uses a neutral heart symbol instead.
+     */
+    fun resolveCardlessAvatarLabels(
+        languageCode: String,
+        partnerInitial: String?,
+        discreet: Boolean,
+    ): Pair<String, String> {
+        val selfLabel = if (languageCode.lowercase() == "en") "You" else "Tu"
+        val partnerLabel = if (discreet) {
+            "♥"
+        } else {
+            WidgetProjection.sanitizePartnerInitial(partnerInitial) ?: "♥"
+        }
+        return selfLabel to partnerLabel
+    }
+
+    /**
+     * Breaks positive [remainingMs] into structured display segments (`value`, `unit`)
+     * matching the `2×2` cardless typography hierarchy (`3g 14h`, `4h 18m`, `12m`),
+     * honoring `R5b-11` (omits minutes above 24h).
+     */
+    fun formatRemainingSegments(
+        remainingMs: Long,
+        languageCode: String,
+    ): List<Pair<String, String>> {
+        if (remainingMs <= 0L) {
+            return emptyList()
+        }
+        val isIt = languageCode.lowercase() == "it"
+        val dayUnit = if (isIt) "g" else "d"
+        val totalMinutes = max(1L, remainingMs / ONE_MINUTE_MS)
+        val totalHours = totalMinutes / 60L
+        val days = totalHours / 24L
+        val hours = totalHours % 24L
+        val minutes = totalMinutes % 60L
+        return when {
+            days > 0L -> listOf(days.toString() to dayUnit, hours.toString() to "h")
+            hours > 0L -> listOf(hours.toString() to "h", minutes.toString() to "m")
+            else -> listOf(totalMinutes.toString() to "m")
         }
     }
 

@@ -405,6 +405,12 @@ void main() {
       isTrue,
     );
     expect(await bridge.requestPinCountdownWidget(), isTrue);
+    expect(
+      await bridge.requestPinCountdownWidget(
+        variant: CountdownWidgetVariant.cardless,
+      ),
+      isTrue,
+    );
     final WidgetCapabilities caps = await bridge.getWidgetCapabilities();
     expect(caps.supported, isTrue);
     expect(caps.activeWidgetCount, 2);
@@ -437,6 +443,7 @@ void main() {
     expect(calls.map((MethodCall c) => c.method).toList(), <String>[
       'syncWidgetSnapshot',
       'requestPinCountdownWidget',
+      'requestPinCountdownWidget',
       'getWidgetCapabilities',
       'pickLockScreenBasePhoto',
       'loadLockScreenBasePhotoPreview',
@@ -444,5 +451,7 @@ void main() {
       'clearLockScreenWallpaper',
       'clearWidgetData',
     ]);
+    expect(calls[1].arguments, <String, Object?>{'variant': 'card'});
+    expect(calls[2].arguments, <String, Object?>{'variant': 'cardless'});
   });
 }

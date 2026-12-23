@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -96,10 +97,15 @@ class LockScreenWallpaperCoordinator(
                 if (discreet) {
                     "card:discreet|phase:${phase.name}|time:$timePart"
                 } else {
+                    val partnerPart = if (cardShape == LockScreenLayoutCalculator.CardShape.CARDLESS) {
+                        "|partner:${projection.partnerInitial.orEmpty()}"
+                    } else {
+                        ""
+                    }
                     "card:full|id:${countdown.countdownId}|phase:${phase.name}|time:$timePart|" +
                         "emoji:${countdown.emoji}|title:${countdown.title.orEmpty()}|" +
                         "loc:${countdown.location.orEmpty()}|" +
-                        "cover:${if (countdown.hasCoverThumbnail) coverThumbnailHash else "none"}"
+                        "cover:${if (countdown.hasCoverThumbnail) coverThumbnailHash else "none"}$partnerPart"
                 }
             }
             val backdropPart = if (backdropMode == HomeWidgetCoordinator.BACKDROP_PHOTO) {
@@ -426,6 +432,9 @@ class CountdownLockScreenCardRenderer : LockScreenCardRenderer {
             LockScreenLayoutCalculator.CardShape.CARD -> renderWideCard(
                 canvas, cardRect, bounds, countdown, coverBitmap, localizedCtx, remainingText, discreet, isCelebratory,
             )
+            LockScreenLayoutCalculator.CardShape.CARDLESS -> renderCardless(
+                canvas, cardRect, bounds, projection, countdown, localizedCtx, remainingText, discreet, isCelebratory,
+            )
             LockScreenLayoutCalculator.CardShape.PILL -> renderPill(
                 canvas, cardRect, bounds, countdown, coverBitmap, localizedCtx, remainingText, discreet, isCelebratory,
             )
@@ -537,6 +546,179 @@ class CountdownLockScreenCardRenderer : LockScreenCardRenderer {
                 titlePaint,
             )
         }
+    }
+
+    private fun renderCardless(
+        canvas: Canvas,
+        cardRect: RectF,
+        bounds: LockScreenLayoutCalculator.CardBounds,
+        projection: WidgetProjection,
+        countdown: CountdownSlotProjection,
+        localizedCtx: Context,
+        remainingText: String,
+        discreet: Boolean,
+        isCelebratory: Boolean,
+    ) {
+        val unit = bounds.width / 360f
+        val (selfLabel, partnerLabel) = CountdownWidgetFormatter.resolveCardlessAvatarLabels(
+            languageCode = projection.languageCode,
+            partnerInitial = projection.partnerInitial,
+            discreet = discreet,
+        )
+        val shadowColor = Color.parseColor("#B313091E")
+        val primaryInk = Color.parseColor("#FFF1F2")
+        val mutedInk = Color.parseColor("#DAC0C9")
+        val partnerInk = Color.parseColor(if (isCelebratory && !discreet) "#FDE68A" else "#FDA4AF")
+        val accentInk = Color.parseColor("#FDE68A")
+
+        // Top header line (no surrounding card).
+        val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isCelebratory && !discreet) accentInk else primaryInk
+            textSize = 13.5f * unit
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(4f * unit, 0f, 1.5f * unit, shadowColor)
+        }
+        val headerRaw = when {
+            discreet -> "${localizedCtx.getString(R.string.widget_discreet_title)}: $remainingText"
+            isCelebratory -> remainingText
+            else -> "${localizedCtx.getString(R.string.widget_badge_next_reunion)}: $remainingText"
+        }
+        val headerLine = TextUtils.ellipsize(
+            headerRaw,
+            headerPaint,
+            (cardRect.width() - 8f * unit).coerceAtLeast(24f),
+            TextUtils.TruncateAt.END,
+        ).toString()
+        val headerBaseline = cardRect.top + 16f * unit
+        canvas.drawText(headerLine, cardRect.left + 4f * unit, headerBaseline, headerPaint)
+
+        // Center Heart-Bridge: [Tu] - - - ♥ - - - [A]
+        val avatarDiameter = if (discreet) 48f * unit else 56f * unit
+        val avatarRadius = avatarDiameter / 2f
+        val bridgeCenterY = if (discreet) {
+            cardRect.top + cardRect.height() * 0.62f
+        } else {
+            cardRect.centerY() + 2f * unit
+        }
+        val sideInset = 12f * unit
+        val leftCx = cardRect.left + sideInset + avatarRadius
+        val rightCx = cardRect.right - sideInset - avatarRadius
+
+        // Dashed bridge line with center gap for heart.
+        val heartGap = 24f * unit
+        val midX = (leftCx + rightCx) / 2f
+        val lineStart = leftCx + avatarRadius + 10f * unit
+        val lineEnd = rightCx - avatarRadius - 10f * unit
+        val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * unit
+            color = Color.parseColor(if (isCelebratory && !discreet) "#80FDE68A" else "#73FBCFE8")
+            pathEffect = DashPathEffect(floatArrayOf(7f * unit, 6f * unit), 0f)
+        }
+        if (midX - heartGap > lineStart) {
+            canvas.drawLine(lineStart, bridgeCenterY, midX - heartGap, bridgeCenterY, dashPaint)
+        }
+        if (lineEnd > midX + heartGap) {
+            canvas.drawLine(midX + heartGap, bridgeCenterY, lineEnd, bridgeCenterY, dashPaint)
+        }
+
+        // Center heart glyph with warm glow.
+        val heartPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (isCelebratory && !discreet) "#FBBF24" else "#F472B6")
+            textSize = 21f * unit
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(10f * unit, 0f, 0f, Color.parseColor("#8CF472B6"))
+        }
+        canvas.drawText(
+            "♥",
+            midX,
+            bridgeCenterY - (heartPaint.descent() + heartPaint.ascent()) / 2f,
+            heartPaint,
+        )
+
+        // Left & right circular translucent avatar badges.
+        val selfFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (isCelebratory && !discreet) "#33FBBF24" else "#24FFF1F2")
+        }
+        val selfBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.3f * unit
+            color = Color.parseColor(if (isCelebratory && !discreet) "#99FDE68A" else "#73FBCFE8")
+        }
+        val partnerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (isCelebratory && !discreet) "#33FBBF24" else "#2EFFAFD3")
+        }
+        val partnerBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.3f * unit
+            color = Color.parseColor(if (isCelebratory && !discreet) "#99FDE68A" else "#80FFAFD3")
+        }
+        canvas.drawCircle(leftCx, bridgeCenterY, avatarRadius, selfFill)
+        canvas.drawCircle(leftCx, bridgeCenterY, avatarRadius, selfBorder)
+        canvas.drawCircle(rightCx, bridgeCenterY, avatarRadius, partnerFill)
+        canvas.drawCircle(rightCx, bridgeCenterY, avatarRadius, partnerBorder)
+
+        val selfTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primaryInk
+            textSize = 16.5f * unit
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(3f * unit, 0f, 1f * unit, shadowColor)
+        }
+        val partnerTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = partnerInk
+            textSize = 16.5f * unit
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(3f * unit, 0f, 1f * unit, shadowColor)
+        }
+        canvas.drawText(
+            selfLabel,
+            leftCx,
+            bridgeCenterY - (selfTextPaint.descent() + selfTextPaint.ascent()) / 2f,
+            selfTextPaint,
+        )
+        canvas.drawText(
+            partnerLabel,
+            rightCx,
+            bridgeCenterY - (partnerTextPaint.descent() + partnerTextPaint.ascent()) / 2f,
+            partnerTextPaint,
+        )
+
+        if (discreet) {
+            return
+        }
+
+        // Bottom subtle event & location caption.
+        val captionRaw = buildString {
+            append(countdown.emoji)
+            val title = countdown.title?.trim().orEmpty()
+            val loc = countdown.location?.trim().orEmpty()
+            if (title.isNotEmpty()) {
+                append(" ")
+                append(title)
+            }
+            if (loc.isNotEmpty()) {
+                append(" • ")
+                append(loc)
+            }
+            if (isCelebratory) {
+                append(" • ")
+                append(localizedCtx.getString(R.string.widget_today_suffix))
+            }
+        }
+        val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isCelebratory) accentInk else mutedInk
+            textSize = 11.5f * unit
+            setShadowLayer(3f * unit, 0f, 1f * unit, shadowColor)
+        }
+        val captionLine = TextUtils.ellipsize(
+            captionRaw,
+            captionPaint,
+            (cardRect.width() - 8f * unit).coerceAtLeast(24f),
+            TextUtils.TruncateAt.END,
+        ).toString()
+        canvas.drawText(captionLine, cardRect.left + 4f * unit, cardRect.bottom - 4f * unit, captionPaint)
     }
 
     private fun renderPill(
