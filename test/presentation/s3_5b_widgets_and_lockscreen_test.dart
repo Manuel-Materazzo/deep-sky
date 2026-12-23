@@ -58,6 +58,7 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   Future<bool> syncWidgetSnapshot(
     WidgetProjection projection, {
     Uint8List? coverThumbnailBytes,
+    Uint8List? drawingPreviewBytes,
     bool fromBackground = false,
   }) async {
     syncedProjections.add(projection);
@@ -124,6 +125,12 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
     int horizontalOffsetPercent = 50,
     LockScreenCardShape cardShape = LockScreenCardShape.card,
     int scalePercent = 100,
+    bool? countdownEnabled,
+    bool? drawingEnabled,
+    LockScreenCardShape? drawingShape,
+    int? drawingScalePercent,
+    int? drawingHorizontalOffsetPercent,
+    int? drawingVerticalOffsetPercent,
   }) async {
     applyWallpaperCalls++;
     if (!applyShouldSucceed) {
@@ -821,6 +828,11 @@ void main() {
 
       final Finder cardlessChip = find.byKey(
         const Key('lock-shape-cardless-chip'),
+      );
+      await tester.scrollUntilVisible(
+        cardlessChip,
+        120,
+        scrollable: find.byType(Scrollable).last,
       );
       await tester.ensureVisible(cardlessChip);
       await tester.pumpAndSettle();

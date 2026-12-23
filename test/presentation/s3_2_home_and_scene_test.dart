@@ -233,7 +233,7 @@ void main() {
         ),
       ]) {
     testWidgets(
-      'S3-2 Home renders v1.1.0 scene, 2 tabs, single Settings button without overflow (${scenario.label})',
+      'S3-2 Home renders v1.1.0 scene, 3 tabs (S3-6), single Settings button without overflow (${scenario.label})',
       (WidgetTester tester) async {
         tester.view.physicalSize = scenario.size;
         tester.view.devicePixelRatio = 1.0;
@@ -271,11 +271,11 @@ void main() {
         expect(find.byKey(const Key('open-settings-button')), findsOneWidget);
         expect(find.byKey(const Key('ds2-scene-canvas')), findsOneWidget);
 
-        // Exactly 2 tabs in S3-2 (`Casa`, `Noi` / `Home`, `Us`)
+        // 3 tabs in S3-6 (`Casa`, `Disegno`, `Noi` / `Home`, `Drawing`, `Us`; `Ricordi` deferred per `DD-04`/`V-09`)
         final NavigationBar navBar = tester.widget<NavigationBar>(
           find.byKey(const Key('ds2-bottom-nav')),
         );
-        expect(navBar.destinations.length, 2);
+        expect(navBar.destinations.length, 3);
 
         // Header has ONLY ONE action button (Impostazioni / Settings)
         final AppBar appBar = tester.widget<AppBar>(find.byType(AppBar));
