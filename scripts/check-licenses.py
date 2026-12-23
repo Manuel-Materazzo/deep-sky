@@ -195,10 +195,90 @@ def audit_maven(repo_root: Path) -> tuple[list[tuple[str, str, str, str]], list[
     return results, failures
 
 
+def _extract_gradle_pom_licenses(gradle_cache: Path, group: str, artifact: str, version: str) -> list[str]:
+    artifact_dir = gradle_cache / group / artifact / version
+    if not artifact_dir.is_dir():
+        return []
+    for pom_path in artifact_dir.rglob(f"{artifact}-{version}.pom"):
+        try:
+            root = ET.parse(pom_path).getroot()
+        except ET.ParseError:
+            continue
+        found: list[str] = []
+        for elem in root.iter():
+            tag = elem.tag.split("}")[-1]
+            if tag == "licenses":
+                for lic in elem:
+                    if lic.tag.split("}")[-1] != "license":
+                        continue
+                    name = None
+                    url = None
+                    for child in lic:
+                        ctag = child.tag.split("}")[-1]
+                        if ctag == "name" and child.text:
+                            name = child.text.strip()
+                        elif ctag == "url" and child.text:
+                            url = child.text.strip()
+                    if name:
+                        found.append(name)
+                    elif url:
+                        found.append(url)
+        if found:
+            return found
+    return []
+
+
+def audit_gradle(repo_root: Path) -> tuple[list[tuple[str, str, str, str]], list[str]]:
+    android_dir = repo_root / "android"
+    gradlew = android_dir / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    if not gradlew.is_file():
+        return [], []
+    cmd = [
+        str(gradlew),
+        ":app:dependencies",
+        "--configuration",
+        "releaseRuntimeClasspath",
+        "--console=plain",
+        "-q",
+    ]
+    proc = subprocess.run(cmd, cwd=android_dir, capture_output=True, text=True, errors="replace")
+    if proc.returncode != 0:
+        raise RuntimeError(f"Gradle dependency listing failed:\n{proc.stderr or proc.stdout}")
+
+    gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
+    gradle_cache = gradle_home / "caches" / "modules-2" / "files-2.1"
+
+    # Match lines like "+--- androidx.work:work-runtime-ktx:2.9.1" or "|    \--- a:b:1.0 -> 1.1 (*)"
+    coord_re = re.compile(r"[+\\]---\s+([A-Za-z0-9._-]+):([A-Za-z0-9._-]+):([A-Za-z0-9._+-]+)(?:\s+->\s+([A-Za-z0-9._+-]+))?")
+    seen: set[tuple[str, str, str]] = set()
+    for line in proc.stdout.splitlines():
+        m = coord_re.search(line)
+        if not m:
+            continue
+        g, a, v, resolved = m.groups()
+        final_v = resolved or v
+        if final_v == "unspecified":
+            continue
+        seen.add((g, a, final_v))
+
+    results: list[tuple[str, str, str, str]] = []
+    failures: list[str] = []
+    for g, a, v in sorted(seen):
+        lics = _extract_gradle_pom_licenses(gradle_cache, g, a, v)
+        lic_str = "; ".join(lics) if lics else "Unknown"
+        ok, reason = is_license_compatible(lic_str)
+        results.append((f"{g}:{a}:{v}", "releaseRuntimeClasspath", lic_str, reason))
+        if not ok:
+            failures.append(f"Android Gradle artifact '{g}:{a}:{v}': {lic_str} ({reason})")
+
+    return results, failures
+
+
 def write_inventory(
     out_path: Path,
     flutter_results: list[tuple[str, str, str]],
     maven_results: list[tuple[str, str, str, str]],
+    gradle_results: list[tuple[str, str, str, str]],
 ) -> None:
     lines = [
         "# Dependency Licenses Inventory",
@@ -225,6 +305,16 @@ def write_inventory(
     for coord, scope, lic, reason in maven_results:
         lines.append(f"| `{coord}` | `{scope}` | {lic} | {reason} |")
 
+    lines.extend([
+        "",
+        f"## Android Gradle Runtime Artifacts ({len(gradle_results)})",
+        "",
+        "| Coordinate | Configuration | POM License(s) | Status |",
+        "| :-- | :-- | :-- | :-- |",
+    ])
+    for coord, scope, lic, reason in gradle_results:
+        lines.append(f"| `{coord}` | `{scope}` | {lic} | {reason} |")
+
     lines.append("")
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -233,12 +323,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Check dependency licenses for MIT compatibility.")
     parser.add_argument("--skip-flutter", action="store_true")
     parser.add_argument("--skip-maven", action="store_true")
+    parser.add_argument("--skip-gradle", action="store_true")
     parser.add_argument("--write-doc", help="Write Markdown inventory to this path")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
     flutter_results: list[tuple[str, str, str]] = []
     maven_results: list[tuple[str, str, str, str]] = []
+    gradle_results: list[tuple[str, str, str, str]] = []
     failures: list[str] = []
 
     if not args.skip_flutter:
@@ -251,8 +343,18 @@ def main() -> int:
         failures.extend(m_fail)
         print(f"Checked {len(maven_results)} Maven artifacts.")
 
+    if not args.skip_gradle:
+        gradle_results, g_fail = audit_gradle(repo_root)
+        failures.extend(g_fail)
+        print(f"Checked {len(gradle_results)} Android Gradle artifacts.")
+
     if args.write_doc:
-        write_inventory((repo_root / args.write_doc).resolve(), flutter_results, maven_results)
+        write_inventory(
+            (repo_root / args.write_doc).resolve(),
+            flutter_results,
+            maven_results,
+            gradle_results,
+        )
         print(f"Wrote license inventory to {args.write_doc}")
 
     if failures:

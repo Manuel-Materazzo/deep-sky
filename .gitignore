@@ -77,5 +77,8 @@ deploy/backups/
 # Widget Preview related
 .widget_preview/
 
+# Signed local release APK outputs (R5b-I3)
+/release/
+
 # Flutter golden test failure output (generated)
 test/golden/failures/
