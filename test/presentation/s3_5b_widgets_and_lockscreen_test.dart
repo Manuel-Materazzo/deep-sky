@@ -713,13 +713,28 @@ void main() {
       await tester.pumpWidget(buildSettingsApp(themeMode: ThemeMode.dark));
       await tester.pumpAndSettle();
 
-      final Finder scrollable = find.byType(Scrollable).first;
+      final Finder widgetsSection = find.byKey(
+        const Key('settings-section-widgets'),
+      );
+      await tester.scrollUntilVisible(
+        widgetsSection,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(widgetsSection);
+      await tester.pumpAndSettle();
+
+      final Finder scrollable = find.byType(Scrollable).last;
       final Finder widgetsCard = find.byKey(const Key('settings-widgets-card'));
-      await tester.scrollUntilVisible(widgetsCard, 300, scrollable: scrollable);
       expect(widgetsCard, findsOneWidget);
 
       final Finder previewFinder = find.byKey(
         const Key('lock-screen-wallpaper-preview'),
+      );
+      await tester.scrollUntilVisible(
+        previewFinder,
+        300,
+        scrollable: scrollable,
       );
       await tester.ensureVisible(previewFinder);
       await tester.pumpAndSettle();
@@ -729,6 +744,7 @@ void main() {
       final Finder pinBtn = find.byKey(
         const Key('pin-countdown-widget-button'),
       );
+      await tester.scrollUntilVisible(pinBtn, -300, scrollable: scrollable);
       await tester.ensureVisible(pinBtn);
       await tester.pumpAndSettle();
       await tester.tap(pinBtn);
@@ -749,6 +765,11 @@ void main() {
       final Finder wallpaperSwitch = find.byKey(
         const Key('lock-screen-wallpaper-switch'),
       );
+      await tester.scrollUntilVisible(
+        wallpaperSwitch,
+        200,
+        scrollable: scrollable,
+      );
       await tester.ensureVisible(wallpaperSwitch);
       await tester.pumpAndSettle();
       await tester.tap(wallpaperSwitch);
@@ -758,6 +779,11 @@ void main() {
 
       final Finder pickPhotoBtn = find.byKey(
         const Key('lock-screen-pick-photo-button'),
+      );
+      await tester.scrollUntilVisible(
+        pickPhotoBtn,
+        200,
+        scrollable: scrollable,
       );
       await tester.ensureVisible(pickPhotoBtn);
       await tester.pumpAndSettle();
@@ -769,6 +795,7 @@ void main() {
       );
 
       final Finder clearBtn = find.byKey(const Key('lock-screen-clear-button'));
+      await tester.scrollUntilVisible(clearBtn, 200, scrollable: scrollable);
       await tester.ensureVisible(clearBtn);
       await tester.pumpAndSettle();
       await tester.tap(clearBtn);
@@ -780,6 +807,11 @@ void main() {
       // drag on the preview canvas in 2D, and save layout.
       final Finder openEditorBtn = find.byKey(
         const Key('lock-screen-open-editor-button'),
+      );
+      await tester.scrollUntilVisible(
+        openEditorBtn,
+        -200,
+        scrollable: scrollable,
       );
       await tester.ensureVisible(openEditorBtn);
       await tester.pumpAndSettle();
@@ -867,10 +899,14 @@ void main() {
       final Finder enTitle = find.text('Widgets & lock screen');
       await tester.scrollUntilVisible(
         enTitle,
-        300,
+        200,
         scrollable: find.byType(Scrollable).first,
       );
       expect(enTitle, findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings-section-widgets')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-widgets-page')), findsOneWidget);
+      expect(find.text('Home screen widgets'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

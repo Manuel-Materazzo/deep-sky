@@ -216,6 +216,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byKey(const Key('settings-section-profile')));
+        await tester.pumpAndSettle();
+
         expect(
           find.byKey(const Key('settings-member-slot-row')),
           findsOneWidget,
@@ -295,23 +298,30 @@ void main() {
       addTearDown(tester.view.reset);
 
       final unknown = await build(memberSlot: null, serverKnowsOwnSlot: false);
+      addTearDown(unknown.ctrl.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          key: const ValueKey<String>('unknown-slot-app'),
           theme: DeepSkyTheme.light(),
           home: SettingsPage(controller: unknown.ctrl),
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-section-profile')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-member-slot-row')), findsNothing);
-      unknown.ctrl.dispose();
 
       final b = await build();
+      addTearDown(b.ctrl.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          key: const ValueKey<String>('cancel-slot-app'),
           theme: DeepSkyTheme.light(),
           home: SettingsPage(controller: b.ctrl),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-section-profile')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const Key('settings-member-slot-change-button')),
@@ -328,7 +338,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(b.patches, isEmpty);
       expect(b.ctrl.identity!.memberSlot, 'A');
-      b.ctrl.dispose();
     },
   );
 

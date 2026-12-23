@@ -962,20 +962,29 @@ void main() {
       expect(find.byKey(const Key('settings-page')), findsOneWidget);
       expect(find.textContaining('v$bundledPackVersion'), findsOneWidget);
 
-      // Tap explicit "Aggiorna grafiche" button
+      // Open Updates & graphics section and tap explicit "Aggiorna grafiche" button
+      final Finder updatesSection = find.byKey(
+        const Key('settings-section-updates'),
+      );
+      await tester.ensureVisible(updatesSection);
+      await tester.pumpAndSettle();
+      await tester.tap(updatesSection);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-updates-page')), findsOneWidget);
+
       final Finder updateBtn = find.byKey(
         const Key('force-update-graphics-button'),
       );
-      final Finder settingsScroll = find
+      final Finder updatesScroll = find
           .descendant(
-            of: find.byKey(const Key('settings-page')),
+            of: find.byKey(const Key('settings-updates-page')),
             matching: find.byType(Scrollable),
           )
           .first;
       await tester.scrollUntilVisible(
         updateBtn,
         200,
-        scrollable: settingsScroll,
+        scrollable: updatesScroll,
       );
       await tester.ensureVisible(updateBtn);
       await tester.pumpAndSettle();
@@ -993,7 +1002,9 @@ void main() {
       expect(controller.activePackIsFileSystem, isTrue);
       expect(find.textContaining('v$nextPackVersion'), findsWidgets);
 
-      // Pop back to Home and verify the updated pet_sleeping slot is live!
+      // Pop back to Settings hub and then Home, verifying the updated pet_sleeping slot is live!
+      await tester.tap(find.byKey(const Key('settings-subpage-back-button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-back-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('scene-slot-pet_sleeping')), findsOneWidget);
