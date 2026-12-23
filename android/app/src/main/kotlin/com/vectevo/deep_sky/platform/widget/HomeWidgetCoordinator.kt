@@ -14,6 +14,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
 
 /**
  * App-private persistence, tick scheduling, pin helper, and wipe coordinator for
@@ -44,6 +45,12 @@ class HomeWidgetCoordinator(private val context: Context) {
         const val ACTION_WIDGET_TICK = "com.vectevo.deep_sky.action.WIDGET_TICK"
         const val BACKDROP_SKY = "sky"
         const val BACKDROP_PHOTO = "photo"
+
+        /**
+         * Process-wide lock serializing widget projection writes, cover thumbnail updates,
+         * `FLAG_LOCK` wallpaper composition/apply, and `clearAll()` (`R5b-02`, `S-03`).
+         */
+        val stateLock = Any()
     }
 
     private val appContext: Context = context.applicationContext
@@ -184,17 +191,16 @@ class HomeWidgetCoordinator(private val context: Context) {
     }
 
     fun saveLockScreenBasePhotoBytes(bytes: ByteArray) {
-        val target = lockBasePhotoFile()
-        val tmp = File(target.parentFile, "$LOCK_BASE_FILE.tmp")
-        FileOutputStream(tmp).use { it.write(bytes) }
-        if (target.exists()) {
-            target.delete()
+        synchronized(stateLock) {
+            val target = lockBasePhotoFile()
+            val tmp = File(target.parentFile, "$LOCK_BASE_FILE.${UUID.randomUUID()}.tmp")
+            FileOutputStream(tmp).use { it.write(bytes) }
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+            prefs.edit().putString(KEY_LOCK_BASE_PHOTO_HASH, sha256Hex(bytes)).apply()
         }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
-        prefs.edit().putString(KEY_LOCK_BASE_PHOTO_HASH, sha256Hex(bytes)).apply()
     }
 
     fun deleteLockScreenBasePhoto() {
@@ -239,71 +245,86 @@ class HomeWidgetCoordinator(private val context: Context) {
         coverThumbnailBytes: ByteArray?,
         fromBackground: Boolean = false,
     ): Boolean {
-        if (fromBackground && PlatformBridgePlugin.isForegroundEngineAttached()) {
-            Log.i(TAG, "Yielding background widget projection write to active foreground engine.")
-            return false
-        }
+        synchronized(stateLock) {
+            if (fromBackground && PlatformBridgePlugin.isForegroundEngineAttached()) {
+                Log.i(TAG, "Yielding background widget projection write to active foreground engine.")
+                return false
+            }
 
-        val cleanProjection = projection.copy(
-            schemaVersion = WidgetProjection.CURRENT_SCHEMA_VERSION,
-        )
-        prefs.edit()
-            .putString(KEY_PROJECTION_JSON, cleanProjection.toJson().toString())
-            .apply()
-
-        val thumbBytes = coverThumbnailBytes?.takeIf {
-            cleanProjection.paired &&
-                !cleanProjection.isDiscreetOnly &&
-                cleanProjection.countdown?.hasCoverThumbnail == true &&
-                it.isNotEmpty()
-        }
-
-        val coverFile = coverThumbnailFile()
-        val expectedCountdownId = cleanProjection.countdown?.countdownId
-        val shouldHaveCover = cleanProjection.paired &&
-            !cleanProjection.isDiscreetOnly &&
-            cleanProjection.countdown?.hasCoverThumbnail == true &&
-            !expectedCountdownId.isNullOrEmpty()
-        if (thumbBytes != null && shouldHaveCover) {
-            val newHash = sha256Hex(thumbBytes)
-            val storedHash = prefs.getString(KEY_COVER_THUMB_HASH, null)
-            val storedCountdownId = prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null)
-            if (!coverFile.isFile || storedHash != newHash || storedCountdownId != expectedCountdownId) {
-                val tmp = File(coverFile.parentFile, "$COVER_THUMB_FILE.tmp")
-                FileOutputStream(tmp).use { it.write(thumbBytes) }
+            // R5b-06: Do not persist plaintext countdown details or decrypted cover thumbnails
+            // on disk when neither a widget nor the lock-screen wallpaper is active.
+            if (!needsBackgroundRefresh()) {
+                val coverFile = coverThumbnailFile()
                 if (coverFile.exists()) {
                     coverFile.delete()
                 }
-                if (!tmp.renameTo(coverFile)) {
-                    tmp.copyTo(coverFile, overwrite = true)
-                    tmp.delete()
+                prefs.edit()
+                    .remove(KEY_PROJECTION_JSON)
+                    .remove(KEY_COVER_THUMB_HASH)
+                    .remove(KEY_COVER_THUMB_COUNTDOWN_ID)
+                    .apply()
+                cancelTickAlarm()
+                return true
+            }
+
+            val cleanProjection = projection.copy(
+                schemaVersion = WidgetProjection.CURRENT_SCHEMA_VERSION,
+            )
+            prefs.edit()
+                .putString(KEY_PROJECTION_JSON, cleanProjection.toJson().toString())
+                .apply()
+
+            val thumbBytes = coverThumbnailBytes?.takeIf {
+                cleanProjection.paired &&
+                    !cleanProjection.isDiscreetOnly &&
+                    cleanProjection.countdown?.hasCoverThumbnail == true &&
+                    it.isNotEmpty()
+            }
+
+            val coverFile = coverThumbnailFile()
+            val expectedCountdownId = cleanProjection.countdown?.countdownId
+            val shouldHaveCover = cleanProjection.paired &&
+                !cleanProjection.isDiscreetOnly &&
+                cleanProjection.countdown?.hasCoverThumbnail == true &&
+                !expectedCountdownId.isNullOrEmpty()
+            if (thumbBytes != null && shouldHaveCover) {
+                val newHash = sha256Hex(thumbBytes)
+                val storedHash = prefs.getString(KEY_COVER_THUMB_HASH, null)
+                val storedCountdownId = prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null)
+                if (!coverFile.isFile || storedHash != newHash || storedCountdownId != expectedCountdownId) {
+                    val tmp = File(coverFile.parentFile, "$COVER_THUMB_FILE.${UUID.randomUUID()}.tmp")
+                    FileOutputStream(tmp).use { it.write(thumbBytes) }
+                    if (!tmp.renameTo(coverFile)) {
+                        tmp.copyTo(coverFile, overwrite = true)
+                        tmp.delete()
+                    }
+                    prefs.edit()
+                        .putString(KEY_COVER_THUMB_HASH, newHash)
+                        .putString(KEY_COVER_THUMB_COUNTDOWN_ID, expectedCountdownId)
+                        .apply()
+                }
+            } else if (!shouldHaveCover ||
+                prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null) != expectedCountdownId
+            ) {
+                if (coverFile.exists()) {
+                    coverFile.delete()
                 }
                 prefs.edit()
-                    .putString(KEY_COVER_THUMB_HASH, newHash)
-                    .putString(KEY_COVER_THUMB_COUNTDOWN_ID, expectedCountdownId)
+                    .remove(KEY_COVER_THUMB_HASH)
+                    .remove(KEY_COVER_THUMB_COUNTDOWN_ID)
                     .apply()
             }
-        } else if (!shouldHaveCover ||
-            prefs.getString(KEY_COVER_THUMB_COUNTDOWN_ID, null) != expectedCountdownId
-        ) {
-            if (coverFile.exists()) {
-                coverFile.delete()
-            }
-            prefs.edit()
-                .remove(KEY_COVER_THUMB_HASH)
-                .remove(KEY_COVER_THUMB_COUNTDOWN_ID)
-                .apply()
-        }
 
-        refreshAllWidgetsAndRescheduleTick()
-        if (isLockScreenWallpaperEnabled()) {
-            runCatching {
-                LockScreenWallpaperCoordinator(appContext).composeAndApplyIfEnabled(force = false)
-            }.onFailure { err ->
-                Log.w(TAG, "Failed to update lock-screen wallpaper after projection sync", err)
+            refreshAllWidgetsAndRescheduleTick()
+            if (isLockScreenWallpaperEnabled()) {
+                runCatching {
+                    LockScreenWallpaperCoordinator(appContext).composeAndApplyIfEnabled(force = false)
+                }.onFailure { err ->
+                    Log.w(TAG, "Failed to update lock-screen wallpaper after projection sync", err)
+                }
             }
+            return true
         }
-        return true
     }
 
     fun refreshAllWidgetsAndRescheduleTick() {
@@ -409,15 +430,17 @@ class HomeWidgetCoordinator(private val context: Context) {
      * tick alarms, placed widgets, and Deep Sky `FLAG_LOCK` wallpaper (`S-03`, `AD-06`, `ADR-0015`).
      */
     fun clearAll() {
-        cancelTickAlarm()
-        runCatching {
-            LockScreenWallpaperCoordinator(appContext).clearLockScreenWallpaper(deleteBasePhoto = true)
+        synchronized(stateLock) {
+            cancelTickAlarm()
+            runCatching {
+                LockScreenWallpaperCoordinator(appContext).clearLockScreenWallpaper(deleteBasePhoto = true)
+            }
+            prefs.edit().clear().apply()
+            val media = File(appContext.noBackupFilesDir, WIDGET_MEDIA_DIR)
+            if (media.exists()) {
+                media.deleteRecursively()
+            }
+            CountdownWidgetProvider.updateAllWidgets(appContext)
         }
-        prefs.edit().clear().apply()
-        val media = File(appContext.noBackupFilesDir, WIDGET_MEDIA_DIR)
-        if (media.exists()) {
-            media.deleteRecursively()
-        }
-        CountdownWidgetProvider.updateAllWidgets(appContext)
     }
 }

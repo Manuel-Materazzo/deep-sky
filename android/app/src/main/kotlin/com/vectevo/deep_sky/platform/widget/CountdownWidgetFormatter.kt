@@ -70,9 +70,12 @@ object CountdownWidgetFormatter {
     }
 
     /**
-     * Formats remaining time in Italian or English (`N-07`, `ADR-0015`):
-     * - Standard: `3g • 14h • 25m` / `3d • 14h • 25m`, `4h • 18m`, `12m`, or `Ora ✨` / `Now ✨`
-     * - Compact (`1×2`): `3g 14h` / `3d 14h`, `4h 18m`, `12m`, or `Ora ✨` / `Now ✨`
+     * Formats remaining time in Italian or English (`N-07`, `ADR-0015`, `R5b-11`):
+     * - `>= 24h`: hides minutes so hourly refreshes never show stale minutes
+     *   (`3g • 14h` / `3d • 14h`, or compact `3g 14h` / `3d 14h`).
+     * - `1h..24h`: `4h • 18m` / `4h 18m`.
+     * - `< 1h`: `12m`.
+     * - `<= 0`: `Ora ✨` / `Now ✨`.
      */
     fun formatRemaining(
         remainingMs: Long,
@@ -97,9 +100,32 @@ object CountdownWidgetFormatter {
             }
         }
         return when {
-            days > 0L -> "${days}${dayUnit} • ${hours}h • ${minutes}m"
+            days > 0L -> "${days}${dayUnit} • ${hours}h"
             hours > 0L -> "${hours}h • ${minutes}m"
             else -> "${totalMinutes}m"
+        }
+    }
+
+    /**
+     * Quantizes the timestamp used for `FLAG_LOCK` wallpaper rendering so Android 12+
+     * Material You / Monet Activity recreations are not triggered every minute during
+     * the final hour (`R5b-11`).
+     * - `>= 24h` away: rounded down to the hour
+     * - `1h..24h` away: rounded down to 15-minute buckets
+     * - `< 1h` away (upcoming): rounded down to 15-minute buckets (at most 4 updates/hr)
+     * - `<= 0`: exact `nowMs` so the celebratory state switches immediately
+     */
+    fun quantizeWallpaperTimestampMs(targetAtEpochMs: Long?, nowMs: Long): Long {
+        if (targetAtEpochMs == null) {
+            return nowMs
+        }
+        val remaining = targetAtEpochMs - nowMs
+        if (remaining <= 0L) {
+            return nowMs
+        }
+        return when {
+            remaining > CELEBRATORY_WINDOW_MS -> (nowMs / ONE_HOUR_MS) * ONE_HOUR_MS
+            else -> (nowMs / FIFTEEN_MINUTES_MS) * FIFTEEN_MINUTES_MS
         }
     }
 

@@ -24,6 +24,7 @@ import com.vectevo.deep_sky.platform.push.DeepSkyFirebaseMessagingService
 import com.vectevo.deep_sky.platform.push.RuntimeFirebaseCoordinator
 import com.vectevo.deep_sky.platform.reminders.CountdownReminderCoordinator
 import com.vectevo.deep_sky.platform.scanner.QrScannerActivity
+import com.vectevo.deep_sky.platform.widget.BackgroundWidgetSyncWorker
 import com.vectevo.deep_sky.platform.widget.CountdownWidgetProvider
 import com.vectevo.deep_sky.platform.widget.HomeWidgetCoordinator
 import com.vectevo.deep_sky.platform.widget.LockScreenLayoutCalculator
@@ -60,7 +61,25 @@ class PlatformBridgePlugin(
         @Volatile
         private var activePluginRef: WeakReference<PlatformBridgePlugin>? = null
 
+        @Volatile
+        private var secureScreenEnabled: Boolean = false
+
         fun isForegroundEngineAttached(): Boolean = activePluginRef?.get() != null
+
+        /**
+         * Re-applies the native `FLAG_SECURE` window state after an Activity recreation
+         * around a retained `FlutterEngine` (`R5b-03`, `AU-24`).
+         */
+        fun applySecureScreen(activity: Activity) {
+            val enabled = secureScreenEnabled
+            activity.runOnUiThread {
+                if (enabled) {
+                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+        }
 
         /**
          * Forwards a foreground FCM data-only wakeup to the attached Flutter engine (`AU-18`).
@@ -92,6 +111,9 @@ class PlatformBridgePlugin(
         }
         if (isForeground) {
             activePluginRef = WeakReference(this)
+            // Cancel any queued headless background sync when the foreground engine attaches
+            // so both isolates do not race on encrypted cache/key writes (R5b-04).
+            runCatching { BackgroundWidgetSyncWorker.cancel(context) }
         }
     }
 
@@ -225,13 +247,8 @@ class PlatformBridgePlugin(
             }
             "setSecureScreen" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
-                activity?.runOnUiThread {
-                    if (enabled) {
-                        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                }
+                secureScreenEnabled = enabled
+                activity?.let { applySecureScreen(it) }
                 result.success(null)
             }
             "copySensitiveText" -> {
@@ -567,7 +584,6 @@ class PlatformBridgePlugin(
                     lockScreenCoordinator.composeAndApplyIfEnabled(force = true)
                 } else {
                     lockScreenCoordinator.clearLockScreenWallpaper(deleteBasePhoto = false)
-                    false
                 }
             }
             mainHandler.post {
@@ -587,10 +603,10 @@ class PlatformBridgePlugin(
     private fun handleClearLockScreenWallpaper(call: MethodCall, result: MethodChannel.Result) {
         val deleteBasePhoto = call.argument<Boolean>("deleteBasePhoto") ?: false
         ioExecutor.execute {
-            runCatching {
+            val cleared = runCatching {
                 lockScreenCoordinator.clearLockScreenWallpaper(deleteBasePhoto = deleteBasePhoto)
-            }
-            mainHandler.post { result.success(true) }
+            }.getOrDefault(false)
+            mainHandler.post { result.success(cleared) }
         }
     }
 

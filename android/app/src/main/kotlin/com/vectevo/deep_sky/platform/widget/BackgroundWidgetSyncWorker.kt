@@ -45,6 +45,7 @@ class BackgroundWidgetSyncWorker(
         private const val BG_SYNC_CHANNEL = "com.vectevo.deep_sky/background_sync"
         private const val DART_ENTRYPOINT = "deepSkyBackgroundSyncMain"
         private const val TIMEOUT_SECONDS = 25L
+        private const val MAX_RETRY_ATTEMPTS = 2
         private const val FG_NOTIFICATION_ID = 4109
 
         private val inFlight = AtomicBoolean(false)
@@ -57,12 +58,52 @@ class BackgroundWidgetSyncWorker(
                 .setConstraints(constraints)
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
+            // APPEND_OR_REPLACE avoids cancelling an active worker whose thread still holds
+            // the single-flight lock, ensuring burst wakeups are processed sequentially (R5b-07).
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request,
             )
         }
+
+        /**
+         * Cancels queued/active background sync work when the foreground Flutter engine attaches
+         * so both isolates do not race on encrypted cache or key writes (`R5b-04`).
+         */
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_WORK_NAME)
+        }
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val engineRef = AtomicReference<FlutterEngine?>(null)
+    private val bridgeRef = AtomicReference<PlatformBridgePlugin?>(null)
+    private val syncChannelRef = AtomicReference<MethodChannel?>(null)
+    private val teardownStarted = AtomicBoolean(false)
+
+    private fun teardownEngine() {
+        if (!teardownStarted.compareAndSet(false, true)) {
+            return
+        }
+        val teardownLatch = CountDownLatch(1)
+        mainHandler.post {
+            try {
+                syncChannelRef.getAndSet(null)?.setMethodCallHandler(null)
+                bridgeRef.getAndSet(null)?.detach()
+                engineRef.getAndSet(null)?.destroy()
+            } catch (_: Throwable) {
+                // Best-effort engine teardown.
+            } finally {
+                teardownLatch.countDown()
+            }
+        }
+        runCatching { teardownLatch.await(5, TimeUnit.SECONDS) }
+    }
+
+    override fun onStopped() {
+        teardownEngine()
+        super.onStopped()
     }
 
     override fun getForegroundInfo(): ForegroundInfo {
@@ -94,15 +135,12 @@ class BackgroundWidgetSyncWorker(
             return Result.success()
         }
         if (!inFlight.compareAndSet(false, true)) {
-            Log.i(TAG, "Background sync already in flight; skipping duplicate execution.")
-            return Result.success()
+            Log.i(TAG, "Background sync already in flight; retrying shortly.")
+            return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.success()
         }
 
-        val mainHandler = Handler(Looper.getMainLooper())
+        teardownStarted.set(false)
         val doneLatch = CountDownLatch(1)
-        val engineRef = AtomicReference<FlutterEngine?>(null)
-        val bridgeRef = AtomicReference<PlatformBridgePlugin?>(null)
-        val syncChannelRef = AtomicReference<MethodChannel?>(null)
         val successRef = AtomicBoolean(false)
 
         try {
@@ -165,26 +203,17 @@ class BackgroundWidgetSyncWorker(
             val completedInTime = doneLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!completedInTime) {
                 Log.w(TAG, "Headless background sync timed out after ${TIMEOUT_SECONDS}s.")
+                return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
+            }
+            if (successRef.get()) {
                 return Result.success()
             }
-            return if (successRef.get()) Result.success() else Result.success()
+            return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         } catch (t: Throwable) {
             Log.w(TAG, "Background widget sync failed cleanly.", t)
-            return Result.success()
+            return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         } finally {
-            val teardownLatch = CountDownLatch(1)
-            mainHandler.post {
-                try {
-                    syncChannelRef.get()?.setMethodCallHandler(null)
-                    bridgeRef.get()?.detach()
-                    engineRef.get()?.destroy()
-                } catch (_: Throwable) {
-                    // Best-effort engine teardown.
-                } finally {
-                    teardownLatch.countDown()
-                }
-            }
-            runCatching { teardownLatch.await(5, TimeUnit.SECONDS) }
+            teardownEngine()
             inFlight.set(false)
         }
     }
