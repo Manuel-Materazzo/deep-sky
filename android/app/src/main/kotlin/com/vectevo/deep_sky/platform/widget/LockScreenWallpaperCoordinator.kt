@@ -107,7 +107,7 @@ class LockScreenWallpaperCoordinator(
             } else {
                 "sky:${projection.themeMode}:${projection.skyPeriod}"
             }
-            return "v2|${canvasWidth}x$canvasHeight|lang:${projection.languageCode}|" +
+            return "v3|${canvasWidth}x$canvasHeight|lang:${projection.languageCode}|" +
                 "shape:${cardShape.storageValue}|pos:${horizontalOffsetPercent}x$offsetPercent|" +
                 "scale:$scalePercent|$backdropPart|$cardPart"
         }
@@ -154,133 +154,155 @@ class LockScreenWallpaperCoordinator(
         return dm.widthPixels.coerceAtLeast(720) to dm.heightPixels.coerceAtLeast(1280)
     }
 
-    fun composeAndApplyIfEnabled(force: Boolean = false): Boolean {
-        if (!widgetCoordinator.isLockScreenWallpaperEnabled()) {
-            return false
-        }
-        val projection = widgetCoordinator.loadProjection()
-        val (canvasW, canvasH) = targetCanvasSize()
-        val backdropMode = widgetCoordinator.getLockScreenBackdropMode()
-        val offsetPctY = widgetCoordinator.getLockScreenOffsetPercent()
-        val offsetPctX = widgetCoordinator.getLockScreenHorizontalOffsetPercent()
-        val cardShape = widgetCoordinator.getLockScreenCardShape()
-        val scalePct = widgetCoordinator.getLockScreenScalePercent()
-        val nowMs = System.currentTimeMillis()
-
-        val fingerprint = computeRenderFingerprint(
-            projection = projection,
-            canvasWidth = canvasW,
-            canvasHeight = canvasH,
-            backdropMode = backdropMode,
-            offsetPercent = offsetPctY,
-            basePhotoHash = widgetCoordinator.getLockScreenBasePhotoHash(),
-            coverThumbnailHash = widgetCoordinator.getCoverThumbnailHash(),
-            nowMs = nowMs,
-            horizontalOffsetPercent = offsetPctX,
-            cardShape = cardShape,
-            scalePercent = scalePct,
-        )
-        if (!force &&
-            widgetCoordinator.wasLockScreenWallpaperApplied() &&
-            fingerprint == widgetCoordinator.getLastLockScreenWallpaperFingerprint()
-        ) {
-            return false
-        }
-
-        val basePhoto: Bitmap? = if (backdropMode == HomeWidgetCoordinator.BACKDROP_PHOTO &&
-            widgetCoordinator.hasLockScreenBasePhoto()
-        ) {
-            runCatching {
-                BitmapFactory.decodeFile(widgetCoordinator.lockBasePhotoFile().absolutePath)
-            }.getOrNull()
-        } else {
-            null
-        }
-
-        val discreet = !projection.showFullDetailsOnLockScreen
-        val coverBitmap: Bitmap? = if (!discreet &&
-            projection.paired &&
-            projection.countdown?.hasCoverThumbnail == true
-        ) {
-            widgetCoordinator.loadCoverThumbnailFile()?.let { f ->
-                runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+    fun composeAndApplyIfEnabled(force: Boolean = false): Boolean =
+        synchronized(HomeWidgetCoordinator.stateLock) {
+            if (!widgetCoordinator.isLockScreenWallpaperEnabled()) {
+                return@synchronized false
             }
-        } else {
-            null
-        }
-
-        val output = Bitmap.createBitmap(canvasW, canvasH, Bitmap.Config.ARGB_8888)
-        try {
-            val canvas = Canvas(output)
-            drawBackdrop(
-                canvas = canvas,
-                width = canvasW,
-                height = canvasH,
-                projection = projection,
-                basePhoto = basePhoto,
+            val projection = widgetCoordinator.loadProjection()
+            val (canvasW, canvasH) = targetCanvasSize()
+            val backdropMode = widgetCoordinator.getLockScreenBackdropMode()
+            val offsetPctY = widgetCoordinator.getLockScreenOffsetPercent()
+            val offsetPctX = widgetCoordinator.getLockScreenHorizontalOffsetPercent()
+            val cardShape = widgetCoordinator.getLockScreenCardShape()
+            val scalePct = widgetCoordinator.getLockScreenScalePercent()
+            val nowMs = System.currentTimeMillis()
+            val wallpaperTimeMs = CountdownWidgetFormatter.quantizeWallpaperTimestampMs(
+                targetAtEpochMs = projection.countdown?.targetAtEpochMs,
+                nowMs = nowMs,
             )
 
-            val countdown = projection.countdown
-            val phase = countdown?.let {
-                CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, nowMs)
-            }
-            if (projection.paired &&
-                countdown != null &&
-                phase != CountdownWidgetFormatter.CountdownPhase.EXPIRED
+            val fingerprint = computeRenderFingerprint(
+                projection = projection,
+                canvasWidth = canvasW,
+                canvasHeight = canvasH,
+                backdropMode = backdropMode,
+                offsetPercent = offsetPctY,
+                basePhotoHash = widgetCoordinator.getLockScreenBasePhotoHash(),
+                coverThumbnailHash = widgetCoordinator.getCoverThumbnailHash(),
+                nowMs = wallpaperTimeMs,
+                horizontalOffsetPercent = offsetPctX,
+                cardShape = cardShape,
+                scalePercent = scalePct,
+            )
+            if (!force &&
+                widgetCoordinator.wasLockScreenWallpaperApplied() &&
+                fingerprint == widgetCoordinator.getLastLockScreenWallpaperFingerprint()
             ) {
-                val bounds = LockScreenLayoutCalculator.computeCardBounds(
-                    canvasWidth = canvasW,
-                    canvasHeight = canvasH,
-                    offsetPercent = offsetPctY,
-                    discreet = discreet,
-                    horizontalOffsetPercent = offsetPctX,
-                    shape = cardShape,
-                    scalePercent = scalePct,
-                )
-                val locCtx = widgetCoordinator.localizedContext(projection.languageCode)
-                cardRenderer.render(
+                return@synchronized false
+            }
+
+            val basePhoto: Bitmap? = if (backdropMode == HomeWidgetCoordinator.BACKDROP_PHOTO &&
+                widgetCoordinator.hasLockScreenBasePhoto()
+            ) {
+                runCatching {
+                    BitmapFactory.decodeFile(widgetCoordinator.lockBasePhotoFile().absolutePath)
+                }.getOrNull()
+            } else {
+                null
+            }
+
+            val discreet = !projection.showFullDetailsOnLockScreen
+            val coverBitmap: Bitmap? = if (!discreet &&
+                projection.paired &&
+                projection.countdown?.hasCoverThumbnail == true
+            ) {
+                widgetCoordinator.loadCoverThumbnailFile()?.let { f ->
+                    runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+                }
+            } else {
+                null
+            }
+
+            val output = Bitmap.createBitmap(canvasW, canvasH, Bitmap.Config.ARGB_8888)
+            try {
+                val canvas = Canvas(output)
+                drawBackdrop(
                     canvas = canvas,
-                    bounds = bounds,
+                    width = canvasW,
+                    height = canvasH,
                     projection = projection,
-                    coverBitmap = coverBitmap,
-                    localizedCtx = locCtx,
-                    nowMs = nowMs,
+                    basePhoto = basePhoto,
                 )
-            }
 
-            val wallpaperManager = WallpaperManager.getInstance(appContext)
-            wallpaperManager.setBitmap(output, null, true, WallpaperManager.FLAG_LOCK)
-            widgetCoordinator.markLockScreenWallpaperApplied(true)
-            widgetCoordinator.setLastLockScreenWallpaperFingerprint(fingerprint)
-            return true
-        } finally {
-            coverBitmap?.recycle()
-            basePhoto?.recycle()
-            output.recycle()
-        }
-    }
+                val countdown = projection.countdown
+                val phase = countdown?.let {
+                    CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, wallpaperTimeMs)
+                }
+                if (projection.paired &&
+                    countdown != null &&
+                    phase != CountdownWidgetFormatter.CountdownPhase.EXPIRED
+                ) {
+                    val bounds = LockScreenLayoutCalculator.computeCardBounds(
+                        canvasWidth = canvasW,
+                        canvasHeight = canvasH,
+                        offsetPercent = offsetPctY,
+                        discreet = discreet,
+                        horizontalOffsetPercent = offsetPctX,
+                        shape = cardShape,
+                        scalePercent = scalePct,
+                    )
+                    val locCtx = widgetCoordinator.localizedContext(projection.languageCode)
+                    cardRenderer.render(
+                        canvas = canvas,
+                        bounds = bounds,
+                        projection = projection,
+                        coverBitmap = coverBitmap,
+                        localizedCtx = locCtx,
+                        nowMs = wallpaperTimeMs,
+                    )
+                }
 
-    fun clearLockScreenWallpaper(deleteBasePhoto: Boolean) {
-        val wasApplied = widgetCoordinator.wasLockScreenWallpaperApplied()
-        widgetCoordinator.setLockScreenWallpaperConfig(
-            enabled = false,
-            backdropMode = widgetCoordinator.getLockScreenBackdropMode(),
-            offsetPercent = widgetCoordinator.getLockScreenOffsetPercent(),
-            horizontalOffsetPercent = widgetCoordinator.getLockScreenHorizontalOffsetPercent(),
-            cardShape = widgetCoordinator.getLockScreenCardShape(),
-            scalePercent = widgetCoordinator.getLockScreenScalePercent(),
-        )
-        widgetCoordinator.setLastLockScreenWallpaperFingerprint(null)
-        if (wasApplied) {
-            runCatching {
-                WallpaperManager.getInstance(appContext).clear(WallpaperManager.FLAG_LOCK)
+                // Re-check enabled & paired right before handing pixels to WallpaperManager
+                // so a concurrent unpair/clear cannot be overwritten (R5b-02).
+                if (!widgetCoordinator.isLockScreenWallpaperEnabled() ||
+                    !widgetCoordinator.loadProjection().paired
+                ) {
+                    return@synchronized false
+                }
+
+                val wallpaperManager = WallpaperManager.getInstance(appContext)
+                // allowBackup = false prevents WallpaperBackupAgent from backing up
+                // the composed lock-screen bitmap (R5b-01, AD-06, G5-06).
+                wallpaperManager.setBitmap(output, null, false, WallpaperManager.FLAG_LOCK)
+                widgetCoordinator.markLockScreenWallpaperApplied(true)
+                widgetCoordinator.setLastLockScreenWallpaperFingerprint(fingerprint)
+                return@synchronized true
+            } finally {
+                coverBitmap?.recycle()
+                basePhoto?.recycle()
+                output.recycle()
             }
-            widgetCoordinator.markLockScreenWallpaperApplied(false)
         }
-        if (deleteBasePhoto) {
-            widgetCoordinator.deleteLockScreenBasePhoto()
+
+    fun clearLockScreenWallpaper(deleteBasePhoto: Boolean): Boolean =
+        synchronized(HomeWidgetCoordinator.stateLock) {
+            val wasApplied = widgetCoordinator.wasLockScreenWallpaperApplied()
+            widgetCoordinator.setLockScreenWallpaperConfig(
+                enabled = false,
+                backdropMode = widgetCoordinator.getLockScreenBackdropMode(),
+                offsetPercent = widgetCoordinator.getLockScreenOffsetPercent(),
+                horizontalOffsetPercent = widgetCoordinator.getLockScreenHorizontalOffsetPercent(),
+                cardShape = widgetCoordinator.getLockScreenCardShape(),
+                scalePercent = widgetCoordinator.getLockScreenScalePercent(),
+            )
+            widgetCoordinator.setLastLockScreenWallpaperFingerprint(null)
+            var cleared = true
+            if (wasApplied) {
+                val clearResult = runCatching {
+                    WallpaperManager.getInstance(appContext).clear(WallpaperManager.FLAG_LOCK)
+                }
+                if (clearResult.isSuccess) {
+                    widgetCoordinator.markLockScreenWallpaperApplied(false)
+                } else {
+                    cleared = false
+                }
+            }
+            if (deleteBasePhoto) {
+                widgetCoordinator.deleteLockScreenBasePhoto()
+            }
+            return@synchronized cleared
         }
-    }
 
     private fun drawBackdrop(
         canvas: Canvas,

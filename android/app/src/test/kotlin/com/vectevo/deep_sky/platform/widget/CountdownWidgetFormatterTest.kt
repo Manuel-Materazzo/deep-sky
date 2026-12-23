@@ -11,8 +11,9 @@ class CountdownWidgetFormatterTest {
     @Test
     fun `formatRemaining supports IT and EN across days hours minutes and compact mode`() {
         val threeDays = (3L * 24 + 14) * 60 * 60 * 1000L + 25 * 60 * 1000L
-        assertEquals("3g • 14h • 25m", CountdownWidgetFormatter.formatRemaining(threeDays, "it"))
-        assertEquals("3d • 14h • 25m", CountdownWidgetFormatter.formatRemaining(threeDays, "en"))
+        // R5b-11: Above 24h, minutes are omitted so hourly refreshes never show stale minutes.
+        assertEquals("3g • 14h", CountdownWidgetFormatter.formatRemaining(threeDays, "it"))
+        assertEquals("3d • 14h", CountdownWidgetFormatter.formatRemaining(threeDays, "en"))
         assertEquals("3g 14h", CountdownWidgetFormatter.formatRemaining(threeDays, "it", compact = true))
         assertEquals("3d 14h", CountdownWidgetFormatter.formatRemaining(threeDays, "en", compact = true))
 
@@ -133,5 +134,23 @@ class CountdownWidgetFormatterTest {
 
         val expiredNow = target + CountdownWidgetFormatter.CELEBRATORY_WINDOW_MS + 10_000L
         assertNull(CountdownWidgetFormatter.computeNextTickEpochMs(target, expiredNow))
+    }
+
+    @Test
+    fun `quantizeWallpaperTimestampMs caps lock-screen redraws in final hour`() {
+        val target = 1_797_000_000_000L
+        val farNow = target - (30L * CountdownWidgetFormatter.ONE_HOUR_MS) + 123_000L
+        val farQ = CountdownWidgetFormatter.quantizeWallpaperTimestampMs(target, farNow)
+        assertEquals((farNow / CountdownWidgetFormatter.ONE_HOUR_MS) * CountdownWidgetFormatter.ONE_HOUR_MS, farQ)
+
+        val lastHourA = target - 28 * CountdownWidgetFormatter.ONE_MINUTE_MS
+        val lastHourB = target - 27 * CountdownWidgetFormatter.ONE_MINUTE_MS
+        assertEquals(
+            CountdownWidgetFormatter.quantizeWallpaperTimestampMs(target, lastHourA),
+            CountdownWidgetFormatter.quantizeWallpaperTimestampMs(target, lastHourB),
+        )
+
+        val reached = target + 500L
+        assertEquals(reached, CountdownWidgetFormatter.quantizeWallpaperTimestampMs(target, reached))
     }
 }

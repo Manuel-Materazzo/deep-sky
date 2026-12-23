@@ -59,7 +59,7 @@ Four constraints shape the design:
 
 ### 3. Opt-In Lock-Screen Wallpaper Composer (`WallpaperManager.FLAG_LOCK`)
 
-- **Static lock-screen wallpaper only:** Uses `WallpaperManager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)` (available since Android 7 / API 24, well within `minSdk = 26`), leaving the user's Home Screen wallpaper untouched and consuming zero idle battery or RAM.
+- **Static lock-screen wallpaper only:** Uses `WallpaperManager.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)` (available since Android 7 / API 24, well within `minSdk = 26`), leaving the user's Home Screen wallpaper untouched, keeping the composed bitmap out of Android's wallpaper backup agent (`allowBackup = false`, `AD-06`, `G5-06`, `R5b-01`), and consuming zero idle battery or RAM.
 - **Explicit per-device opt-in (`P-07`, `S-02`):** `android.permission.SET_WALLPAPER` (normal install-time permission) is declared in `AndroidManifest.xml`, but `LockScreenWallpaperCoordinator` **never** modifies the wallpaper unless the user explicitly enables the feature in Settings. A partner can never force lock-screen wallpaper changes on the other device.
 - **Composition pipeline (reusable by `S3-6` Drawing):**
   - **Base backdrop:** Either the Deep Sky time-of-day sky gradient (`day` / `twilight` / `night`, default) or a user-chosen base photo selected via the native Android Photo Picker (zero storage permissions, EXIF/GPS stripped per `S-05`, resized to device display dimensions, stored in `noBackupFilesDir/deep_sky_widgets/lock_base.jpg`).

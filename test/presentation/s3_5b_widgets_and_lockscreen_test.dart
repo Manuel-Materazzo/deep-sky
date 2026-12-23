@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:deep_sky/data/background_widget_sync.dart';
+import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
@@ -28,6 +30,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   int applyWallpaperCalls = 0;
   int clearWallpaperCalls = 0;
   bool pinShouldSucceed = true;
+  bool applyShouldSucceed = true;
+  bool clearShouldSucceed = true;
+  int activeWidgetCount = 1;
   bool lockWallpaperEnabled = false;
   LockScreenBackdropMode backdropMode = LockScreenBackdropMode.sky;
   int offsetPercent = 58;
@@ -82,7 +87,7 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
       WidgetCapabilities(
         supported: true,
         canPinAppWidget: true,
-        activeWidgetCount: 1,
+        activeWidgetCount: activeWidgetCount,
         supportsLockScreenWidgets: false,
         supportsLockScreenWallpaper: true,
         lockScreenWallpaperEnabled: lockWallpaperEnabled,
@@ -116,6 +121,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
     int scalePercent = 100,
   }) async {
     applyWallpaperCalls++;
+    if (!applyShouldSucceed) {
+      return false;
+    }
     lockWallpaperEnabled = enabled;
     this.backdropMode = backdropMode;
     offsetPercent = verticalOffsetPercent;
@@ -128,6 +136,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   @override
   Future<bool> clearLockScreenWallpaper({bool deleteBasePhoto = false}) async {
     clearWallpaperCalls++;
+    if (!clearShouldSucceed) {
+      return false;
+    }
     lockWallpaperEnabled = false;
     if (deleteBasePhoto) {
       hasBasePhoto = false;
@@ -221,8 +232,7 @@ void main() {
         if (req.url.path == '/api/v1/pairing/devices') {
           return http.Response('[]', 200);
         }
-        if (req.url.path == '/api/v1/pairing/couple' &&
-            req.method == 'DELETE') {
+        if (req.url.path == '/api/v1/pairing/unpair' && req.method == 'POST') {
           return http.Response('', 204);
         }
         return http.Response('{}', 200);
@@ -240,6 +250,8 @@ void main() {
       );
       await ctrl.initialize();
       addTearDown(ctrl.dispose);
+      await ctrl.refreshWidgetCapabilities();
+      await Future<void>.delayed(Duration.zero);
 
       expect(bridge.syncedProjections, isNotEmpty);
       expect(bridge.syncedProjections.last.countdown, isNull);
@@ -259,9 +271,249 @@ void main() {
       expect(bridge.syncedProjections.last.countdown?.title, isNull);
       expect(bridge.syncedProjections.last.countdown?.location, isNull);
 
-      // Unpair wipes widgets & lock-screen wallpaper (`S-03`).
+      // Unpair wipes widgets & lock-screen wallpaper (`S-03`, `R5b-02` wipes before and after reset).
       await ctrl.unpairCouple();
-      expect(bridge.clearWidgetDataCalls, 1);
+      expect(bridge.clearWidgetDataCalls, greaterThanOrEqualTo(1));
+    },
+  );
+
+  test('R5b-02 and R5b-08: unpair blocks in-flight widget sync and resets privacy opt-ins', () async {
+    final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+    await _seedIdentity(store);
+    final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge();
+    final Completer<void> unpairGate = Completer<void>();
+
+    final MockClient server = MockClient((http.Request req) async {
+      if (req.url.path == '/api/v1/system/compatibility') {
+        return http.Response(
+          '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+          200,
+        );
+      }
+      if (req.url.path == '/api/v1/sync/envelopes' && req.method == 'GET') {
+        return http.Response(
+          '{"items":[],"nextAfterSeq":0,"hasMore":false,"coupleKeyEpoch":1}',
+          200,
+        );
+      }
+      if (req.url.path == '/api/v1/pairing/devices') {
+        return http.Response('[]', 200);
+      }
+      if (req.url.path == '/api/v1/pairing/unpair' && req.method == 'POST') {
+        await unpairGate.future;
+        return http.Response('', 204);
+      }
+      return http.Response('{}', 200);
+    });
+
+    final DeepSkyController ctrl = DeepSkyController(
+      keyStore: store,
+      httpClient: server,
+      nativeBridge: bridge,
+      loadAssetString: (_) async => manifestRaw,
+      enableSkyRefreshTimer: false,
+    );
+    await ctrl.initialize();
+    addTearDown(ctrl.dispose);
+
+    await ctrl.setShowFullDetailsOnLockScreen(true);
+    await ctrl.setLockScreenWallpaperEnabled(true);
+    await ctrl.setDiscreetHomeWidgets(true);
+    final int syncedBeforeUnpair = bridge.syncedProjections.length;
+
+    final Future<void> unpairFuture = ctrl.unpairCouple();
+    // Attempt a sync while unpair is awaiting server confirmation.
+    await ctrl.setDiscreetHomeWidgets(false);
+    unpairGate.complete();
+    await unpairFuture;
+
+    expect(ctrl.phase, AppBootPhase.unpaired);
+    expect(bridge.syncedProjections.length, syncedBeforeUnpair);
+    expect(ctrl.localSceneViewState.showFullDetailsOnLockScreen, isFalse);
+    expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
+    expect(ctrl.localSceneViewState.discreetHomeWidgets, isFalse);
+    expect(bridge.clearWidgetDataCalls, greaterThanOrEqualTo(1));
+  });
+
+  test('R5b-09: failed unpair keeps widget data intact', () async {
+    final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+    await _seedIdentity(store);
+    final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge();
+
+    final MockClient server = MockClient((http.Request req) async {
+      if (req.url.path == '/api/v1/system/compatibility') {
+        return http.Response(
+          '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+          200,
+        );
+      }
+      if (req.url.path == '/api/v1/sync/envelopes') {
+        return http.Response(
+          '{"items":[],"nextAfterSeq":0,"hasMore":false,"coupleKeyEpoch":1}',
+          200,
+        );
+      }
+      if (req.url.path == '/api/v1/pairing/devices') {
+        return http.Response('[]', 200);
+      }
+      if (req.url.path == '/api/v1/pairing/unpair' && req.method == 'POST') {
+        return http.Response('{"message":"offline"}', 503);
+      }
+      return http.Response('{}', 200);
+    });
+
+    final DeepSkyController ctrl = DeepSkyController(
+      keyStore: store,
+      httpClient: server,
+      nativeBridge: bridge,
+      loadAssetString: (_) async => manifestRaw,
+      enableSkyRefreshTimer: false,
+    );
+    await ctrl.initialize();
+    addTearDown(ctrl.dispose);
+
+    await ctrl.unpairCouple();
+    expect(ctrl.phase, AppBootPhase.paired);
+    expect(bridge.clearWidgetDataCalls, 0);
+  });
+
+  test(
+    'R5b-10: failed wallpaper apply or clear reports error feedback',
+    () async {
+      final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+      await _seedIdentity(store);
+      final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge()
+        ..applyShouldSucceed = false;
+
+      final MockClient server = MockClient((http.Request req) async {
+        if (req.url.path == '/api/v1/system/compatibility') {
+          return http.Response(
+            '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/sync/envelopes') {
+          return http.Response(
+            '{"items":[],"nextAfterSeq":0,"hasMore":false,"coupleKeyEpoch":1}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/pairing/devices') {
+          return http.Response('[]', 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final DeepSkyController ctrl = DeepSkyController(
+        keyStore: store,
+        httpClient: server,
+        nativeBridge: bridge,
+        loadAssetString: (_) async => manifestRaw,
+        enableSkyRefreshTimer: false,
+      );
+      await ctrl.initialize();
+      addTearDown(ctrl.dispose);
+
+      await ctrl.setLockScreenWallpaperEnabled(true);
+      expect(ctrl.widgetFeedbackIsError, isTrue);
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
+
+      bridge.applyShouldSucceed = true;
+      await ctrl.setLockScreenWallpaperEnabled(true);
+      expect(ctrl.widgetFeedbackIsError, isFalse);
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isTrue);
+
+      bridge.clearShouldSucceed = false;
+      await ctrl.clearLockScreenWallpaper();
+      expect(ctrl.widgetFeedbackIsError, isTrue);
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isTrue);
+    },
+  );
+
+  test(
+    'R5b-06: inactive widget and wallpaper skip syncing plaintext projections',
+    () async {
+      final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+      await _seedIdentity(store);
+      final _RecordingWidgetNativeBridge bridge = _RecordingWidgetNativeBridge()
+        ..activeWidgetCount = 0;
+
+      final MockClient server = MockClient((http.Request req) async {
+        if (req.url.path == '/api/v1/system/compatibility') {
+          return http.Response(
+            '{"minClientVersionCode":1,"minProtocolVersion":1,"minPackVersion":"1.0.0"}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/sync/envelopes') {
+          return http.Response(
+            '{"items":[],"nextAfterSeq":0,"hasMore":false,"coupleKeyEpoch":1}',
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/pairing/devices') {
+          return http.Response('[]', 200);
+        }
+        return http.Response('{}', 200);
+      });
+
+      final DeepSkyController ctrl = DeepSkyController(
+        keyStore: store,
+        httpClient: server,
+        nativeBridge: bridge,
+        loadAssetString: (_) async => manifestRaw,
+        enableSkyRefreshTimer: false,
+      );
+      await ctrl.initialize();
+      addTearDown(ctrl.dispose);
+
+      expect(bridge.syncedProjections, isEmpty);
+    },
+  );
+
+  test(
+    'R5b-04: concurrent EncryptedLocalCache writes do not collide on temp file',
+    () async {
+      final Directory tmpDir = await Directory.systemTemp.createTemp(
+        'deep_sky_cache_race_',
+      );
+      addTearDown(() => tmpDir.delete(recursive: true));
+
+      final InMemorySecureKeyStore store = InMemorySecureKeyStore();
+      final EncryptedLocalCache cacheA = EncryptedLocalCache(
+        keyStore: store,
+        resolveCacheRootDir: () async => tmpDir.path,
+      );
+      final EncryptedLocalCache cacheB = EncryptedLocalCache(
+        keyStore: store,
+        resolveCacheRootDir: () async => tmpDir.path,
+      );
+      final Uint8List rootKey = Uint8List.fromList(
+        List<int>.generate(32, (int i) => i + 1),
+      );
+
+      for (int i = 0; i < 12; i++) {
+        await Future.wait(<Future<void>>[
+          cacheA.saveEvents(
+            coupleRootKey: rootKey,
+            coupleId: 'couple-race',
+            entries: const <CachedEventEntry>[],
+            lastSeq: i,
+          ),
+          cacheB.saveEvents(
+            coupleRootKey: rootKey,
+            coupleId: 'couple-race',
+            entries: const <CachedEventEntry>[],
+            lastSeq: i + 100,
+          ),
+        ]);
+      }
+
+      final CachedEventsSnapshot loaded = await cacheA.loadSnapshot(
+        coupleRootKey: rootKey,
+        coupleId: 'couple-race',
+      );
+      expect(loaded.events, isEmpty);
     },
   );
 

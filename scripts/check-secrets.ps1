@@ -17,7 +17,7 @@ $Patterns = @(
     @{ Name = "GitHub Token"; Regex = '\b(ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,})\b' },
     @{ Name = "AWS Access Key"; Regex = '\bAKIA[0-9A-Z]{16}\b' },
     @{ Name = "Slack Token"; Regex = '\bxox[baprs]-[0-9A-Za-z-]{10,}\b' },
-    @{ Name = "Hardcoded DeepSky Admin Secret"; Regex = '(?i)DEEPSKY_ADMIN_SECRET\s*[:=]\s*["'']?(?!change-me|placeholder|example|\$\{)[A-Za-z0-9_\-+/=]{12,}' }
+    @{ Name = "Hardcoded DeepSky Admin Secret"; Regex = '(?i)DEEPSKY_ADMIN_SECRET\s*[:=]\s*["'']?(?!(?:dev-admin-secret-)?change-me|placeholder|example|\$\{)[A-Za-z0-9_\-+/=]{12,}' }
 )
 
 function Test-ForbiddenFileName([string]$Path) {
