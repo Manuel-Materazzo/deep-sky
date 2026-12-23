@@ -5,10 +5,14 @@ WORKDIR /workspace
 
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+RUN --mount=type=cache,id=maven-m2,target=/root/.m2/repository,sharing=locked \
+    --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml \
+    chmod +x mvnw && ./mvnw -B dependency:go-offline
 
 COPY src src
-RUN ./mvnw -B package -DskipTests && mv target/*.jar target/app.jar
+RUN --mount=type=cache,id=maven-m2,target=/root/.m2/repository,sharing=locked \
+    --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml \
+    ./mvnw -B package -DskipTests && mv target/*.jar target/app.jar
 
 FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app

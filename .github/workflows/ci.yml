@@ -25,6 +25,11 @@ jobs:
           java-version: "25"
           cache: maven
 
+      - name: Configure Maven Central mirror (avoid CI 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cp .github/maven-settings.xml ~/.m2/settings.xml
+
       - name: Verify server build and tests
         working-directory: server
         run: ./mvnw -B verify
@@ -138,6 +143,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Configure Maven Central mirror (avoid CI 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cp .github/maven-settings.xml ~/.m2/settings.xml
+
       - name: Audit dependency licenses (SEC-02)
         run: |
           flutter pub get
@@ -166,3 +176,5 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          secret-files: |
+            maven_settings=.github/maven-settings.xml
