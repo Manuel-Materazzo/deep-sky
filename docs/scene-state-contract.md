@@ -1,6 +1,6 @@
-# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`, `S4-CTR-01`, `S5-CTR-01`)
+# Local State and Shared Snapshot Separation Contract (`S2-CTR-02`, `S3-CTR-01`, `S4-CTR-01`, `S5-CTR-01`, `S6-CTR-01`)
 
-**Version:** 1.3 · **Date:** November 29, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-01`, `P-02`, `P-03`, `P-04`, `P-07`, `S-01`, `S-02`, `S-05`, `N-07`, `F-02`, `F-03`, `F-04`, `F-06`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`, `ADR-0014`
+**Version:** 1.4 · **Date:** December 23, 2026 · **References:** `AR-03`, `AR-07`, `TC-05`, `P-01`, `P-02`, `P-03`, `P-04`, `P-07`, `S-01`, `S-02`, `S-05`, `N-07`, `F-02`, `F-03`, `F-04`, `F-05`, `F-06`, `F-13`, `F-15`, `F-16`, `IR-02`, `PD-19`, `ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0016`
 
 This document formalizes the boundary between what belongs to the couple's shared state (synchronized over E2EE) and what must remain **exclusively local to the individual device**.
 
@@ -135,6 +135,49 @@ Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`):
 - **On-device reminders (`S-01`, `S-02`):** Scheduled strictly locally on the device (`targetAtUtc - 24h` and `targetAtUtc`); never stored in `CoupleRoomSnapshot` or transmitted to the server.
 - **Backward compatibility (`PD-19`):** `countdowns` is additive within `schemaVersion = 1` (defaults to `[]`), and `n-1` clients safely ignore `countdown_upsert` and `countdown_delete` envelopes.
 
+### `drawing_turn_add`, `drawing_archive`, and `drawing_delete` E2EE Event Payloads (`S6-CTR-01`, `F-05`, `F-15`, `ADR-0016`)
+
+Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`):
+
+- **`eventType = "drawing_turn_add"`** (`wakeupHint: "wakeup.new_moment"`):
+  ```json
+  {
+    "drawingId": "<uuid>",
+    "turnId": "<uuid>",
+    "turnIndex": 1,
+    "title": "La nostra casetta",
+    "note": "Ti ho lasciato una lucciola",
+    "layerBlob": {
+      "blobId": "<uuid>",
+      "keyEpoch": 1,
+      "nonceBase64": "<base64url-24-bytes>",
+      "sha256Ciphertext": "<64-hex>",
+      "mimeType": "image/png",
+      "sizeBytes": 42180
+    },
+    "updatedAtUtc": "2026-12-23T21:30:00Z"
+  }
+  ```
+  - `title` is optional (trimmed to **at most 40 characters**); `note` is optional (`F-15`, trimmed to **at most 60 characters**).
+  - `layerBlob` references a single transparent `1024×1024` RGBA PNG containing only that turn's strokes/stickers (`S-05`: photo stickers are EXIF/GPS-stripped and downscaled before rasterization).
+- **`eventType = "drawing_archive"`** (`wakeupHint: "none"`):
+  ```json
+  {
+    "drawingId": "<uuid>",
+    "archived": true,
+    "updatedAtUtc": "2026-12-23T22:00:00Z"
+  }
+  ```
+- **`eventType = "drawing_delete"`** (`wakeupHint: "none"`):
+  ```json
+  {
+    "drawingId": "<uuid>",
+    "deletedAtUtc": "2026-12-23T22:05:00Z"
+  }
+  ```
+- **Deterministic replay & soft turns (`P-02`, `ADR-0013`):** Replaying events collects `drawing_turn_add` turns by `drawingId` (ordered by `createdAtUtc`, then `seq`, then `turnId`), applies the latest `drawing_archive` state, and tombstones `drawingId` on `drawing_delete`. Active and archived drawings are each sorted descending by `updatedAtUtc`. Soft-turn status (`isMyTurn`) is `true` when the latest turn was authored by the partner (`authorMemberSlot` comparison with `n-1` `deviceId` fallback); it never blocks either partner from adding another turn.
+- **Backward compatibility (`PD-19`):** `CoupleRoomSnapshot.drawings` is additive within `schemaVersion = 1` (defaults to `[]`), and `n-1` clients safely ignore drawing event types.
+
 **Explicitly forbidden fields (`P-02`, `P-07`, `S-05`):**
 - No `lastSeenEventSeq`, `readAt`, `seenByDeviceId`, or read receipt.
 - No `lastOpenedAt`, `lastActiveAt`, or online presence indicator.
@@ -158,6 +201,7 @@ Persisted exclusively in the device's local secure storage (`SecureKeyStore`, ex
 | `quietHoursEndMinutes` | `int` (default `450`, i.e. `07:30`) | Local end time in minutes since midnight (`0..1439`, supports overnight wraparound when `start > end`). Never synced to the server. |
 | `languageCode` | `String?` (`"it"` \| `"en"`, defaults to OS locale) | Active in-app language (`N-07`), persisted locally once chosen and mirrored to Android `SharedPreferences` so background notifications use the app's active language. |
 | `dismissedUpdateVersionCode` | `int?` | Strictly local `versionCode` for which the user dismissed the calm Home update banner (`F-19`); remains hidden on Home until a higher `versionCode` is available (Settings update check remains available anytime). |
+| `lockScreenWidgetsConfig` | device-local `SharedPreferences` | Strictly local `FLAG_LOCK` multi-widget composer state (`countdownEnabled`, `drawingEnabled`, independent shape/scale/X/Y offsets per `ADR-0015`, `ADR-0016`). Never synchronized to the server (`P-07`). |
 
 ### 6-hour window rule for the *Thinking of you* banner and the lamp (`F-03`, `S2-APP-03`, `ADR-0013`)
 
