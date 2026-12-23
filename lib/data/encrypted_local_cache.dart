@@ -87,6 +87,7 @@ class EncryptedLocalCache {
   static const String _storageKey = 'deep_sky.offline_cache.v1';
   static const String _cacheFileName = 'offline_events.v1.enc';
   static const int defaultMaxCachedEvents = 500;
+  static int _tempFileSeq = 0;
 
   final SecureKeyStore _keyStore;
   final Future<String?> Function()? _resolveCacheRootDir;
@@ -138,12 +139,29 @@ class EncryptedLocalCache {
     final File? cacheFile = await _resolveCacheFile();
     if (cacheFile != null) {
       cacheFile.parent.createSync(recursive: true);
-      final File tmpFile = File('${cacheFile.path}.tmp');
+      final int seq = _tempFileSeq++;
+      final int stamp = DateTime.now().microsecondsSinceEpoch;
+      final File tmpFile = File('${cacheFile.path}.$pid.$stamp.$seq.tmp');
       await tmpFile.writeAsString(wrapped, flush: true);
-      if (cacheFile.existsSync()) {
-        await cacheFile.delete();
+      try {
+        // Rename atomically over the target without deleting first on POSIX/Android (R5b-04).
+        await tmpFile.rename(cacheFile.path);
+      } on FileSystemException {
+        // Windows does not always allow overwriting an existing file via rename.
+        if (Platform.isWindows) {
+          if (cacheFile.existsSync()) {
+            await cacheFile.delete();
+          }
+          await tmpFile.rename(cacheFile.path);
+        } else {
+          if (tmpFile.existsSync()) {
+            try {
+              await tmpFile.delete();
+            } catch (_) {}
+          }
+          rethrow;
+        }
       }
-      await tmpFile.rename(cacheFile.path);
       // Remove any legacy SharedPreferences copy once migrated to disk.
       await _keyStore.delete(_storageKey);
     } else {

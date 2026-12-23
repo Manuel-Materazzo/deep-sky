@@ -762,9 +762,12 @@ class PairingAndSyncRepository {
   /// or falls back to the encrypted local cache in read-only offline mode (`TC-07`).
   Future<SyncEventsSnapshot> syncEventsWithOfflineFallback({
     bool fullResync = false,
+    bool reconcileRotation = true,
   }) async {
     try {
-      await reconcilePendingRotation();
+      if (reconcileRotation) {
+        await reconcilePendingRotation();
+      }
       final LocalDeviceIdentity beforeSync = await _requireRootIdentity();
       CachedEventsSnapshot? cached;
       if (!fullResync) {

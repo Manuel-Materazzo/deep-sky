@@ -66,8 +66,9 @@ Future<bool> runHeadlessBackgroundWidgetSync({
       ),
     );
 
-    final LocalDeviceIdentity? identity = await repository
-        .reconcilePendingRotation();
+    // R5b-04: Background worker must not reconcile/delete pending write-ahead
+    // epoch rotation records while the foreground app may be committing them.
+    final LocalDeviceIdentity? identity = await repository.loadIdentity();
     if (identity == null ||
         !identity.hasCoupleRoot ||
         !identity.pairingCompleted) {
@@ -83,7 +84,9 @@ Future<bool> runHeadlessBackgroundWidgetSync({
 
     final SyncEventsSnapshot syncSnap;
     try {
-      syncSnap = await repository.syncEventsWithOfflineFallback();
+      syncSnap = await repository.syncEventsWithOfflineFallback(
+        reconcileRotation: false,
+      );
     } on ApiRequestException catch (ex) {
       if (ex.isDeviceUnknownOrRevoked) {
         await resolvedBridge.clearCountdownReminders();
@@ -130,13 +133,29 @@ Future<bool> runHeadlessBackgroundWidgetSync({
     );
     await resolvedBridge.syncCountdownReminders(reminderSpecs);
 
+    final WidgetCapabilities widgetCaps = await resolvedBridge
+        .getWidgetCapabilities();
+    final bool hasActiveWidgetSurface =
+        widgetCaps.activeWidgetCount > 0 ||
+        widgetCaps.lockScreenWallpaperEnabled ||
+        localViewState.lockScreenWallpaperEnabled;
+    if (!hasActiveWidgetSurface) {
+      return true;
+    }
+
+    final bool wallpaperOnly =
+        widgetCaps.activeWidgetCount == 0 &&
+        (widgetCaps.lockScreenWallpaperEnabled ||
+            localViewState.lockScreenWallpaperEnabled);
     final WidgetProjection projection = WidgetProjectionMapper.build(
       paired: true,
       homeCountdown: sceneState.homeCountdown,
       languageCode: languageCode,
       isNight: sceneState.skyPeriod != SkyPeriod.day,
       skyPeriod: sceneState.skyPeriod,
-      discreetHomeWidgets: localViewState.discreetHomeWidgets,
+      discreetHomeWidgets: wallpaperOnly
+          ? true
+          : localViewState.discreetHomeWidgets,
       showFullDetailsOnLockScreen: localViewState.showFullDetailsOnLockScreen,
       nowUtc: nowUtc,
     );

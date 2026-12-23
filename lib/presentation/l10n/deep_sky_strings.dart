@@ -1243,6 +1243,14 @@ class DeepSkyStrings {
       ? 'Sfondo Deep Sky della schermata di blocco rimosso.'
       : 'Deep Sky lock-screen wallpaper cleared.';
 
+  String get settingsLockWallpaperApplyError => isIt
+      ? 'Non è stato possibile aggiornare lo sfondo della schermata di blocco.'
+      : 'Could not update the lock-screen wallpaper.';
+
+  String get settingsLockWallpaperClearError => isIt
+      ? 'Non è stato possibile rimuovere lo sfondo della schermata di blocco.'
+      : 'Could not clear the lock-screen wallpaper.';
+
   String get settingsLockCustomizeButton =>
       isIt ? 'Personalizza forma e posizione' : 'Customize shape & position';
 

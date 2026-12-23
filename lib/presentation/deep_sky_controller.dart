@@ -139,9 +139,12 @@ class DeepSkyController extends ChangeNotifier {
   String? _blobServiceServerUrl;
   final Map<String, Uint8List> _countdownCoverBytesCache =
       <String, Uint8List>{};
+  final Map<String, Uint8List> _countdownCoverThumbCache =
+      <String, Uint8List>{};
   String? _lastSyncedRemindersSignature;
   String? _lastSyncedWidgetSignature;
   String? _inFlightWidgetCoverBlobId;
+  bool _isUnpairing = false;
   final Set<String> _firedDesktopReminderIds = <String>{};
   int? _lastDesktopNotifiedPartnerSeq;
 
@@ -294,6 +297,11 @@ class DeepSkyController extends ChangeNotifier {
       if (identity != null && !identity!.hasCoupleRoot) {
         await _repository.clearIdentity();
         identity = null;
+      }
+      if (_canQueryNativeChannels) {
+        try {
+          await _nativeBridge.clearWidgetData();
+        } catch (_) {}
       }
       await _checkCompatibility(activeServerUrl);
       if (phase != AppBootPhase.upgradeRequired) {
@@ -644,6 +652,9 @@ class DeepSkyController extends ChangeNotifier {
   }
 
   Future<void> _syncWidgetProjection({bool force = false}) async {
+    if (_isUnpairing) {
+      return;
+    }
     if (identity == null ||
         !identity!.hasCoupleRoot ||
         !identity!.pairingCompleted ||
@@ -657,6 +668,23 @@ class DeepSkyController extends ChangeNotifier {
       return;
     }
 
+    // R5b-06: Only persist widget projections when at least one widget or the
+    // opt-in lock-screen wallpaper is active on this device.
+    final bool hasActiveWidgetSurface =
+        widgetCapabilities.activeWidgetCount > 0 ||
+        widgetCapabilities.lockScreenWallpaperEnabled ||
+        localSceneViewState.lockScreenWallpaperEnabled;
+    if (!hasActiveWidgetSurface) {
+      if (_lastSyncedWidgetSignature != '__inactive__') {
+        _lastSyncedWidgetSignature = '__inactive__';
+      }
+      return;
+    }
+
+    final bool wallpaperOnly =
+        widgetCapabilities.activeWidgetCount == 0 &&
+        (widgetCapabilities.lockScreenWallpaperEnabled ||
+            localSceneViewState.lockScreenWallpaperEnabled);
     final SharedCountdown? active = sceneState.homeCountdown;
     final WidgetProjection projection = WidgetProjectionMapper.build(
       paired: true,
@@ -664,28 +692,58 @@ class DeepSkyController extends ChangeNotifier {
       languageCode: languageCode,
       isNight: isNight,
       skyPeriod: sceneState.skyPeriod,
-      discreetHomeWidgets: localSceneViewState.discreetHomeWidgets,
+      discreetHomeWidgets: wallpaperOnly
+          ? true
+          : localSceneViewState.discreetHomeWidgets,
       showFullDetailsOnLockScreen:
           localSceneViewState.showFullDetailsOnLockScreen,
       nowUtc: _clockUtc(),
     );
 
+    // R5b-12: Compare projection signature + cover blob presence BEFORE
+    // decoding or downscaling the cover photo.
+    final String? activeCoverBlobId =
+        (active != null &&
+            active.coverBlob != null &&
+            !projection.isDiscreetOnly &&
+            projection.countdown?.hasCoverThumbnail == true)
+        ? active.coverBlob!.blobId
+        : null;
+    final String preSig =
+        '${projection.signature()}|coverBlob:${activeCoverBlobId ?? "none"}';
+    if (!force && preSig == _lastSyncedWidgetSignature) {
+      return;
+    }
+
     Uint8List? thumbBytes;
-    if (active != null &&
-        active.coverBlob != null &&
-        !projection.isDiscreetOnly &&
-        projection.countdown?.hasCoverThumbnail == true) {
-      final Uint8List? cached =
-          _countdownCoverBytesCache[active.coverBlob!.blobId];
-      if (cached != null) {
-        thumbBytes = WidgetProjectionMapper.downscaleCoverThumbnail(cached);
-      } else if (_inFlightWidgetCoverBlobId != active.coverBlob!.blobId) {
-        unawaited(_preloadCoverAndResyncWidget(active.coverBlob!));
+    if (activeCoverBlobId != null) {
+      final Uint8List? cachedThumb =
+          _countdownCoverThumbCache[activeCoverBlobId];
+      if (cachedThumb != null) {
+        thumbBytes = cachedThumb;
+      } else {
+        final Uint8List? cachedRaw =
+            _countdownCoverBytesCache[activeCoverBlobId];
+        if (cachedRaw != null) {
+          thumbBytes = await compute(
+            WidgetProjectionMapper.downscaleCoverThumbnail,
+            cachedRaw,
+          );
+          if (thumbBytes != null && thumbBytes.isNotEmpty) {
+            _countdownCoverThumbCache[activeCoverBlobId] = thumbBytes;
+          }
+        } else if (_inFlightWidgetCoverBlobId != activeCoverBlobId) {
+          unawaited(_preloadCoverAndResyncWidget(active!.coverBlob!));
+        }
       }
     }
 
+    if (_isUnpairing) {
+      return;
+    }
+
     final String sig =
-        '${projection.signature()}|thumb:${thumbBytes != null && thumbBytes.isNotEmpty}';
+        '$preSig|thumb:${thumbBytes != null && thumbBytes.isNotEmpty}';
     if (!force && sig == _lastSyncedWidgetSignature) {
       return;
     }
@@ -704,11 +762,23 @@ class DeepSkyController extends ChangeNotifier {
       return;
     }
     try {
+      final WidgetCapabilities previous = widgetCapabilities;
       widgetCapabilities = await _nativeBridge.getWidgetCapabilities();
       if (widgetCapabilities.hasLockScreenBasePhoto &&
           lockScreenBasePhotoPreview == null) {
         lockScreenBasePhotoPreview = await _nativeBridge
             .loadLockScreenBasePhotoPreview();
+      }
+      final bool wasActive =
+          previous.activeWidgetCount > 0 ||
+          previous.lockScreenWallpaperEnabled ||
+          localSceneViewState.lockScreenWallpaperEnabled;
+      final bool isActive =
+          widgetCapabilities.activeWidgetCount > 0 ||
+          widgetCapabilities.lockScreenWallpaperEnabled ||
+          localSceneViewState.lockScreenWallpaperEnabled;
+      if (!wasActive && isActive) {
+        unawaited(_syncWidgetProjection());
       }
       notifyListeners();
     } catch (_) {
@@ -771,7 +841,7 @@ class DeepSkyController extends ChangeNotifier {
       await _localSceneStore.save(localSceneViewState);
       if (enabled) {
         await _syncWidgetProjection(force: true);
-        await _nativeBridge.applyLockScreenWallpaper(
+        final bool applied = await _nativeBridge.applyLockScreenWallpaper(
           enabled: true,
           backdropMode: mode,
           verticalOffsetPercent:
@@ -781,9 +851,31 @@ class DeepSkyController extends ChangeNotifier {
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
         );
+        if (!applied) {
+          localSceneViewState = localSceneViewState.copyWith(
+            lockScreenWallpaperEnabled: false,
+          );
+          await _localSceneStore.save(localSceneViewState);
+          widgetFeedback = s.settingsLockWallpaperApplyError;
+          widgetFeedbackIsError = true;
+          await refreshWidgetCapabilities();
+          return;
+        }
         widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
       } else {
-        await _nativeBridge.clearLockScreenWallpaper(deleteBasePhoto: false);
+        final bool cleared = await _nativeBridge.clearLockScreenWallpaper(
+          deleteBasePhoto: false,
+        );
+        if (!cleared) {
+          localSceneViewState = localSceneViewState.copyWith(
+            lockScreenWallpaperEnabled: true,
+          );
+          await _localSceneStore.save(localSceneViewState);
+          widgetFeedback = s.settingsLockWallpaperClearError;
+          widgetFeedbackIsError = true;
+          await refreshWidgetCapabilities();
+          return;
+        }
         await _syncWidgetProjection(force: true);
         widgetFeedback = s.settingsLockWallpaperClearedFeedback;
       }
@@ -815,7 +907,7 @@ class DeepSkyController extends ChangeNotifier {
       widgetBusy = true;
       notifyListeners();
       try {
-        await _nativeBridge.applyLockScreenWallpaper(
+        final bool applied = await _nativeBridge.applyLockScreenWallpaper(
           enabled: true,
           backdropMode: mode,
           verticalOffsetPercent:
@@ -825,7 +917,13 @@ class DeepSkyController extends ChangeNotifier {
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
         );
-        widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
+        if (applied) {
+          widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
+          widgetFeedbackIsError = false;
+        } else {
+          widgetFeedback = s.settingsLockWallpaperApplyError;
+          widgetFeedbackIsError = true;
+        }
         await refreshWidgetCapabilities();
       } finally {
         widgetBusy = false;
@@ -897,7 +995,7 @@ class DeepSkyController extends ChangeNotifier {
       widgetBusy = true;
       notifyListeners();
       try {
-        await _nativeBridge.applyLockScreenWallpaper(
+        final bool applied = await _nativeBridge.applyLockScreenWallpaper(
           enabled: true,
           backdropMode: localSceneViewState.lockScreenBackdropMode,
           verticalOffsetPercent:
@@ -907,6 +1005,12 @@ class DeepSkyController extends ChangeNotifier {
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
         );
+        if (!applied) {
+          widgetFeedback = s.settingsLockWallpaperApplyError;
+          widgetFeedbackIsError = true;
+          await refreshWidgetCapabilities();
+          return false;
+        }
         widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
         widgetFeedbackIsError = false;
         await refreshWidgetCapabilities();
@@ -968,13 +1072,19 @@ class DeepSkyController extends ChangeNotifier {
     notifyListeners();
     final DeepSkyStrings s = DeepSkyStrings(languageCode);
     try {
+      final bool cleared = await _nativeBridge.clearLockScreenWallpaper(
+        deleteBasePhoto: deleteBasePhoto,
+      );
+      if (!cleared) {
+        widgetFeedback = s.settingsLockWallpaperClearError;
+        widgetFeedbackIsError = true;
+        await refreshWidgetCapabilities();
+        return;
+      }
       localSceneViewState = localSceneViewState.copyWith(
         lockScreenWallpaperEnabled: false,
       );
       await _localSceneStore.save(localSceneViewState);
-      await _nativeBridge.clearLockScreenWallpaper(
-        deleteBasePhoto: deleteBasePhoto,
-      );
       if (deleteBasePhoto) {
         lockScreenBasePhotoPreview = null;
       }
@@ -996,6 +1106,7 @@ class DeepSkyController extends ChangeNotifier {
         }
         unawaited(_clearBlobCacheDirectory());
         _countdownCoverBytesCache.clear();
+        _countdownCoverThumbCache.clear();
       }
       return;
     }
@@ -2460,6 +2571,7 @@ class DeepSkyController extends ChangeNotifier {
           await _getBlobService(current.serverUrl)
               .deleteBlob(identity: current, blobId: uploadedBlob.blobId);
           _countdownCoverBytesCache.remove(uploadedBlob.blobId);
+          _countdownCoverThumbCache.remove(uploadedBlob.blobId);
         } catch (_) {
           // Best-effort cleanup of orphaned blob if event send fails (R35-12).
         }
@@ -2472,6 +2584,7 @@ class DeepSkyController extends ChangeNotifier {
         await _getBlobService(current.serverUrl)
             .deleteBlob(identity: current, blobId: blobIdToDeleteAfterUpsert);
         _countdownCoverBytesCache.remove(blobIdToDeleteAfterUpsert);
+        _countdownCoverThumbCache.remove(blobIdToDeleteAfterUpsert);
       } catch (_) {
         // Best-effort cleanup of replaced cover photo.
       }
@@ -2538,6 +2651,7 @@ class DeepSkyController extends ChangeNotifier {
         await _getBlobService(current.serverUrl)
             .deleteBlob(identity: current, blobId: countdown.coverBlob!.blobId);
         _countdownCoverBytesCache.remove(countdown.coverBlob!.blobId);
+        _countdownCoverThumbCache.remove(countdown.coverBlob!.blobId);
       } catch (_) {
         // Best-effort blob deletion.
       }
@@ -2581,59 +2695,93 @@ class DeepSkyController extends ChangeNotifier {
   Future<void> unlinkCurrentDevice() => _runGuarded(() async {
     final LocalDeviceIdentity? current = identity;
     final bool skipRemote = isDeviceRevoked || isOffline;
-    if (current != null && !skipRemote) {
-      try {
-        await PushApiClient(apiClient: _createApiClient(current.serverUrl))
-            .unregisterToken(identity: current);
-      } catch (_) {}
+    _isUnpairing = true;
+    try {
+      if (current != null && !skipRemote) {
+        try {
+          await PushApiClient(apiClient: _createApiClient(current.serverUrl))
+              .unregisterToken(identity: current);
+        } catch (_) {}
+      }
+      await _repository.unlinkCurrentDevice(localOnly: skipRemote);
+      await _wipeLocalWidgetAndPushState();
+      _resetToUnpairedState();
+      await _clearWidgetDataBestEffort();
+      statusNotice = DeepSkyStrings(languageCode).localResetDoneNotice;
+    } catch (_) {
+      _lastSyncedWidgetSignature = null;
+      rethrow;
+    } finally {
+      _isUnpairing = false;
     }
-    try {
-      await _nativeBridge.clearRuntimePushConfig();
-    } catch (_) {}
-    try {
-      await _nativeBridge.clearCountdownReminders();
-    } catch (_) {}
-    try {
-      await _nativeBridge.clearWidgetData();
-    } catch (_) {}
-    try {
-      await _clearBlobCacheDirectory();
-    } catch (_) {}
-    await _repository.unlinkCurrentDevice(localOnly: skipRemote);
-    _resetToUnpairedState();
-    statusNotice = DeepSkyStrings(languageCode).localResetDoneNotice;
   });
 
   /// Dissolves the entire couple unilaterally (`S-03`) and clears local storage.
   Future<void> unpairCouple() => _runGuarded(() async {
     final LocalDeviceIdentity? current = identity;
-    if (current != null) {
-      try {
-        await PushApiClient(apiClient: _createApiClient(current.serverUrl))
-            .unregisterToken(identity: current);
-      } catch (_) {}
+    _isUnpairing = true;
+    try {
+      // R5b-09: Only wipe widgets/wallpaper/base photo after server confirms unpair.
+      await _repository.unpairCouple();
+      if (current != null) {
+        try {
+          await PushApiClient(apiClient: _createApiClient(current.serverUrl))
+              .unregisterToken(identity: current);
+        } catch (_) {}
+      }
+      await _wipeLocalWidgetAndPushState();
+      _resetToUnpairedState();
+      await _clearWidgetDataBestEffort();
+    } catch (_) {
+      // Keep existing widgets/wallpaper intact on failure and allow next sync to retry.
+      _lastSyncedWidgetSignature = null;
+      rethrow;
+    } finally {
+      _isUnpairing = false;
     }
+  });
+
+  Future<void> _wipeLocalWidgetAndPushState() async {
     try {
       await _nativeBridge.clearRuntimePushConfig();
     } catch (_) {}
     try {
       await _nativeBridge.clearCountdownReminders();
     } catch (_) {}
-    try {
-      await _nativeBridge.clearWidgetData();
-    } catch (_) {}
+    await _clearWidgetDataBestEffort();
     try {
       await _clearBlobCacheDirectory();
     } catch (_) {}
-    await _repository.unpairCouple();
-    _resetToUnpairedState();
-  });
+    // R5b-08: Reset device-local widget & lock-screen privacy opt-ins on unpair.
+    localSceneViewState = localSceneViewState.copyWith(
+      discreetHomeWidgets: false,
+      showFullDetailsOnLockScreen: false,
+      lockScreenWallpaperEnabled: false,
+      lockScreenBackdropMode: LockScreenBackdropMode.sky,
+      lockScreenVerticalOffsetPercent:
+          LocalSceneViewState.defaultLockScreenOffsetPercent,
+      lockScreenHorizontalOffsetPercent:
+          LocalSceneViewState.defaultLockScreenHorizontalOffsetPercent,
+      lockScreenCardShape: LockScreenCardShape.card,
+      lockScreenScalePercent: LocalSceneViewState.defaultLockScreenScalePercent,
+    );
+    try {
+      await _localSceneStore.save(localSceneViewState);
+    } catch (_) {}
+  }
+
+  Future<void> _clearWidgetDataBestEffort() async {
+    try {
+      await _nativeBridge.clearWidgetData();
+    } catch (_) {}
+  }
 
   void _resetToUnpairedState() {
     identity = null;
     events = const <CachedEventEntry>[];
     devices = const <DeviceSummary>[];
     _countdownCoverBytesCache.clear();
+    _countdownCoverThumbCache.clear();
     _lastSyncedRemindersSignature = null;
     _lastSyncedWidgetSignature = null;
     _inFlightWidgetCoverBlobId = null;
