@@ -8,6 +8,7 @@ import 'package:deep_sky/data/blob_api_client.dart';
 import 'package:deep_sky/data/content_pack_service.dart';
 import 'package:deep_sky/data/couple_api_client.dart';
 import 'package:deep_sky/data/cover_photo_processor.dart';
+import 'package:deep_sky/data/drawing_layer_compositor.dart';
 import 'package:deep_sky/data/encrypted_blob_service.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/pairing_and_sync_repository.dart';
@@ -18,6 +19,7 @@ import 'package:deep_sky/domain/content/content_pack_models.dart';
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/domain/mood/mood_emoji_utils.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/domain/pairing/invite_link_codec.dart';
@@ -141,6 +143,8 @@ class DeepSkyController extends ChangeNotifier {
       <String, Uint8List>{};
   final Map<String, Uint8List> _countdownCoverThumbCache =
       <String, Uint8List>{};
+  final Map<String, Uint8List> _drawingTurnBytesCache = <String, Uint8List>{};
+  final Map<String, Uint8List> _drawingPreviewPngCache = <String, Uint8List>{};
   String? _lastSyncedRemindersSignature;
   String? _lastSyncedWidgetSignature;
   String? _inFlightWidgetCoverBlobId;
@@ -209,6 +213,7 @@ class DeepSkyController extends ChangeNotifier {
   int thoughtSentBannerSequence = 0;
   int thoughtSentEventSequence = 0;
   int homeNavigationRequestSequence = 0;
+  int drawingNavigationRequestSequence = 0;
 
   String get activePackVersion => sceneManifest?.packVersion ?? '1.1.0';
 
@@ -344,7 +349,11 @@ class DeepSkyController extends ChangeNotifier {
       final String? pendingRoute = await _nativeBridge
           .consumePendingNotificationRoute();
       if (pendingRoute != null) {
-        homeNavigationRequestSequence++;
+        if (pendingRoute == 'drawing') {
+          drawingNavigationRequestSequence++;
+        } else {
+          homeNavigationRequestSequence++;
+        }
       }
       unawaited(refreshWidgetCapabilities());
     }
@@ -686,9 +695,11 @@ class DeepSkyController extends ChangeNotifier {
         (widgetCapabilities.lockScreenWallpaperEnabled ||
             localSceneViewState.lockScreenWallpaperEnabled);
     final SharedCountdown? active = sceneState.homeCountdown;
+    final SharedDrawing? activeDrawing = sceneState.latestActiveDrawing;
     final WidgetProjection projection = WidgetProjectionMapper.build(
       paired: true,
       homeCountdown: active,
+      latestActiveDrawing: activeDrawing,
       languageCode: languageCode,
       isNight: isNight,
       skyPeriod: sceneState.skyPeriod,
@@ -710,8 +721,15 @@ class DeepSkyController extends ChangeNotifier {
             projection.countdown?.hasCoverThumbnail == true)
         ? active.coverBlob!.blobId
         : null;
+    final String? activeDrawingKey =
+        (activeDrawing != null &&
+            !projection.isDiscreetOnly &&
+            projection.drawing?.hasPreviewImage == true)
+        ? '${activeDrawing.drawingId}_${activeDrawing.turnCount}'
+        : null;
     final String preSig =
-        '${projection.signature()}|coverBlob:${activeCoverBlobId ?? "none"}';
+        '${projection.signature()}|coverBlob:${activeCoverBlobId ?? "none"}|'
+        'drawingPreview:${activeDrawingKey ?? "none"}';
     if (!force && preSig == _lastSyncedWidgetSignature) {
       return;
     }
@@ -743,8 +761,27 @@ class DeepSkyController extends ChangeNotifier {
       return;
     }
 
+    Uint8List? drawingPreviewBytes;
+    if (activeDrawingKey != null && activeDrawing != null) {
+      drawingPreviewBytes = _drawingPreviewPngCache[activeDrawingKey];
+      if (drawingPreviewBytes == null && identity != null) {
+        try {
+          drawingPreviewBytes =
+              await DrawingLayerCompositor.buildWidgetPreviewPng(
+                blobService: _getBlobService(identity!.serverUrl),
+                identity: identity!,
+                drawing: activeDrawing,
+              );
+          if (drawingPreviewBytes != null && drawingPreviewBytes.isNotEmpty) {
+            _drawingPreviewPngCache[activeDrawingKey] = drawingPreviewBytes;
+          }
+        } catch (_) {}
+      }
+    }
+
     final String sig =
-        '$preSig|thumb:${thumbBytes != null && thumbBytes.isNotEmpty}';
+        '$preSig|thumb:${thumbBytes != null && thumbBytes.isNotEmpty}|'
+        'draw:${drawingPreviewBytes != null && drawingPreviewBytes.isNotEmpty}';
     if (!force && sig == _lastSyncedWidgetSignature) {
       return;
     }
@@ -753,6 +790,7 @@ class DeepSkyController extends ChangeNotifier {
       await _nativeBridge.syncWidgetSnapshot(
         projection,
         coverThumbnailBytes: thumbBytes,
+        drawingPreviewBytes: drawingPreviewBytes,
       );
     }
   }
@@ -802,6 +840,23 @@ class DeepSkyController extends ChangeNotifier {
     );
     await _localSceneStore.save(localSceneViewState);
     await _syncWidgetProjection(force: true);
+    notifyListeners();
+  }
+
+  Future<void> requestPinDrawingWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
+    widgetFeedback = null;
+    widgetFeedbackIsError = false;
+    final DeepSkyStrings s = DeepSkyStrings(languageCode);
+    final bool ok = await _nativeBridge.requestPinDrawingWidget(
+      variant: variant,
+    );
+    widgetFeedback = ok
+        ? s.settingsWidgetsPinSent
+        : s.settingsWidgetsPinUnsupported;
+    widgetFeedbackIsError = false;
+    await refreshWidgetCapabilities();
     notifyListeners();
   }
 
@@ -951,6 +1006,12 @@ class DeepSkyController extends ChangeNotifier {
     int? scalePercent,
     bool? showFullDetailsOnLockScreen,
     bool? enableWallpaper,
+    bool? countdownEnabled,
+    bool? drawingEnabled,
+    LockScreenCardShape? drawingShape,
+    int? drawingScalePercent,
+    int? drawingHorizontalOffsetPercent,
+    int? drawingVerticalOffsetPercent,
   }) async {
     widgetFeedback = null;
     widgetFeedbackIsError = false;
@@ -1009,6 +1070,12 @@ class DeepSkyController extends ChangeNotifier {
               localSceneViewState.lockScreenHorizontalOffsetPercent,
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
+          countdownEnabled: countdownEnabled,
+          drawingEnabled: drawingEnabled,
+          drawingShape: drawingShape,
+          drawingScalePercent: drawingScalePercent,
+          drawingHorizontalOffsetPercent: drawingHorizontalOffsetPercent,
+          drawingVerticalOffsetPercent: drawingVerticalOffsetPercent,
         );
         if (!applied) {
           widgetFeedback = s.settingsLockWallpaperApplyError;
@@ -1405,10 +1472,15 @@ class DeepSkyController extends ChangeNotifier {
   /// Handles tapping an Android notification (`S3-AND-01`, `S3-APP-02`):
   /// requests navigating back to Home and triggers a silent sync.
   void handleNotificationTap(String route) {
-    if (route.trim().isEmpty) {
+    final String normalized = route.trim().toLowerCase();
+    if (normalized.isEmpty) {
       return;
     }
-    homeNavigationRequestSequence++;
+    if (normalized == 'drawing') {
+      drawingNavigationRequestSequence++;
+    } else {
+      homeNavigationRequestSequence++;
+    }
     notifyListeners();
     unawaited(syncOnResumeSilently(force: true));
   }
@@ -2664,6 +2736,201 @@ class DeepSkyController extends ChangeNotifier {
     await _refreshPairedState();
   });
 
+  // ---------------------------------------------------------------------------
+  // S3-6 Turn-based Drawing (`F-05`, `F-15`, `S-01`, `S-05`, `ADR-0016`)
+  // ---------------------------------------------------------------------------
+
+  /// Launches the native Android Photo Picker / desktop file picker and returns
+  /// EXIF-stripped PNG bytes (`<= 512×512`) for stamping onto a drawing turn.
+  Future<Uint8List?> pickDrawingPhotoSticker() async {
+    final Uint8List? raw = await _nativeBridge.pickDrawingPhotoSticker();
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    if (!kIsWeb && Platform.isWindows) {
+      return Isolate.run(
+        () => DrawingLayerCompositor.processPhotoStickerToExifStrippedPng(raw),
+      );
+    }
+    return raw;
+  }
+
+  /// Synchronously peeks cached plaintext PNG bytes for a drawing turn blob.
+  Uint8List? peekDrawingTurnBytes(EncryptedBlobRef? ref) {
+    if (ref == null) {
+      return null;
+    }
+    return _drawingTurnBytesCache[ref.blobId];
+  }
+
+  /// Downloads (if needed) and decrypts a drawing turn's transparent PNG layer.
+  Future<Uint8List?> loadDrawingTurnBytes(EncryptedBlobRef ref) async {
+    final Uint8List? cached = _drawingTurnBytesCache[ref.blobId];
+    if (cached != null) {
+      return cached;
+    }
+    final LocalDeviceIdentity? current = identity;
+    if (current == null) {
+      return null;
+    }
+    try {
+      final Uint8List bytes = await _getBlobService(current.serverUrl)
+          .loadDecryptedBlob(identity: current, ref: ref);
+      _drawingTurnBytesCache[ref.blobId] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Uploads a single transparent `1024×1024` RGBA PNG turn layer as an E2EE blob
+  /// and appends a `drawing_turn_add` event with `wakeupHint: 'wakeup.new_moment'`.
+  Future<String> submitDrawingTurn({
+    String? existingDrawingId,
+    required Uint8List layerPngBytes,
+    required int nextTurnIndex,
+    String? title,
+    String? note,
+  }) async {
+    late String createdDrawingId;
+    await _runGuarded(() async {
+      final LocalDeviceIdentity? current = identity;
+      if (current == null || !current.recoverySavedConfirmed) {
+        throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+      }
+      if (isOffline) {
+        throw StateError('Modalità offline attiva: sola lettura.');
+      }
+      if (isDeviceRevoked) {
+        throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+      }
+      if (layerPngBytes.isEmpty) {
+        throw _CalmUserException(
+          DeepSkyStrings(languageCode).drawingEmptyCanvasError,
+        );
+      }
+
+      final String drawingId =
+          (existingDrawingId != null && existingDrawingId.trim().isNotEmpty)
+          ? existingDrawingId.trim()
+          : _crypto.generateUuidV4();
+      createdDrawingId = drawingId;
+      final String turnId = _crypto.generateUuidV4();
+      final String? cleanTitle = SharedDrawing.clampTitle(title);
+      final String? cleanNote = DrawingTurn.clampNote(note);
+
+      final EncryptedBlobRef layerBlob = await _getBlobService(current.serverUrl)
+          .uploadEncryptedBlob(
+            identity: current,
+            plaintext: layerPngBytes,
+            mimeType: 'image/png',
+          );
+      _drawingTurnBytesCache[layerBlob.blobId] = layerPngBytes;
+      _drawingPreviewPngCache.removeWhere((String key, _) => key.startsWith(drawingId));
+
+      final DateTime nowUtc = _clockUtc();
+      try {
+        await _repository.sendEncryptedEvent(
+          eventType: 'drawing_turn_add',
+          body: <String, Object?>{
+            'drawingId': drawingId,
+            'turnId': turnId,
+            'turnIndex': nextTurnIndex < 1 ? 1 : nextTurnIndex,
+            if (cleanTitle != null && cleanTitle.isNotEmpty)
+              'title': cleanTitle,
+            if (cleanNote != null && cleanNote.isNotEmpty) 'note': cleanNote,
+            'layerBlob': layerBlob.toJson(),
+            'updatedAtUtc': nowUtc.toIso8601String(),
+          },
+          wakeupHint: 'wakeup.new_moment',
+          createdAtClient: nowUtc,
+        );
+      } catch (_) {
+        try {
+          await _getBlobService(current.serverUrl)
+              .deleteBlob(identity: current, blobId: layerBlob.blobId);
+          _drawingTurnBytesCache.remove(layerBlob.blobId);
+        } catch (_) {
+          // Best-effort cleanup of orphaned turn blob.
+        }
+        rethrow;
+      }
+
+      await _refreshPairedState();
+      try {
+        unawaited(HapticFeedback.selectionClick().catchError((_) {}));
+      } catch (_) {}
+    });
+    return createdDrawingId;
+  }
+
+  /// Archives or unarchives a collaborative drawing (`wakeupHint: 'none'`, `P-02`).
+  Future<void> setDrawingArchived(
+    SharedDrawing drawing, {
+    required bool archived,
+  }) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null || !current.recoverySavedConfirmed) {
+      throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+    }
+    if (isOffline) {
+      throw StateError('Modalità offline attiva: sola lettura.');
+    }
+    if (isDeviceRevoked) {
+      throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+    }
+    final DateTime nowUtc = _clockUtc();
+    await _repository.sendEncryptedEvent(
+      eventType: 'drawing_archive',
+      body: <String, Object?>{
+        'drawingId': drawing.drawingId,
+        'archived': archived,
+        'updatedAtUtc': nowUtc.toIso8601String(),
+      },
+      wakeupHint: 'none',
+      createdAtClient: nowUtc,
+    );
+    await _refreshPairedState();
+  });
+
+  /// Deletes a drawing via `drawing_delete` (`wakeupHint: 'none'`) and performs
+  /// best-effort deletion of all turn layer blobs to reclaim quota (`AD-07`).
+  Future<void> deleteDrawing(SharedDrawing drawing) => _runGuarded(() async {
+    final LocalDeviceIdentity? current = identity;
+    if (current == null || !current.recoverySavedConfirmed) {
+      throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+    }
+    if (isOffline) {
+      throw StateError('Modalità offline attiva: sola lettura.');
+    }
+    if (isDeviceRevoked) {
+      throw StateError(DeepSkyStrings(languageCode).revokedDeviceBanner);
+    }
+    final DateTime nowUtc = _clockUtc();
+    await _repository.sendEncryptedEvent(
+      eventType: 'drawing_delete',
+      body: <String, Object?>{
+        'drawingId': drawing.drawingId,
+        'deletedAtUtc': nowUtc.toIso8601String(),
+      },
+      wakeupHint: 'none',
+      createdAtClient: nowUtc,
+    );
+    for (final String blobId in drawing.allBlobIds) {
+      try {
+        await _getBlobService(current.serverUrl)
+            .deleteBlob(identity: current, blobId: blobId);
+        _drawingTurnBytesCache.remove(blobId);
+      } catch (_) {
+        // Best-effort blob cleanup.
+      }
+    }
+    _drawingPreviewPngCache.removeWhere(
+      (String key, _) => key.startsWith(drawing.drawingId),
+    );
+    await _refreshPairedState();
+  });
+
   Future<void> refreshSync() => _runGuarded(() async {
     await _refreshPairedState();
   });
@@ -2787,6 +3054,8 @@ class DeepSkyController extends ChangeNotifier {
     devices = const <DeviceSummary>[];
     _countdownCoverBytesCache.clear();
     _countdownCoverThumbCache.clear();
+    _drawingTurnBytesCache.clear();
+    _drawingPreviewPngCache.clear();
     _lastSyncedRemindersSignature = null;
     _lastSyncedWidgetSignature = null;
     _inFlightWidgetCoverBlobId = null;

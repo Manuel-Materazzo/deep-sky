@@ -1449,4 +1449,184 @@ class DeepSkyStrings {
 
   String get settingsLockScreenCardTitle =>
       isIt ? 'Schermata di blocco' : 'Lock screen';
+
+  // --- S3-6 Turn-based Drawing (`F-05`, `F-13`, `F-15`, `S6-D01`..`S6-D04`) ---
+
+  String get navDrawing => isIt ? 'Disegno' : 'Drawing';
+
+  String get drawingDashboardTitle =>
+      isIt ? 'I nostri disegni' : 'Our drawings';
+
+  String drawingDashboardCounts(int activeCount, int archivedCount) {
+    if (isIt) {
+      return '$activeCount in corso • $archivedCount negli archivi';
+    }
+    return '$activeCount active • $archivedCount archived';
+  }
+
+  String get drawingNewButton => isIt ? 'Nuovo' : 'New';
+
+  String get drawingYourTurnBadge => isIt ? 'Tocca a te' : 'Your turn';
+
+  String drawingWaitingBadge(String partnerName) =>
+      isIt ? 'In attesa di $partnerName' : 'Waiting for $partnerName';
+
+  String drawingTurnFraction(int current, int total) =>
+      isIt ? 'Turno $current / $total' : 'Turn $current / $total';
+
+  String drawingTurnNumber(int turnNumber) =>
+      isIt ? 'Turno $turnNumber' : 'Turn $turnNumber';
+
+  String drawingAddTurnCta(int nextTurn) => isIt
+      ? 'Aggiungi il tuo tratto (Turno $nextTurn)'
+      : 'Add your stroke (Turn $nextTurn)';
+
+  String get drawingArchiveSectionTitle =>
+      isIt ? 'I vecchi disegni' : 'Past drawings';
+
+  String get drawingArchiveSectionHint =>
+      isIt ? 'Tocca per lo slideshow' : 'Tap for slideshow';
+
+  String drawingTurnsCountPill(int count) {
+    if (isIt) {
+      return count == 1 ? '1 turno' : '$count turni';
+    }
+    return count == 1 ? '1 turn' : '$count turns';
+  }
+
+  String get drawingArchiveAction =>
+      isIt ? 'Archivia nei vecchi disegni' : 'Move to past drawings';
+
+  String get drawingUnarchiveAction =>
+      isIt ? 'Riporta tra quelli in corso' : 'Move back to active';
+
+  String get drawingDeleteAction => isIt ? 'Elimina' : 'Delete';
+
+  String get drawingDeleteConfirmTitle =>
+      isIt ? 'Eliminare questo disegno?' : 'Delete this drawing?';
+
+  String get drawingDeleteConfirmBody => isIt
+      ? 'Il disegno e tutti i suoi turni saranno rimossi per entrambi.'
+      : 'This drawing and all its turns will be removed for both of you.';
+
+  String get drawingEmptyActiveTitle =>
+      isIt ? 'Foglio bianco' : 'Blank canvas';
+
+  String drawingEmptyActiveSubtitle(String partnerName) => isIt
+      ? 'Lascia il primo tratto per $partnerName'
+      : 'Leave the first stroke for $partnerName';
+
+  String get drawingEmptyActiveCta =>
+      isIt ? 'Inizia un disegno' : 'Start a drawing';
+
+  String get drawingEmptyArchiveHint => isIt
+      ? 'I disegni archiviati appariranno qui pronti da rivedere turno per turno.'
+      : 'Archived drawings will appear here ready to replay turn by turn.';
+
+  String get drawingYouLabel => isIt ? 'Tu' : 'You';
+
+  String get drawingBoardTitle =>
+      isIt ? 'Disegno a turni' : 'Turn-based drawing';
+
+  String get drawingBoardYourTurnSubtitle =>
+      isIt ? 'Tocca a te • Senza fretta' : 'Your turn • No rush';
+
+  String get drawingBoardAddStrokeSubtitle =>
+      isIt ? 'Aggiungi un tratto • Senza fretta' : 'Add a stroke • No rush';
+
+  String drawingPartnerStartedSubtitle(String partnerName) =>
+      isIt ? '$partnerName ha iniziato lo schizzo' : '$partnerName started this sketch';
+
+  String drawingPartnerAddedTurnSubtitle(String partnerName) => isIt
+      ? '$partnerName ha aggiunto un tratto'
+      : '$partnerName added a stroke';
+
+  String get drawingTitleInputHint =>
+      isIt ? 'Titolo (facoltativo)' : 'Title (optional)';
+
+  String get drawingCanvasHint =>
+      isIt ? 'Disegna con il dito' : 'Draw with your finger';
+
+  String get drawingToolHand => isIt ? 'Mano' : 'Hand';
+  String get drawingToolBrush => isIt ? 'Pennello' : 'Brush';
+  String get drawingToolEraser => isIt ? 'Gomma' : 'Eraser';
+  String get drawingToolBucket => isIt ? 'Riempi' : 'Fill';
+  String get drawingToolText => isIt ? 'Testo' : 'Text';
+  String get drawingToolPhoto => isIt ? 'Foto' : 'Photo';
+
+  String get drawingUndoTooltip => isIt ? 'Annulla tratto' : 'Undo stroke';
+  String get drawingClearTooltip =>
+      isIt ? 'Pulisci turno corrente' : 'Clear current turn';
+
+  String get drawingTextInputHint =>
+      isIt ? 'Scrivi testo o emoji...' : 'Write text or emoji...';
+
+  String get drawingInsertTextButton => isIt ? 'Inserisci' : 'Insert';
+
+  String get drawingNoteHint => isIt
+      ? 'Aggiungi una breve nota (facoltativa)'
+      : 'Add a short note (optional)';
+
+  String drawingSendCta(String partnerName) =>
+      isIt ? 'Invia ad $partnerName' : 'Send to $partnerName';
+
+  String drawingSentToast(String partnerName) =>
+      isIt ? 'Disegno inviato ad $partnerName' : 'Drawing sent to $partnerName';
+
+  String get drawingEmptyCanvasError => isIt
+      ? 'Disegna qualcosa prima di inviare.'
+      : 'Draw something before sending.';
+
+  String get drawingOfflineNotice => isIt
+      ? 'Sei offline: puoi guardare i disegni, ma per inviare un nuovo tratto serve connessione.'
+      : 'You are offline: you can browse drawings, but sending a new turn needs a connection.';
+
+  String get drawingUnsavedTitle =>
+      isIt ? 'Uscire senza inviare?' : 'Leave without sending?';
+
+  String get drawingUnsavedBody => isIt
+      ? 'I tratti di questo turno non sono ancora stati inviati.'
+      : 'The strokes on this turn have not been sent yet.';
+
+  String get drawingStayButton => isIt ? 'Resta' : 'Stay';
+  String get drawingDiscardButton => isIt ? 'Esci' : 'Leave';
+
+  String get drawingRgbPickerTitle =>
+      isIt ? 'Colore personalizzato' : 'Custom color';
+
+  String get drawingBucketFilledToast =>
+      isIt ? 'Sfondo tinteggiato' : 'Background tinted';
+
+  String get drawingClearedToast =>
+      isIt ? 'Turno corrente pulito' : 'Current turn cleared';
+
+  String get drawingStickerAddedToast =>
+      isIt ? 'Inserito sulla lavagna' : 'Added to canvas';
+
+  String get drawingPhotoAddedToast =>
+      isIt ? 'Foto aggiunta (EXIF rimossi)' : 'Photo added (EXIF stripped)';
+
+  String get drawingPhotoInvalidError => isIt
+      ? 'Immagine non supportata.'
+      : 'Unsupported image format.';
+
+  String get settingsAddDrawingCardWidget =>
+      isIt ? 'Aggiungi widget Disegno (Card)' : 'Add Drawing widget (Card)';
+
+  String get settingsAddDrawingCardlessWidget => isIt
+      ? 'Aggiungi widget Disegno (Senza scheda)'
+      : 'Add Drawing widget (Cardless)';
+
+  String get lockEditorCountdownLayer => isIt ? 'Countdown' : 'Countdown';
+  String get lockEditorDrawingLayer => isIt ? 'Disegno' : 'Drawing';
+  String get lockEditorDiscreetPreview =>
+      isIt ? 'Anteprima discreta' : 'Discreet preview';
+  String get lockEditorShowCountdown =>
+      isIt ? 'Mostra Countdown' : 'Show Countdown';
+  String get lockEditorShowDrawing =>
+      isIt ? 'Mostra Disegno' : 'Show Drawing';
+  String get lockEditorDrawingDiscreetTitle =>
+      isIt ? 'Lavagna condivisa' : 'Shared canvas';
+  String get lockEditorDrawingDiscreetTurn =>
+      isIt ? 'Nuovo tratto' : 'New sketch';
 }

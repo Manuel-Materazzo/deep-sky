@@ -1,5 +1,6 @@
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/domain/mood/mood_emoji_utils.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/scene/couple_room_snapshot.dart';
@@ -24,6 +25,9 @@ class SceneStateSnapshot {
     this.homeCountdownCelebratory = false,
     this.upcomingCountdowns = const <SharedCountdown>[],
     this.pastCountdowns = const <SharedCountdown>[],
+    this.drawings = const <SharedDrawing>[],
+    this.activeDrawings = const <SharedDrawing>[],
+    this.archivedDrawings = const <SharedDrawing>[],
   });
 
   final Map<String, String> slotStates;
@@ -39,6 +43,13 @@ class SceneStateSnapshot {
   final bool homeCountdownCelebratory;
   final List<SharedCountdown> upcomingCountdowns;
   final List<SharedCountdown> pastCountdowns;
+  final List<SharedDrawing> drawings;
+  final List<SharedDrawing> activeDrawings;
+  final List<SharedDrawing> archivedDrawings;
+
+  /// Most recently updated active drawing displayed on widgets (`ADR-0016`).
+  SharedDrawing? get latestActiveDrawing =>
+      activeDrawings.isNotEmpty ? activeDrawings.first : null;
 
   /// Active mood used for the calm couch ambient accent (`S4-D02`):
   /// prefers the partner's mood today, falling back to own mood today.
@@ -131,6 +142,13 @@ class SceneStateMapper {
         <String, Set<String>>{};
     final Map<String, Set<String>> replacedBlobIdsByCountdown =
         <String, Set<String>>{};
+    final Map<String, Map<String, DrawingTurn>> drawingTurnsById =
+        <String, Map<String, DrawingTurn>>{};
+    final Map<String, String> drawingTitleById = <String, String>{};
+    final Map<String, ({bool archived, DateTime updatedAt, int seq})>
+    drawingArchiveState =
+        <String, ({bool archived, DateTime updatedAt, int seq})>{};
+    final Set<String> deletedDrawingIds = <String>{};
 
     for (final CachedEventEntry entry in events) {
       if (entry.seq != null && entry.seq! > maxSeq) {
@@ -254,6 +272,63 @@ class SceneStateMapper {
         final String countdownId = rawId.trim();
         deletedCountdownIds.add(countdownId);
         countdownLog[countdownId] = (entry: entry, countdown: null);
+      } else if (entry.payload.eventType == 'drawing_turn_add') {
+        final ({String drawingId, String? title, DrawingTurn turn})? parsed =
+            _parseDrawingTurnAdd(
+              entry: entry,
+              localDeviceId: localDeviceId,
+              localMemberSlot: localMemberSlot,
+              deviceSlots: deviceSlots,
+            );
+        if (parsed == null || deletedDrawingIds.contains(parsed.drawingId)) {
+          continue;
+        }
+        drawingTurnsById.putIfAbsent(
+          parsed.drawingId,
+          () => <String, DrawingTurn>{},
+        )[parsed.turn.turnId] = parsed.turn;
+        final String? cleanTitle = parsed.title;
+        if (cleanTitle != null && cleanTitle.isNotEmpty) {
+          drawingTitleById[parsed.drawingId] = cleanTitle;
+        }
+      } else if (entry.payload.eventType == 'drawing_archive') {
+        final Map<String, Object?> body = entry.payload.body;
+        final Object? rawId = body['drawingId'];
+        final Object? rawArchived = body['archived'];
+        if (rawId is! String || rawId.trim().isEmpty || rawArchived is! bool) {
+          continue;
+        }
+        final String drawingId = rawId.trim();
+        if (deletedDrawingIds.contains(drawingId)) {
+          continue;
+        }
+        final DateTime updatedAt =
+            (body['updatedAtUtc'] is String
+                ? DateTime.tryParse(body['updatedAtUtc']! as String)?.toUtc()
+                : null) ??
+            entry.payload.createdAtClient.toUtc();
+        final int seq = entry.seq ?? 0;
+        final existing = drawingArchiveState[drawingId];
+        if (existing == null ||
+            updatedAt.isAfter(existing.updatedAt) ||
+            (updatedAt.isAtSameMomentAs(existing.updatedAt) &&
+                seq >= existing.seq)) {
+          drawingArchiveState[drawingId] = (
+            archived: rawArchived,
+            updatedAt: updatedAt,
+            seq: seq,
+          );
+        }
+      } else if (entry.payload.eventType == 'drawing_delete') {
+        final Object? rawId = entry.payload.body['drawingId'];
+        if (rawId is! String || rawId.trim().isEmpty) {
+          continue;
+        }
+        final String drawingId = rawId.trim();
+        deletedDrawingIds.add(drawingId);
+        drawingTurnsById.remove(drawingId);
+        drawingArchiveState.remove(drawingId);
+        drawingTitleById.remove(drawingId);
       }
     }
 
@@ -333,6 +408,53 @@ class SceneStateMapper {
       ...upcoming,
     ];
 
+    final List<SharedDrawing> allDrawings = <SharedDrawing>[];
+    for (final MapEntry<String, Map<String, DrawingTurn>> entry
+        in drawingTurnsById.entries) {
+      final String drawingId = entry.key;
+      if (deletedDrawingIds.contains(drawingId) || entry.value.isEmpty) {
+        continue;
+      }
+      final List<DrawingTurn> orderedTurns = entry.value.values.toList()
+        ..sort((DrawingTurn a, DrawingTurn b) {
+          final int cmpTime = a.createdAtUtc.compareTo(b.createdAtUtc);
+          if (cmpTime != 0) return cmpTime;
+          final int cmpSeq = (a.seq ?? 0).compareTo(b.seq ?? 0);
+          if (cmpSeq != 0) return cmpSeq;
+          return a.turnId.compareTo(b.turnId);
+        });
+      final List<DrawingTurn> indexedTurns = <DrawingTurn>[
+        for (int i = 0; i < orderedTurns.length; i++)
+          orderedTurns[i].copyWith(turnIndex: i + 1),
+      ];
+      final archiveMeta = drawingArchiveState[drawingId];
+      DateTime updatedAt = indexedTurns.last.createdAtUtc.toUtc();
+      if (archiveMeta != null && archiveMeta.updatedAt.isAfter(updatedAt)) {
+        updatedAt = archiveMeta.updatedAt;
+      }
+      allDrawings.add(
+        SharedDrawing(
+          drawingId: drawingId,
+          title: drawingTitleById[drawingId],
+          turns: List<DrawingTurn>.unmodifiable(indexedTurns),
+          status: (archiveMeta?.archived ?? false)
+              ? DrawingStatus.archived
+              : DrawingStatus.active,
+          updatedAtUtc: updatedAt,
+        ),
+      );
+    }
+    allDrawings.sort((SharedDrawing a, SharedDrawing b) {
+      final int cmp = b.updatedAtUtc.compareTo(a.updatedAtUtc);
+      return cmp != 0 ? cmp : a.drawingId.compareTo(b.drawingId);
+    });
+    final List<SharedDrawing> activeDrawings = allDrawings
+        .where((SharedDrawing d) => !d.isArchived)
+        .toList(growable: false);
+    final List<SharedDrawing> archivedDrawings = allDrawings
+        .where((SharedDrawing d) => d.isArchived)
+        .toList(growable: false);
+
     final Object? rawNote = latestThought?.payload.body['note'];
     final CoupleRoomSnapshot sharedSnapshot = CoupleRoomSnapshot(
       coupleId: coupleId,
@@ -349,6 +471,7 @@ class SceneStateMapper {
             ),
       todayMoods: Map<String, SharedMoodArtifact>.unmodifiable(todayMoods),
       countdowns: List<SharedCountdown>.unmodifiable(allCountdowns),
+      drawings: List<SharedDrawing>.unmodifiable(allDrawings),
     );
 
     final bool isDecember = resolvedNowLocal.month == DateTime.december;
@@ -384,6 +507,59 @@ class SceneStateMapper {
         activeUpcomingForList,
       ),
       pastCountdowns: List<SharedCountdown>.unmodifiable(past),
+      drawings: List<SharedDrawing>.unmodifiable(allDrawings),
+      activeDrawings: List<SharedDrawing>.unmodifiable(activeDrawings),
+      archivedDrawings: List<SharedDrawing>.unmodifiable(archivedDrawings),
+    );
+  }
+
+  static ({String drawingId, String? title, DrawingTurn turn})?
+  _parseDrawingTurnAdd({
+    required CachedEventEntry entry,
+    required String localDeviceId,
+    required String? localMemberSlot,
+    required Map<String, String> deviceSlots,
+  }) {
+    final Map<String, Object?> body = entry.payload.body;
+    final Object? rawDrawingId = body['drawingId'];
+    final Object? rawTurnId = body['turnId'];
+    final Object? rawBlob = body['layerBlob'];
+    if (rawDrawingId is! String ||
+        rawDrawingId.trim().isEmpty ||
+        rawTurnId is! String ||
+        rawTurnId.trim().isEmpty ||
+        rawBlob is! Map) {
+      return null;
+    }
+    EncryptedBlobRef layerBlob;
+    try {
+      layerBlob = EncryptedBlobRef.fromJson(Map<String, Object?>.from(rawBlob));
+    } catch (_) {
+      return null;
+    }
+    final bool isMine = isEntryAuthoredByLocalUser(
+      entry: entry,
+      localDeviceId: localDeviceId,
+      localMemberSlot: localMemberSlot,
+      deviceSlots: deviceSlots,
+    );
+    final int turnIndex = (body['turnIndex'] as num?)?.toInt() ?? 1;
+    final String? title = SharedDrawing.clampTitle(body['title'] as String?);
+    final String? note = DrawingTurn.clampNote(body['note'] as String?);
+    return (
+      drawingId: rawDrawingId.trim(),
+      title: title,
+      turn: DrawingTurn(
+        turnId: rawTurnId.trim(),
+        turnIndex: turnIndex < 1 ? 1 : turnIndex,
+        layerBlob: layerBlob,
+        createdAtUtc: entry.payload.createdAtClient.toUtc(),
+        authorDeviceId: entry.payload.authorDeviceId,
+        authorMemberSlot: entry.payload.authorMemberSlot,
+        note: note,
+        seq: entry.seq,
+        isFromLocalUser: isMine,
+      ),
     );
   }
 

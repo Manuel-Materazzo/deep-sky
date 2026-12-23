@@ -9,6 +9,7 @@ import 'package:deep_sky/domain/crypto/e2ee_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
+import 'package:deep_sky/presentation/screens/drawing_dashboard_page.dart';
 import 'package:deep_sky/presentation/screens/settings_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/presentation/widgets/countdown_editor_sheet.dart';
@@ -48,6 +49,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   Timer? _thoughtSentBannerTimer;
   int _handledThoughtSentSequence = 0;
   int _handledHomeNavSequence = 0;
+  int _handledDrawingNavSequence = 0;
   int _navIndex = 0;
   bool _panCentered = false;
   String? _enrollmentTargetSlot;
@@ -56,6 +58,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
   void initState() {
     super.initState();
     _handledHomeNavSequence = widget.controller.homeNavigationRequestSequence;
+    _handledDrawingNavSequence =
+        widget.controller.drawingNavigationRequestSequence;
     widget.controller.addListener(_syncControllerEvents);
     _syncControllerEvents();
     if (widget.controller.enableSkyRefreshTimer) {
@@ -85,6 +89,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
       widget.controller.addListener(_syncControllerEvents);
       _handledThoughtSentSequence = 0;
       _handledHomeNavSequence = widget.controller.homeNavigationRequestSequence;
+      _handledDrawingNavSequence =
+          widget.controller.drawingNavigationRequestSequence;
       _syncControllerEvents();
     }
   }
@@ -109,6 +115,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
         Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
         if (_navIndex != 0) {
           setState(() => _navIndex = 0);
+        }
+      });
+    }
+    if (c.drawingNavigationRequestSequence != _handledDrawingNavSequence) {
+      _handledDrawingNavSequence = c.drawingNavigationRequestSequence;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+        if (_navIndex != 1) {
+          setState(() => _navIndex = 1);
         }
       });
     }
@@ -234,7 +252,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 ),
               ),
               child: Icon(
-                isHomeTab ? Icons.home_rounded : Icons.favorite_rounded,
+                _navIndex == 0
+                    ? Icons.home_rounded
+                    : _navIndex == 1
+                    ? Icons.brush_rounded
+                    : Icons.favorite_rounded,
                 size: 18,
                 color: tokens.blushPetal,
               ),
@@ -242,7 +264,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
             const SizedBox(width: 10),
             Flexible(
               child: Text(
-                isHomeTab ? s.homeTab : s.usTab,
+                _navIndex == 0
+                    ? s.homeTab
+                    : _navIndex == 1
+                    ? s.navDrawing
+                    : s.usTab,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
@@ -272,6 +298,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
               index: _navIndex,
               children: <Widget>[
                 _buildHomeTab(context, c, s, tokens),
+                DrawingDashboardPage(
+                  controller: c,
+                  partnerLabel: c.partnerDisplayLabel ?? s.partnerFallbackName,
+                ),
                 _buildUsTab(context, c, s, tokens),
               ],
             ),
@@ -287,6 +317,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
             icon: const Icon(Icons.cottage_outlined),
             selectedIcon: const Icon(Icons.cottage),
             label: s.homeTab,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.brush_outlined),
+            selectedIcon: const Icon(Icons.brush_rounded),
+            label: s.navDrawing,
           ),
           NavigationDestination(
             icon: const Icon(Icons.favorite_outline),

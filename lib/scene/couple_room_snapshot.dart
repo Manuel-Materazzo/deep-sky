@@ -1,4 +1,5 @@
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/domain/mood/mood_preset.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,6 +146,7 @@ class CoupleRoomSnapshot {
     this.latestThought,
     this.todayMoods = const <String, SharedMoodArtifact>{},
     this.countdowns = const <SharedCountdown>[],
+    this.drawings = const <SharedDrawing>[],
   });
 
   static const int currentSchemaVersion = 1;
@@ -155,6 +157,7 @@ class CoupleRoomSnapshot {
   final SharedThoughtArtifact? latestThought;
   final Map<String, SharedMoodArtifact> todayMoods;
   final List<SharedCountdown> countdowns;
+  final List<SharedDrawing> drawings;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'schemaVersion': schemaVersion,
@@ -170,6 +173,10 @@ class CoupleRoomSnapshot {
     if (countdowns.isNotEmpty)
       'countdowns': countdowns
           .map((SharedCountdown c) => c.toJson())
+          .toList(growable: false),
+    if (drawings.isNotEmpty)
+      'drawings': drawings
+          .map((SharedDrawing d) => d.toJson())
           .toList(growable: false),
   };
 
@@ -212,6 +219,24 @@ class CoupleRoomSnapshot {
         }
       }
     }
+    final Object? rawDrawings = json['drawings'];
+    final List<SharedDrawing> parsedDrawings = <SharedDrawing>[];
+    if (rawDrawings is List) {
+      for (final Object? item in rawDrawings) {
+        if (item is Map) {
+          try {
+            final SharedDrawing drawing = SharedDrawing.fromJson(
+              Map<String, Object?>.from(item),
+            );
+            if (drawing.drawingId.isNotEmpty && drawing.turns.isNotEmpty) {
+              parsedDrawings.add(drawing);
+            }
+          } catch (_) {
+            // Skip malformed drawing entries defensively (`PD-19`).
+          }
+        }
+      }
+    }
     return CoupleRoomSnapshot(
       schemaVersion: json['schemaVersion'] as int? ?? currentSchemaVersion,
       coupleId: json['coupleId'] as String? ?? '',
@@ -223,6 +248,7 @@ class CoupleRoomSnapshot {
           : null,
       todayMoods: Map<String, SharedMoodArtifact>.unmodifiable(parsedMoods),
       countdowns: List<SharedCountdown>.unmodifiable(parsedCountdowns),
+      drawings: List<SharedDrawing>.unmodifiable(parsedDrawings),
     );
   }
 }
