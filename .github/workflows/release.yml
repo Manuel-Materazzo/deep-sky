@@ -47,6 +47,11 @@ jobs:
           java-version: "25"
           cache: maven
 
+      - name: Configure Maven Central mirror (avoid CI 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cp .github/maven-settings.xml ~/.m2/settings.xml
+
       - name: Verify server build and tests before pushing image (AU-25)
         working-directory: server
         run: ./mvnw -B verify
@@ -89,6 +94,8 @@ jobs:
             org.opencontainers.image.version=${{ inputs.version_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          secret-files: |
+            maven_settings=.github/maven-settings.xml
 
   build-unsigned-release:
     name: Build Unsigned Android APK
