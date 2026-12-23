@@ -296,7 +296,10 @@ class PlatformBridgePlugin(
                     mainHandler.post { result.success(null) }
                 }
             }
-            "requestPinCountdownWidget" -> result.success(widgetCoordinator.requestPinCountdownWidget())
+            "requestPinCountdownWidget" -> {
+                val variant = call.argument<String>("variant") ?: HomeWidgetCoordinator.WIDGET_VARIANT_CARD
+                result.success(widgetCoordinator.requestPinCountdownWidget(variant))
+            }
             "getWidgetCapabilities" -> result.success(widgetCoordinator.getCapabilitiesMap())
             "pickLockScreenBasePhoto" -> handlePickLockScreenBasePhoto(result)
             "loadLockScreenBasePhotoPreview" -> handleLoadLockScreenBasePhotoPreview(result)

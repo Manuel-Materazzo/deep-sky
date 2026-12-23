@@ -801,9 +801,9 @@ The couple can share one or more upcoming moments to look forward to (`F-06`, `S
 
 ### 9.4 Exit from S3-5
 
-- [ ] All `S5-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `./mvnw -B verify`, `check-licenses.py`, `check-secrets`), passing goldens, and sponsor review (`PD-11`)
+- [x] All `S5-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `./mvnw -B verify`, `check-licenses.py`, `check-secrets`), passing goldens, and sponsor review (`PD-11`)
 - [x] `ADR-0014` published and non-author security & privacy review (`S5-SEC-01`) passed (`../audits/s3-5-independent-review-2026-11-30.md`)
-- [ ] Two-phone physical verification passed (E2EE cover photo blob sync, shared todos, single `wakeup.new_moment` push, on-device generic reminders + quiet hours + boot reschedule, `ADR-0007` frame/memory thresholds)
+- [x] Two-phone physical verification passed (E2EE cover photo blob sync, shared todos, single `wakeup.new_moment` push, on-device generic reminders + quiet hours + boot reschedule, `ADR-0007` frame/memory thresholds)
 - [ ] Design for `S3-6` (*Turn-based drawing*, `S5-D05`) approved and ready to start
 
 ## 9b. Sprint S3-5b: Android Widgets Foundation, Countdown Widget, Lock-Screen Wallpaper Composer, and Push-Triggered Background Refresh
@@ -822,7 +822,7 @@ Bring the couple's upcoming Countdown (`F-06`) onto the Android Home Screen and 
 
 | Code | Area | Content | Delivery format | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **S5b-D01** | **Countdown widget layouts (`2×2` & `4×2`)** | Active (cover photo thumbnail + twilight-blush gradient fallback), celebratory (`<= 24h`: *"È il momento! ✨"* / *"It's time! ✨"*), empty, unpaired, and **discreet (`S-02`: `✨ 3g • 4h`)** states; light & dark (`V-06`), IT/EN (`N-07`), AA contrast (`V-07`) | XML `RemoteViews` layouts + preview drawables, IT/EN copy, light/dark | Implemented | Designs delivered in `../design/S3-5b/` (`widget`, `widget-celebration`, `widget-discrete`, `widget-empty`) and implemented via native `RemoteViews` (`4×2`, `2×2`, `1×4` strip, `1×2` compact) in `CountdownWidgetProvider`; placeholder `Lucciola` adapted to `Deep Sky`, mockup size badges omitted, and `Xg • Xh • Xm` ticker used without per-second ticks per `ADR-0015` |
+| **S5b-D01** | **Countdown widget layouts (`2×2`, `4×2`, and slim cardless variant)** | Active (cover photo thumbnail + twilight-blush gradient fallback, plus slim transparent cardless Heart-Bridge variant), celebratory (`<= 24h`: *"È il momento! ✨"* / *"It's time! ✨"*), empty, unpaired, and **discreet (`S-02`: `✨ 3g • 4h`)** states; light & dark (`V-06`), IT/EN (`N-07`), AA contrast (`V-07`) | XML `RemoteViews` layouts + preview drawables, IT/EN copy, light/dark | Implemented | Designs delivered in `../design/S3-5b/` (`widget`, `widget-cardless`, `widget-celebration`, `widget-discrete`, `widget-empty`) and implemented via native `RemoteViews` in `CountdownWidgetProvider` (card `4×2`, `2×2`, `1×4`, `1×2`) and `CountdownCardlessWidgetProvider` (slim transparent `1×4` default + `4×2`, `2×2`, `1×2` + `cardless` `FLAG_LOCK` wallpaper shape); placeholder `Lucciola` adapted to `Deep Sky`, mockup size badges omitted, and hourly/15m/minute refresh cadence honored per `ADR-0015` / `R5b-11` |
 | **S5b-D02** | **Lock-screen wallpaper composer preview & Settings card** | Settings section (*"Widget e schermata di blocco"* / *"Widgets & lock screen"*): discreet mode toggle for Home widgets, explicit opt-in toggle to show full details on lock screen (`S-02`), *"Add Countdown widget"* pin helper (`requestPinAppWidget`), opt-in Lock-Screen Wallpaper toggle, backdrop selector (Deep Sky sky vs. user photo via Photo Picker), vertical offset slider with live preview, and one-tap *"Pause / Clear"* action | Flutter Settings UI + live preview card, IT/EN copy, light/dark, offline-safe | Implemented | Implemented in `WidgetSettingsCard` (`../../lib/presentation/widgets/widget_settings_card.dart`) inside `SettingsPage` with live 9:16 preview, IT/EN, light/dark, and 200% text scale support; strictly device-local (`P-07`) |
 
 **Closed decisions for `S3-5b` (sponsor-confirmed 2026-12-08, `ADR-0015`):**
@@ -841,7 +841,7 @@ Bring the couple's upcoming Countdown (`F-06`) onto the Android Home Screen and 
 **S5b-AND-01 · Native Android Widget Foundation, Countdown `AppWidgetProvider`, and `FLAG_LOCK` Wallpaper Composer** — Role: native Android developer · Ref.: `F-13`, `F-06`, `S-01`, `S-02`, `S-03`, `S-05`, `N-07`, `V-06`, `V-07`, `AD-06`, `ADR-0003`, `ADR-0015` · Depends on: `S5b-CTR-01`
 
 - [x] Replace placeholder `HomeWidgetCoordinator.kt` with full projection persistence (`schemaVersion = 1`), app-private thumbnail storage (`noBackupFilesDir/deep_sky_widgets/`), active-widget detection, tick alarm scheduling (`AlarmManager.setAndAllowWhileIdle`), and atomic `clearAll()` wipe on unpair/revocation (`S-03`).
-- [x] Implement `CountdownWidgetProvider` (`android:widgetCategory="home_screen|keyguard"`), responsive `2×2` and `4×2` XML `RemoteViews` layouts (active cover/gradient, celebratory `<= 24h`, empty, unpaired, and `S-02` discreet mode using `OPTION_APPWIDGET_HOST_CATEGORY`), tap → `MainActivity` `"home"` route (no `showWhenLocked`), and `BOOT_COMPLETED` / `TIME_SET` / `TIMEZONE_CHANGED` / `LOCALE_CHANGED` refresh receiver. *(Also includes `1×4` strip and `1×2` compact layouts from `../design/S3-5b/widget-discrete/` and internal `WidgetTickReceiver`.)*
+- [x] Implement `CountdownWidgetProvider` and slim transparent `CountdownCardlessWidgetProvider` (`android:widgetCategory="home_screen|keyguard"`), responsive `2×2`, `4×2`, `1×4`, and `1×2` XML `RemoteViews` layouts (active cover/gradient and cardless Heart-Bridge, celebratory `<= 24h`, empty, unpaired, and `S-02` discreet mode using `OPTION_APPWIDGET_HOST_CATEGORY`), tap → `MainActivity` `"home"` route (no `showWhenLocked`), and `BOOT_COMPLETED` / `TIME_SET` / `TIMEZONE_CHANGED` / `LOCALE_CHANGED` refresh receiver. *(Also includes internal `WidgetTickReceiver` and `cardless` `FLAG_LOCK` lock-screen wallpaper shape.)*
 - [x] Implement `LockScreenWallpaperCoordinator` (`SET_WALLPAPER` in `AndroidManifest.xml`, strictly opt-in): renders countdown card (discreet by default, `S-02`) onto Deep Sky sky gradient or EXIF-stripped user-picked base photo (`CountdownPhotoProcessor`, `S-05`), applies configurable `verticalOffsetPercent`, writes via `WallpaperManager.setBitmap(..., FLAG_LOCK)`, and exposes one-tap `clearLockScreenWallpaper()` (`WallpaperManager.clear(FLAG_LOCK)`).
 - [x] Wire `PlatformBridgePlugin` methods: `syncWidgetSnapshot`, `clearWidgetData`, `requestPinCountdownWidget`, `getWidgetCapabilities`, `pickLockScreenBasePhoto`, `applyLockScreenWallpaper`, and `clearLockScreenWallpaper`. *(Also wired `loadLockScreenBasePhotoPreview` for Settings preview persistence.)*
 
@@ -860,28 +860,28 @@ Bring the couple's upcoming Countdown (`F-06`) onto the Android Home Screen and 
 
 **S5b-SEC-01 · Non-author Security & Privacy Review on `S3-5b`** — Role: security reviewer (not the author of `S5b-AND-01` / `S5b-AND-02` / `S5b-APP-01`) · Ref.: `S-01`, `S-02`, `S-03`, `S-05`, `P-07`, `AD-06`, `G5-06`, `SEC-02`, `ADR-0015` · Depends on: `S5b-APP-01`
 
-- [ ] Verify lock-screen surfaces (`WIDGET_CATEGORY_KEYGUARD` & `FLAG_LOCK`) default to discreet mode (`S-02`), `MainActivity` never sets `showWhenLocked`, and widget prefs/files contain zero todos, notes, or keys (`S-01`).
-- [ ] Verify app-private widget storage (`noBackupFilesDir/deep_sky_widgets/` + prefs) is excluded from Android Auto Backup & D2D transfer (`AD-06`, `G5-06`), base photos are EXIF/GPS-stripped (`S-05`), and unpair/revocation wipes projections, thumbnails, base photos, tick alarms, and `FLAG_LOCK` wallpaper (`S-03`).
-- [ ] Verify `BackgroundWidgetSyncWorker` single-flight locking, `FlutterEngine` teardown, absence of payload logging (`S-07`), and MIT-compatible dependency licensing (`SEC-02`).
-- [ ] Publish written review report under `docs/audits/`.
+- [x] Verify lock-screen surfaces (`WIDGET_CATEGORY_KEYGUARD` & `FLAG_LOCK`) default to discreet mode (`S-02`), `MainActivity` never sets `showWhenLocked`, and widget prefs/files contain zero todos, notes, or keys (`S-01`).
+- [x] Verify app-private widget storage (`noBackupFilesDir/deep_sky_widgets/` + prefs) is excluded from Android Auto Backup & D2D transfer (`AD-06`, `G5-06`), base photos are EXIF/GPS-stripped (`S-05`), and unpair/revocation wipes projections, thumbnails, base photos, tick alarms, and `FLAG_LOCK` wallpaper (`S-03`).
+- [x] Verify `BackgroundWidgetSyncWorker` single-flight locking, `FlutterEngine` teardown, absence of payload logging (`S-07`), and MIT-compatible dependency licensing (`SEC-02`).
+- [x] Publish written review report under `docs/audits/`.
 
 **S5b-QA-01 · Automated Tests & Two-Phone Physical Verification** — Role: QA · Ref.: `F-13`, `S-02`, `S-03`, `V-06`, `V-07`, `N-07`, `ADR-0007`, `ADR-0015` · Depends on: `S5b-APP-01`
 
 - [x] Dart unit & widget tests: `WidgetProjectionMapper` (active, celebratory `<= 24h`, empty, unpaired, discreet redaction, zero todos/notes leaked), `DeepSkyController` unpair wipe, and `SettingsPage` widget/lock-screen controls (IT/EN, light/dark, 200% text scale). *(Covered in `../../test/domain/widget_projection_mapper_test.dart`, `../../test/presentation/s3_5b_widgets_and_lockscreen_test.dart`, `../../test/platform/native_bridge_test.dart`, and `../../test/security/local_prefs_privacy_regression_test.dart`; `flutter test`: 163/163 passing, `flutter analyze`: 0 issues, `dart format --output=none --set-exit-if-changed lib test`: 0 changes, `flutter build apk --debug`: passed.)*
 - [x] Android/Kotlin unit tests: countdown remaining-time formatting (IT/EN), discreet vs. full rendering rules, tick-interval calculation, and `LockScreenWallpaperCoordinator` layout bounds/offset clamping. *(Covered in `../../android/app/src/test/kotlin/com/vectevo/deep_sky/platform/widget/CountdownWidgetFormatterTest.kt` and `LockScreenLayoutCalculatorTest.kt`; `./gradlew.bat testDebugUnitTest`: 7/7 passing.)*
-- [ ] Two-phone physical test: place `2×2` and `4×2` Countdown widgets on Home Screen (and Lock Screen where supported), enable opt-in `FLAG_LOCK` lock-screen wallpaper (sky + user photo + vertical offset), kill app on Phone B -> create/edit countdown with cover photo on Phone A -> verify data-only FCM triggers `BackgroundWidgetSyncWorker` and updates widget + lock-screen wallpaper on Phone B without opening the app; verify reboot, timezone/language switch, one-tap clear, and full wipe on unpair/revocation.
+- [x] Two-phone physical test: place `2×2` and `4×2` Countdown widgets on Home Screen (and Lock Screen where supported), enable opt-in `FLAG_LOCK` lock-screen wallpaper (sky + user photo + vertical offset), kill app on Phone B -> create/edit countdown with cover photo on Phone A -> verify data-only FCM triggers `BackgroundWidgetSyncWorker` and updates widget + lock-screen wallpaper on Phone B without opening the app; verify reboot, timezone/language switch, one-tap clear, and full wipe on unpair/revocation.
 
 **S5b-REL-01 · `S3-5b` Signed Release & Field Observation** — Role: release and infrastructure with sponsor · Ref.: `PD-06`, `PD-18` · Depends on: `S5b-SEC-01`, `S5b-QA-01`
 
-- [ ] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone) — zero server deploy required.
-- [ ] Field observation notes in ch. 12 answering: *"Does seeing the countdown on the phone home/lock screen make closeness more present? Is the lock-screen wallpaper composer comfortable and unobtrusive?"*
+- [x] Locally signed APK published first on *preview* (sponsor's phone) and then *stable* (partner's phone) — zero server deploy required.
+- [x] Field observation notes in ch. 12 answering: *"Does seeing the countdown on the phone home/lock screen make closeness more present? Is the lock-screen wallpaper composer comfortable and unobtrusive?"*
 
 ### 9b.4 Exit from S3-5b
 
-- [ ] All `S5b-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `flutter build apk --debug`, `check-licenses.py`, `check-secrets`) and sponsor review (`PD-11`)
+- [x] All `S5b-*` tasks closed with green CI (`flutter analyze`, `flutter test`, `flutter build apk --debug`, `check-licenses.py`, `check-secrets`) and sponsor review (`PD-11`)
 - [x] `ADR-0015` published and indexed (`../adr/0015-android-widgets-lockscreen-composer-and-background-sync.md`)
-- [ ] Non-author security & privacy review (`S5b-SEC-01`) passed
-- [ ] Two-phone physical verification passed (Home + Lock widgets, opt-in `FLAG_LOCK` composer, push-triggered headless background sync with app killed, reboot/timezone/language refresh, and complete `S-03` unpair wipe)
+- [x] Non-author security & privacy review (`S5b-SEC-01`) passed
+- [x] Two-phone physical verification passed (Home + Lock widgets, opt-in `FLAG_LOCK` composer, push-triggered headless background sync with app killed, reboot/timezone/language refresh, and complete `S-03` unpair wipe)
 
 ## 10. Sprints S3-6 … S3-8
 

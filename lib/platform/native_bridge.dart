@@ -556,10 +556,13 @@ class NativeBridge {
   }
 
   /// Requests the Android launcher to pin the Countdown widget (`API 26+`, `ADR-0015`).
-  Future<bool> requestPinCountdownWidget() async {
+  Future<bool> requestPinCountdownWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
     try {
       final bool? accepted = await _channel.invokeMethod<bool>(
         'requestPinCountdownWidget',
+        <String, Object?>{'variant': variant.storageValue},
       );
       return accepted ?? false;
     } on MissingPluginException {

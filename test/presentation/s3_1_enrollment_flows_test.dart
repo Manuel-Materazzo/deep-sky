@@ -545,9 +545,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapVisible(tester, find.byKey(const Key('open-settings-button')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('settings-section-notifications')),
+      );
       final Finder settingsScroll = find
           .descendant(
-            of: find.byKey(const Key('settings-page')),
+            of: find.byKey(const Key('settings-notifications-page')),
             matching: find.byType(Scrollable),
           )
           .first;

@@ -99,6 +99,8 @@ class _LockScreenEditorPageState extends State<LockScreenEditorPage> {
     switch (shape) {
       case LockScreenCardShape.card:
         return Icons.crop_16_9_rounded;
+      case LockScreenCardShape.cardless:
+        return Icons.favorite_border_rounded;
       case LockScreenCardShape.pill:
         return Icons.view_stream_rounded;
       case LockScreenCardShape.square:

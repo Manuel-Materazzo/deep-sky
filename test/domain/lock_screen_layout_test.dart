@@ -160,4 +160,29 @@ void main() {
     expect(snapped.verticalPercent, 40);
     expect(snapped.snappedCenterX, isTrue);
   });
+
+  test('cardless shape parses cleanly and is slimmer than wide card', () {
+    expect(
+      LockScreenCardShape.fromStorage('cardless'),
+      LockScreenCardShape.cardless,
+    );
+    final LockScreenCardBounds wideCard =
+        LockScreenLayoutCalculator.computeCardBounds(
+          canvasWidth: 1080,
+          canvasHeight: 2400,
+          verticalOffsetPercent: 58,
+          discreet: false,
+          shape: LockScreenCardShape.card,
+        );
+    final LockScreenCardBounds cardless =
+        LockScreenLayoutCalculator.computeCardBounds(
+          canvasWidth: 1080,
+          canvasHeight: 2400,
+          verticalOffsetPercent: 58,
+          discreet: false,
+          shape: LockScreenCardShape.cardless,
+        );
+    expect(cardless.width, closeTo(wideCard.width, 0.01));
+    expect(cardless.height, lessThan(wideCard.height));
+  });
 }

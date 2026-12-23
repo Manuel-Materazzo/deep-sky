@@ -45,6 +45,8 @@ class HomeWidgetCoordinator(private val context: Context) {
         const val ACTION_WIDGET_TICK = "com.vectevo.deep_sky.action.WIDGET_TICK"
         const val BACKDROP_SKY = "sky"
         const val BACKDROP_PHOTO = "photo"
+        const val WIDGET_VARIANT_CARD = "card"
+        const val WIDGET_VARIANT_CARDLESS = "cardless"
 
         /**
          * Process-wide lock serializing widget projection writes, cover thumbnail updates,
@@ -225,7 +227,13 @@ class HomeWidgetCoordinator(private val context: Context) {
 
     fun getActiveWidgetIds(): IntArray {
         val manager = AppWidgetManager.getInstance(appContext) ?: return IntArray(0)
-        return manager.getAppWidgetIds(ComponentName(appContext, CountdownWidgetProvider::class.java))
+        val cardIds = manager.getAppWidgetIds(
+            ComponentName(appContext, CountdownWidgetProvider::class.java),
+        )
+        val cardlessIds = manager.getAppWidgetIds(
+            ComponentName(appContext, CountdownCardlessWidgetProvider::class.java),
+        )
+        return cardIds + cardlessIds
     }
 
     fun hasActiveWidgets(): Boolean = getActiveWidgetIds().isNotEmpty()
@@ -329,6 +337,7 @@ class HomeWidgetCoordinator(private val context: Context) {
 
     fun refreshAllWidgetsAndRescheduleTick() {
         CountdownWidgetProvider.updateAllWidgets(appContext)
+        CountdownCardlessWidgetProvider.updateAllWidgets(appContext)
         scheduleNextTickIfNeeded()
     }
 
@@ -377,7 +386,7 @@ class HomeWidgetCoordinator(private val context: Context) {
         )
     }
 
-    fun requestPinCountdownWidget(): Boolean {
+    fun requestPinCountdownWidget(variant: String = WIDGET_VARIANT_CARD): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return false
         }
@@ -385,7 +394,12 @@ class HomeWidgetCoordinator(private val context: Context) {
         if (!manager.isRequestPinAppWidgetSupported) {
             return false
         }
-        val provider = ComponentName(appContext, CountdownWidgetProvider::class.java)
+        val providerClass = if (variant.trim().lowercase() == WIDGET_VARIANT_CARDLESS) {
+            CountdownCardlessWidgetProvider::class.java
+        } else {
+            CountdownWidgetProvider::class.java
+        }
+        val provider = ComponentName(appContext, providerClass)
         return runCatching {
             manager.requestPinAppWidget(provider, null, null)
         }.getOrDefault(false)
@@ -441,6 +455,7 @@ class HomeWidgetCoordinator(private val context: Context) {
                 media.deleteRecursively()
             }
             CountdownWidgetProvider.updateAllWidgets(appContext)
+            CountdownCardlessWidgetProvider.updateAllWidgets(appContext)
         }
     }
 }

@@ -757,23 +757,31 @@ void main() {
       expect(find.byKey(const Key('home-update-banner')), findsNothing);
       expect(ctrl.localSceneViewState.dismissedUpdateVersionCode, 4);
 
-      // Navigate to Settings -> toggle Quiet Hours -> verify native bridge called
+      // Navigate to Settings -> Notifications -> toggle Quiet Hours -> verify native bridge called
       await tester.tap(find.byKey(const Key('open-settings-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-page')), findsOneWidget);
 
+      final Finder notifSection = find.byKey(
+        const Key('settings-section-notifications'),
+      );
+      await tester.ensureVisible(notifSection);
+      await tester.pumpAndSettle();
+      await tester.tap(notifSection);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('settings-notifications-page')),
+        findsOneWidget,
+      );
+
       final Finder qhSwitch = find.byKey(const Key('quiet-hours-switch'));
-      final Finder settingsScroll = find
+      final Finder notifScroll = find
           .descendant(
-            of: find.byKey(const Key('settings-page')),
+            of: find.byKey(const Key('settings-notifications-page')),
             matching: find.byType(Scrollable),
           )
           .first;
-      await tester.scrollUntilVisible(
-        qhSwitch,
-        200,
-        scrollable: settingsScroll,
-      );
+      await tester.scrollUntilVisible(qhSwitch, 200, scrollable: notifScroll);
       await tester.ensureVisible(qhSwitch);
       await tester.pumpAndSettle();
       await tester.tap(qhSwitch);
@@ -781,9 +789,13 @@ void main() {
       expect(ctrl.localSceneViewState.quietHoursEnabled, isTrue);
       expect(bridge.quietHoursCalls.last.enabled, isTrue);
 
-      // Tapping an Android notification while on Settings pops back to Home!
+      // Tapping an Android notification while deep in Settings pops all the way back to Home!
       bridge.simulateNotificationTap('home');
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('settings-notifications-page')),
+        findsNothing,
+      );
       expect(find.byKey(const Key('settings-page')), findsNothing);
       expect(find.byKey(const Key('home-shell-page')), findsOneWidget);
 

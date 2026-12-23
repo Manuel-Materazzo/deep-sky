@@ -62,6 +62,7 @@ data class WidgetProjection(
     val discreetHomeWidgets: Boolean = false,
     val showFullDetailsOnLockScreen: Boolean = false,
     val updatedAtEpochMs: Long = 0L,
+    val partnerInitial: String? = null,
     val countdown: CountdownSlotProjection? = null,
 ) {
     val isDiscreetOnly: Boolean
@@ -78,6 +79,10 @@ data class WidgetProjection(
             put("discreetHomeWidgets", discreetHomeWidgets)
             put("showFullDetailsOnLockScreen", showFullDetailsOnLockScreen)
             put("updatedAtEpochMs", updatedAtEpochMs)
+            val safeInitial = sanitizePartnerInitial(partnerInitial)
+            if (paired && !discreetOnly && safeInitial != null) {
+                put("partnerInitial", safeInitial)
+            }
             val slotsObj = JSONObject()
             if (paired && countdown != null) {
                 slotsObj.put("countdown", countdown.toJson(discreetOnly))
@@ -88,6 +93,14 @@ data class WidgetProjection(
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
+
+        fun sanitizePartnerInitial(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            val cp = trimmed.codePointAt(0)
+            val ch = String(Character.toChars(cp)).trim()
+            return ch.takeIf { it.isNotEmpty() }?.uppercase()
+        }
 
         fun unpaired(languageCode: String = "it", themeMode: String = "dark"): WidgetProjection =
             WidgetProjection(
@@ -113,6 +126,11 @@ data class WidgetProjection(
             val showLockFull = map["showFullDetailsOnLockScreen"] as? Boolean ?: false
             val discreetOnly = discreetHome && !showLockFull
             val updatedAt = (map["updatedAtEpochMs"] as? Number)?.toLong() ?: 0L
+            val partnerInitial = if (paired && !discreetOnly) {
+                sanitizePartnerInitial(map["partnerInitial"] as? String)
+            } else {
+                null
+            }
 
             val slotsMap = map["slots"] as? Map<*, *>
             val cdMap = slotsMap?.get("countdown") as? Map<*, *>
@@ -148,6 +166,7 @@ data class WidgetProjection(
                 discreetHomeWidgets = discreetHome,
                 showFullDetailsOnLockScreen = showLockFull,
                 updatedAtEpochMs = updatedAt,
+                partnerInitial = partnerInitial,
                 countdown = countdown,
             )
         }
@@ -168,6 +187,11 @@ data class WidgetProjection(
                 val showLockFull = obj.optBoolean("showFullDetailsOnLockScreen", false)
                 val discreetOnly = discreetHome && !showLockFull
                 val updatedAt = obj.optLong("updatedAtEpochMs", 0L)
+                val partnerInitial = if (paired && !discreetOnly) {
+                    sanitizePartnerInitial(obj.optString("partnerInitial", ""))
+                } else {
+                    null
+                }
                 val slotsObj = obj.optJSONObject("slots")
                 val countdown = if (paired) {
                     CountdownSlotProjection.fromJson(
@@ -186,6 +210,7 @@ data class WidgetProjection(
                     discreetHomeWidgets = discreetHome,
                     showFullDetailsOnLockScreen = showLockFull,
                     updatedAtEpochMs = updatedAt,
+                    partnerInitial = partnerInitial,
                     countdown = countdown,
                 )
             }.getOrElse { unpaired() }

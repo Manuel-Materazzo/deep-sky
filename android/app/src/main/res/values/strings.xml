@@ -15,6 +15,9 @@
     <string name="countdown_reminder_event_time">The moment you\'ve been waiting for is here ✨</string>
     <string name="widget_countdown_label">Countdown</string>
     <string name="widget_countdown_description">Your next moment together</string>
+    <string name="widget_countdown_cardless_label">Countdown (Cardless)</string>
+    <string name="widget_countdown_cardless_description">Slim floating countdown with no card frame</string>
+    <string name="widget_cardless_self_label">You</string>
     <string name="widget_badge_next_reunion">Next moment</string>
     <string name="widget_badge_its_time">It\'s time! ✨</string>
     <string name="widget_today_suffix">Today</string>

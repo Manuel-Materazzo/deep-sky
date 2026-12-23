@@ -22,6 +22,7 @@ enum LockScreenBackdropMode {
 /// Visual shape of the Countdown card rendered onto the `FLAG_LOCK` wallpaper (`ADR-0015`).
 enum LockScreenCardShape {
   card,
+  cardless,
   pill,
   square,
   circle;
@@ -30,6 +31,8 @@ enum LockScreenCardShape {
 
   static LockScreenCardShape fromStorage(String? raw) {
     switch (raw?.trim().toLowerCase()) {
+      case 'cardless':
+        return LockScreenCardShape.cardless;
       case 'pill':
         return LockScreenCardShape.pill;
       case 'square':
@@ -40,6 +43,14 @@ enum LockScreenCardShape {
         return LockScreenCardShape.card;
     }
   }
+}
+
+/// Android Home/Lock AppWidget style variant (`S5b-D01`, `ADR-0015`).
+enum CountdownWidgetVariant {
+  card,
+  cardless;
+
+  String get storageValue => name;
 }
 
 /// Native Android widget and lock-screen wallpaper capabilities (`S5b-APP-01`, `ADR-0015`).
@@ -152,6 +163,7 @@ class WidgetProjection {
     required this.discreetHomeWidgets,
     required this.showFullDetailsOnLockScreen,
     required this.updatedAtEpochMs,
+    this.partnerInitial,
     this.countdown,
   });
 
@@ -165,6 +177,7 @@ class WidgetProjection {
   final bool discreetHomeWidgets;
   final bool showFullDetailsOnLockScreen;
   final int updatedAtEpochMs;
+  final String? partnerInitial;
   final CountdownWidgetSlot? countdown;
 
   bool get isDiscreetOnly =>
@@ -179,6 +192,11 @@ class WidgetProjection {
     'discreetHomeWidgets': discreetHomeWidgets,
     'showFullDetailsOnLockScreen': showFullDetailsOnLockScreen,
     'updatedAtEpochMs': updatedAtEpochMs,
+    if (paired &&
+        !isDiscreetOnly &&
+        partnerInitial != null &&
+        partnerInitial!.isNotEmpty)
+      'partnerInitial': partnerInitial,
     'slots': <String, Object?>{
       if (paired && countdown != null) 'countdown': countdown!.toJson(),
     },
@@ -188,6 +206,7 @@ class WidgetProjection {
   String signature() =>
       '$schemaVersion|$paired|$languageCode|$themeMode|$skyPeriod|'
       '$discreetHomeWidgets|$showFullDetailsOnLockScreen|'
+      '${isDiscreetOnly ? "" : (partnerInitial ?? "")}|'
       '${countdown?.countdownId}|${countdown?.emoji}|${countdown?.title}|'
       '${countdown?.location}|${countdown?.targetAtEpochMs}|'
       '${countdown?.hasCoverThumbnail}';
@@ -207,6 +226,27 @@ class WidgetProjectionMapper {
     required bool showFullDetailsOnLockScreen,
   }) => discreetHomeWidgets && !showFullDetailsOnLockScreen;
 
+  /// Extracts a single uppercase initial character for the cardless heart-bridge
+  /// widget (`S5b-D01`, `S-01`), ignoring generic placeholder device labels.
+  static String? extractPartnerInitial(String? rawLabel) {
+    final String trimmed = rawLabel?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final String lower = trimmed.toLowerCase();
+    if (lower == 'telefono principale' ||
+        lower == 'primary phone' ||
+        lower == 'android device') {
+      return null;
+    }
+    final int firstRune = trimmed.runes.first;
+    final String firstChar = String.fromCharCode(firstRune).trim();
+    if (firstChar.isEmpty) {
+      return null;
+    }
+    return firstChar.toUpperCase();
+  }
+
   static WidgetProjection build({
     required bool paired,
     required SharedCountdown? homeCountdown,
@@ -216,6 +256,7 @@ class WidgetProjectionMapper {
     required bool discreetHomeWidgets,
     required bool showFullDetailsOnLockScreen,
     required DateTime nowUtc,
+    String? partnerLabel,
   }) {
     final String cleanLang = languageCode == 'en' ? 'en' : 'it';
     final String cleanTheme = isNight ? 'dark' : 'light';
@@ -224,6 +265,9 @@ class WidgetProjectionMapper {
       discreetHomeWidgets: discreetHomeWidgets,
       showFullDetailsOnLockScreen: showFullDetailsOnLockScreen,
     );
+    final String? cleanInitial = (paired && !discreetOnly)
+        ? extractPartnerInitial(partnerLabel)
+        : null;
 
     CountdownWidgetSlot? slot;
     if (paired && homeCountdown != null && !homeCountdown.isPast(resolvedNow)) {
@@ -249,6 +293,7 @@ class WidgetProjectionMapper {
       discreetHomeWidgets: discreetHomeWidgets,
       showFullDetailsOnLockScreen: showFullDetailsOnLockScreen,
       updatedAtEpochMs: resolvedNow.millisecondsSinceEpoch,
+      partnerInitial: cleanInitial,
       countdown: slot,
     );
   }

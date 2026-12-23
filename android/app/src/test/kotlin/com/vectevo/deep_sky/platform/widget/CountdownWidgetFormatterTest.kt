@@ -105,6 +105,89 @@ class CountdownWidgetFormatterTest {
             CountdownWidgetFormatter.WidgetLayoutBucket.COMPACT_1X2,
             CountdownWidgetFormatter.resolveLayoutBucket(140, 60),
         )
+        // Slim cardless default resolves zero-height options to 1x4 strip while still expanding on resize.
+        assertEquals(
+            CountdownWidgetFormatter.WidgetLayoutBucket.STRIP_1X4,
+            CountdownWidgetFormatter.resolveLayoutBucket(0, 0, defaultShort = true),
+        )
+        assertEquals(
+            CountdownWidgetFormatter.WidgetLayoutBucket.WIDE_4X2,
+            CountdownWidgetFormatter.resolveLayoutBucket(250, 120, defaultShort = true),
+        )
+        assertEquals(
+            CountdownWidgetFormatter.WidgetLayoutBucket.SQUARE_2X2,
+            CountdownWidgetFormatter.resolveLayoutBucket(140, 140, defaultShort = true),
+        )
+    }
+
+    @Test
+    fun `resolveCardlessAvatarLabels enforces S-02 discreet redaction and IT-EN localization`() {
+        assertEquals(
+            "Tu" to "A",
+            CountdownWidgetFormatter.resolveCardlessAvatarLabels("it", "anna", discreet = false),
+        )
+        assertEquals(
+            "You" to "A",
+            CountdownWidgetFormatter.resolveCardlessAvatarLabels("en", "Anna", discreet = false),
+        )
+        assertEquals(
+            "Tu" to "♥",
+            CountdownWidgetFormatter.resolveCardlessAvatarLabels("it", "Anna", discreet = true),
+        )
+        assertEquals(
+            "You" to "♥",
+            CountdownWidgetFormatter.resolveCardlessAvatarLabels("en", null, discreet = false),
+        )
+    }
+
+    @Test
+    fun `formatRemainingSegments matches R5b-11 precision across ranges`() {
+        val threeDays = (3L * 24 + 14) * 60 * 60 * 1000L + 25 * 60 * 1000L
+        assertEquals(
+            listOf("3" to "g", "14" to "h"),
+            CountdownWidgetFormatter.formatRemainingSegments(threeDays, "it"),
+        )
+        assertEquals(
+            listOf("3" to "d", "14" to "h"),
+            CountdownWidgetFormatter.formatRemainingSegments(threeDays, "en"),
+        )
+        val fourHours = 4L * 60 * 60 * 1000L + 18 * 60 * 1000L
+        assertEquals(
+            listOf("4" to "h", "18" to "m"),
+            CountdownWidgetFormatter.formatRemainingSegments(fourHours, "it"),
+        )
+        assertEquals(
+            listOf("12" to "m"),
+            CountdownWidgetFormatter.formatRemainingSegments(12L * 60 * 1000L, "en"),
+        )
+        assertTrue(CountdownWidgetFormatter.formatRemainingSegments(0L, "it").isEmpty())
+    }
+
+    @Test
+    fun `WidgetProjection redacts partnerInitial when discreetOnly`() {
+        val full = WidgetProjection.fromMap(
+            mapOf(
+                "paired" to true,
+                "discreetHomeWidgets" to false,
+                "showFullDetailsOnLockScreen" to false,
+                "partnerInitial" to "anna",
+            ),
+        )
+        assertEquals("A", full.partnerInitial)
+
+        val discreet = WidgetProjection.fromMap(
+            mapOf(
+                "paired" to true,
+                "discreetHomeWidgets" to true,
+                "showFullDetailsOnLockScreen" to false,
+                "partnerInitial" to "Anna",
+            ),
+        )
+        assertNull(discreet.partnerInitial)
+        assertTrue(discreet.isDiscreetOnly)
+        assertEquals("A", WidgetProjection.sanitizePartnerInitial("  anna "))
+        assertNull(WidgetProjection.sanitizePartnerInitial("   "))
+        assertNull(WidgetProjection.sanitizePartnerInitial(null))
     }
 
     @Test

@@ -101,12 +101,24 @@ Future<bool> runHeadlessBackgroundWidgetSync({
         (await repository.loadIdentity()) ?? identity;
 
     final Map<String, String> deviceSlots = <String, String>{};
+    String? partnerLabel;
     if (!syncSnap.isOffline) {
       try {
         final List<DeviceSummary> devices = await repository.listDevices();
         for (final DeviceSummary dev in devices) {
           if (dev.memberSlot != null && dev.memberSlot!.isNotEmpty) {
             deviceSlots[dev.deviceId] = dev.memberSlot!;
+          }
+          if (partnerLabel == null &&
+              dev.revokedAt == null &&
+              dev.label.trim().isNotEmpty) {
+            final bool isPartner = latestIdentity.memberSlot != null
+                ? (dev.memberSlot != null &&
+                      dev.memberSlot != latestIdentity.memberSlot)
+                : (dev.deviceId != latestIdentity.deviceId);
+            if (isPartner) {
+              partnerLabel = dev.label.trim();
+            }
           }
         }
       } catch (_) {
@@ -158,6 +170,7 @@ Future<bool> runHeadlessBackgroundWidgetSync({
           : localViewState.discreetHomeWidgets,
       showFullDetailsOnLockScreen: localViewState.showFullDetailsOnLockScreen,
       nowUtc: nowUtc,
+      partnerLabel: partnerLabel,
     );
 
     Uint8List? thumbnailBytes;

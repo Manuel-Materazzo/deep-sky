@@ -285,6 +285,10 @@ void main() {
 
       // Update name again from Settings screen and check server + Noi tab stay in sync.
       await tapVisible(tester, find.byKey(const Key('open-settings-button')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('settings-section-profile')),
+      );
       await tester.enterText(
         find.byKey(const Key('settings-device-label-field')),
         'Marco P.',
@@ -296,6 +300,10 @@ void main() {
       expect(ctrlA.deviceLabel, 'Marco P.');
       expect(server.deviceLabels[ctrlA.identity!.deviceId], 'Marco P.');
 
+      await tapVisible(
+        tester,
+        find.byKey(const Key('settings-subpage-back-button')),
+      );
       await tapVisible(tester, find.byKey(const Key('settings-back-button')));
       await tapVisible(tester, find.text('Noi'));
       expect(find.text('Marco P.'), findsWidgets);

@@ -1164,6 +1164,9 @@ class DeepSkyStrings {
   String get settingsWidgetsAddButton =>
       isIt ? 'Aggiungi widget Countdown' : 'Add Countdown widget';
 
+  String get settingsWidgetsAddCardlessButton =>
+      isIt ? 'Aggiungi widget senza scheda' : 'Add slim cardless widget';
+
   String get settingsWidgetsPinSent => isIt
       ? 'Richiesta inviata al launcher per aggiungere il widget.'
       : 'Request sent to your launcher to add the widget.';
@@ -1268,6 +1271,8 @@ class DeepSkyStrings {
 
   String lockShapeLabel(String shapeKey) {
     switch (shapeKey) {
+      case 'cardless':
+        return isIt ? 'Senza scheda' : 'Cardless';
       case 'pill':
         return isIt ? 'Pillola' : 'Pill';
       case 'square':
@@ -1320,4 +1325,128 @@ class DeepSkyStrings {
 
   String get widgetEmptyPreviewTitle =>
       isIt ? 'Prossimo momento' : 'Next moment';
+
+  String get widgetCardlessSelfLabel => isIt ? 'Tu' : 'You';
+
+  String get widgetCardlessNextReunionPrefix =>
+      isIt ? 'Prossimo riabbraccio' : 'Next moment';
+
+  // --- Settings Hub & Grouped Sections (`V-02`, `V-07`, `V-08`, `P-09`, `N-07`) ---
+
+  String get settingsGroupHome => isIt ? 'La tua casa' : 'Your home';
+
+  String get settingsGroupDevice => isIt ? 'Dispositivo e app' : 'Device & app';
+
+  String get settingsSectionProfileTitle =>
+      isIt ? 'Profilo e telefono' : 'Profile & phone';
+
+  String get settingsSectionAppearanceTitle =>
+      isIt ? 'Aspetto e lingua' : 'Appearance & language';
+
+  String get settingsSectionNotificationsTitle =>
+      isIt ? 'Notifiche' : 'Notifications';
+
+  String get settingsSectionUpdatesTitle =>
+      isIt ? 'Aggiornamenti e grafiche' : 'Updates & graphics';
+
+  String settingsProfileSummary(String name) {
+    final String trimmed = name.trim();
+    if (trimmed.isNotEmpty) {
+      return trimmed;
+    }
+    return isIt ? 'Imposta il tuo nome' : 'Set your name';
+  }
+
+  String settingsAppearanceSummary({
+    required bool isNight,
+    required String languageCode,
+  }) {
+    final String theme = isNight
+        ? (isIt ? 'Atmosfera notturna' : 'Night atmosphere')
+        : (isIt ? 'Atmosfera chiara' : 'Light atmosphere');
+    final String lang = languageCode == 'it' ? 'Italiano' : 'English';
+    return '$theme · $lang';
+  }
+
+  String settingsWidgetsSummary({
+    required int activeWidgetCount,
+    required bool lockWallpaperEnabled,
+  }) {
+    if (activeWidgetCount > 0 && lockWallpaperEnabled) {
+      final String widgetPart = isIt
+          ? (activeWidgetCount == 1 ? '1 widget' : '$activeWidgetCount widget')
+          : (activeWidgetCount == 1
+                ? '1 widget'
+                : '$activeWidgetCount widgets');
+      final String lockPart = isIt
+          ? 'Sfondo blocco attivo'
+          : 'Lock wallpaper on';
+      return '$widgetPart · $lockPart';
+    }
+    if (activeWidgetCount > 0) {
+      return isIt
+          ? (activeWidgetCount == 1
+                ? '1 widget attivo'
+                : '$activeWidgetCount widget attivi')
+          : (activeWidgetCount == 1
+                ? '1 active widget'
+                : '$activeWidgetCount active widgets');
+    }
+    if (lockWallpaperEnabled) {
+      return isIt ? 'Sfondo blocco attivo' : 'Lock wallpaper on';
+    }
+    return isIt
+        ? 'Widget Home e sfondo blocco'
+        : 'Home widgets & lock wallpaper';
+  }
+
+  String settingsNotificationsSummary({
+    required bool pushActive,
+    required bool quietHoursEnabled,
+    required String startTime,
+    required String endTime,
+  }) {
+    if (pushActive && quietHoursEnabled) {
+      return isIt
+          ? 'Attive · Ore di quiete $startTime–$endTime'
+          : 'Active · Quiet hours $startTime–$endTime';
+    }
+    if (pushActive) {
+      return isIt ? 'Notifiche discrete attive' : 'Quiet notifications active';
+    }
+    if (quietHoursEnabled) {
+      return isIt
+          ? 'Non attive · Ore di quiete $startTime–$endTime'
+          : 'Off · Quiet hours $startTime–$endTime';
+    }
+    return isIt ? 'Non ancora attivate' : 'Not yet enabled';
+  }
+
+  String settingsUpdatesSummary({
+    required String appVersion,
+    required String packVersion,
+    String? availableUpdateVersion,
+  }) {
+    if (availableUpdateVersion != null &&
+        availableUpdateVersion.trim().isNotEmpty) {
+      return isIt
+          ? 'Aggiornamento v$availableUpdateVersion disponibile'
+          : 'Update v$availableUpdateVersion available';
+    }
+    return isIt
+        ? 'App v$appVersion · Grafiche v$packVersion'
+        : 'App v$appVersion · Graphics v$packVersion';
+  }
+
+  String get settingsAppearanceRoomCardTitle =>
+      isIt ? 'Stanza e atmosfera' : 'Room & atmosphere';
+
+  String get settingsAppearanceLanguageCardTitle =>
+      isIt ? 'Lingua' : 'Language';
+
+  String get settingsHomeWidgetsCardTitle =>
+      isIt ? 'Widget schermata Home' : 'Home screen widgets';
+
+  String get settingsLockScreenCardTitle =>
+      isIt ? 'Schermata di blocco' : 'Lock screen';
 }

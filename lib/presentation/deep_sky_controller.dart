@@ -698,6 +698,7 @@ class DeepSkyController extends ChangeNotifier {
       showFullDetailsOnLockScreen:
           localSceneViewState.showFullDetailsOnLockScreen,
       nowUtc: _clockUtc(),
+      partnerLabel: partnerDisplayLabel,
     );
 
     // R5b-12: Compare projection signature + cover blob presence BEFORE
@@ -804,11 +805,15 @@ class DeepSkyController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> requestPinCountdownWidget() async {
+  Future<void> requestPinCountdownWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
     widgetFeedback = null;
     widgetFeedbackIsError = false;
     final DeepSkyStrings s = DeepSkyStrings(languageCode);
-    final bool ok = await _nativeBridge.requestPinCountdownWidget();
+    final bool ok = await _nativeBridge.requestPinCountdownWidget(
+      variant: variant,
+    );
     widgetFeedback = ok
         ? s.settingsWidgetsPinSent
         : s.settingsWidgetsPinUnsupported;
