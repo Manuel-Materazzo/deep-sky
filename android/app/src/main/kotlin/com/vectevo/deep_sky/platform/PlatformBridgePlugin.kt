@@ -56,6 +56,7 @@ class PlatformBridgePlugin(
         private const val REQ_POST_NOTIFICATIONS = 4102
         private const val REQ_SCAN_QR = 4104
         private const val REQ_PICK_COUNTDOWN_PHOTO = 4105
+        private const val REQ_PICK_DRAWING_PHOTO = 4107
         private const val REQ_PICK_LOCK_BASE_PHOTO = 4106
 
         @Volatile
@@ -96,6 +97,7 @@ class PlatformBridgePlugin(
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
     private var pendingPickPhotoResult: MethodChannel.Result? = null
+    private var pendingPickDrawingPhotoResult: MethodChannel.Result? = null
     private var pendingPickLockBasePhotoResult: MethodChannel.Result? = null
     private var pendingDeepLink: String? = null
     private var pendingNotificationRoute: String? = null
@@ -284,6 +286,11 @@ class PlatformBridgePlugin(
                 result.success(dir.absolutePath)
             }
             "pickCountdownCoverPhoto" -> handlePickCountdownCoverPhoto(result)
+            "pickDrawingPhotoSticker" -> handlePickDrawingPhotoSticker(result)
+            "requestPinDrawingWidget" -> {
+                val variant = call.argument<String>("variant") ?: HomeWidgetCoordinator.WIDGET_VARIANT_CARD
+                result.success(widgetCoordinator.requestPinDrawingWidget(variant))
+            }
             "syncCountdownReminders" -> handleSyncCountdownReminders(call, result)
             "clearCountdownReminders" -> {
                 reminderCoordinator.cancelAll()
@@ -466,6 +473,34 @@ class PlatformBridgePlugin(
     }
 
     @Suppress("DEPRECATION")
+    private fun handlePickDrawingPhotoSticker(result: MethodChannel.Result) {
+        val hostActivity = activity
+        if (hostActivity == null) {
+            result.error("picker_unavailable", "No host activity available to launch photo picker.", null)
+            return
+        }
+        pendingPickDrawingPhotoResult?.success(null)
+        pendingPickDrawingPhotoResult = result
+
+        val pickerIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+        }
+        try {
+            hostActivity.startActivityForResult(pickerIntent, REQ_PICK_DRAWING_PHOTO)
+        } catch (_: Exception) {
+            pendingPickDrawingPhotoResult = null
+            result.error("picker_unavailable", "Unable to start system photo picker.", null)
+        }
+    }
+
+    @Suppress("DEPRECATION")
     private fun handlePickCountdownCoverPhoto(result: MethodChannel.Result) {
         val hostActivity = activity
         if (hostActivity == null) {
@@ -543,12 +578,14 @@ class PlatformBridgePlugin(
         }
         val projection = WidgetProjection.fromMap(rawProjection)
         val thumbBytes = call.argument<ByteArray>("coverThumbnailBytes")
+        val drawingPreviewBytes = call.argument<ByteArray>("drawingPreviewBytes")
         val fromBackground = call.argument<Boolean>("fromBackground") ?: false
         ioExecutor.execute {
             val applied = runCatching {
                 widgetCoordinator.saveProjectionAndRefresh(
                     projection = projection,
                     coverThumbnailBytes = thumbBytes,
+                    drawingPreviewBytes = drawingPreviewBytes,
                     fromBackground = fromBackground,
                 )
             }.getOrElse { err ->
@@ -573,6 +610,19 @@ class PlatformBridgePlugin(
         } ?: widgetCoordinator.getLockScreenCardShape()
         val scalePercent = call.argument<Number>("scalePercent")?.toInt()
             ?: widgetCoordinator.getLockScreenScalePercent()
+        val countdownEnabled = call.argument<Boolean>("countdownEnabled")
+            ?: widgetCoordinator.isLockCountdownEnabled()
+        val drawingEnabled = call.argument<Boolean>("drawingEnabled")
+            ?: widgetCoordinator.isLockDrawingEnabled()
+        val drawingShape = call.argument<String>("drawingShape")?.let {
+            LockScreenLayoutCalculator.CardShape.fromStorage(it)
+        } ?: widgetCoordinator.getLockDrawingShape()
+        val drawingScalePercent = call.argument<Number>("drawingScalePercent")?.toInt()
+            ?: widgetCoordinator.getLockDrawingScalePercent()
+        val drawingHorizontalOffsetPercent = call.argument<Number>("drawingHorizontalOffsetPercent")?.toInt()
+            ?: widgetCoordinator.getLockDrawingHorizontalOffsetPercent()
+        val drawingVerticalOffsetPercent = call.argument<Number>("drawingVerticalOffsetPercent")?.toInt()
+            ?: widgetCoordinator.getLockDrawingVerticalOffsetPercent()
         ioExecutor.execute {
             val outcome = runCatching {
                 widgetCoordinator.setLockScreenWallpaperConfig(
@@ -582,6 +632,12 @@ class PlatformBridgePlugin(
                     horizontalOffsetPercent = horizontalOffsetPercent,
                     cardShape = cardShape,
                     scalePercent = scalePercent,
+                    countdownEnabled = countdownEnabled,
+                    drawingEnabled = drawingEnabled,
+                    drawingShape = drawingShape,
+                    drawingScalePercent = drawingScalePercent,
+                    drawingHorizontalOffsetPercent = drawingHorizontalOffsetPercent,
+                    drawingVerticalOffsetPercent = drawingVerticalOffsetPercent,
                 )
                 if (enabled) {
                     lockScreenCoordinator.composeAndApplyIfEnabled(force = true)
@@ -663,6 +719,36 @@ class PlatformBridgePlugin(
                 }
                 mainHandler.post {
                     processedPreview
+                        .onSuccess { bytes -> callback.success(bytes) }
+                        .onFailure { err ->
+                            callback.error(
+                                "photo_processing_failed",
+                                err.message ?: "Unable to process selected photo.",
+                                null,
+                            )
+                        }
+                }
+            }
+            return true
+        }
+        if (requestCode == REQ_PICK_DRAWING_PHOTO) {
+            val callback = pendingPickDrawingPhotoResult ?: return true
+            pendingPickDrawingPhotoResult = null
+            if (resultCode != Activity.RESULT_OK) {
+                callback.success(null)
+                return true
+            }
+            val uri = data?.data
+            if (uri == null) {
+                callback.success(null)
+                return true
+            }
+            ioExecutor.execute {
+                val processed = runCatching {
+                    CountdownPhotoProcessor.processToExifStrippedSquarePng(context, uri, 512)
+                }
+                mainHandler.post {
+                    processed
                         .onSuccess { bytes -> callback.success(bytes) }
                         .onFailure { err ->
                             callback.error(

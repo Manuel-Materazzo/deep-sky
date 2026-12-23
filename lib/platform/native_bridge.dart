@@ -518,11 +518,28 @@ class NativeBridge {
     }
   }
 
-  /// Persists [projection] + optional downscaled cover thumbnail to Android widget storage
-  /// and triggers `CountdownWidgetProvider` + opted-in `FLAG_LOCK` refresh (`S5b-APP-01`, `ADR-0015`).
+  /// Launches the native Android Photo Picker / desktop file picker for a
+  /// square EXIF-stripped PNG photo sticker for turn-based drawing (`S6-AND-01`, `S-05`).
+  Future<Uint8List?> pickDrawingPhotoSticker() async {
+    try {
+      final Uint8List? bytes = await _channel.invokeMethod<Uint8List>(
+        'pickDrawingPhotoSticker',
+      );
+      if (bytes == null || bytes.isEmpty) {
+        return null;
+      }
+      return bytes;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Persists [projection] + optional downscaled cover thumbnail / drawing preview
+  /// to Android widget storage and refreshes placed widgets & opted-in `FLAG_LOCK`.
   Future<bool> syncWidgetSnapshot(
     WidgetProjection projection, {
     Uint8List? coverThumbnailBytes,
+    Uint8List? drawingPreviewBytes,
     bool fromBackground = false,
   }) async {
     try {
@@ -532,6 +549,8 @@ class NativeBridge {
           'projection': projection.toJson(),
           if (coverThumbnailBytes != null && coverThumbnailBytes.isNotEmpty)
             'coverThumbnailBytes': coverThumbnailBytes,
+          if (drawingPreviewBytes != null && drawingPreviewBytes.isNotEmpty)
+            'drawingPreviewBytes': drawingPreviewBytes,
           'fromBackground': fromBackground,
         },
       );
@@ -562,6 +581,23 @@ class NativeBridge {
     try {
       final bool? accepted = await _channel.invokeMethod<bool>(
         'requestPinCountdownWidget',
+        <String, Object?>{'variant': variant.storageValue},
+      );
+      return accepted ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Requests the Android launcher to pin the Drawing widget (`API 26+`, `ADR-0016`).
+  Future<bool> requestPinDrawingWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
+    try {
+      final bool? accepted = await _channel.invokeMethod<bool>(
+        'requestPinDrawingWidget',
         <String, Object?>{'variant': variant.storageValue},
       );
       return accepted ?? false;
@@ -629,6 +665,12 @@ class NativeBridge {
     int horizontalOffsetPercent = 50,
     LockScreenCardShape cardShape = LockScreenCardShape.card,
     int scalePercent = 100,
+    bool? countdownEnabled,
+    bool? drawingEnabled,
+    LockScreenCardShape? drawingShape,
+    int? drawingScalePercent,
+    int? drawingHorizontalOffsetPercent,
+    int? drawingVerticalOffsetPercent,
   }) async {
     try {
       final bool? applied = await _channel.invokeMethod<bool>(
@@ -640,6 +682,12 @@ class NativeBridge {
           'horizontalOffsetPercent': horizontalOffsetPercent,
           'cardShape': cardShape.storageValue,
           'scalePercent': scalePercent,
+          'countdownEnabled': ?countdownEnabled,
+          'drawingEnabled': ?drawingEnabled,
+          if (drawingShape != null) 'drawingShape': drawingShape.storageValue,
+          'drawingScalePercent': ?drawingScalePercent,
+          'drawingHorizontalOffsetPercent': ?drawingHorizontalOffsetPercent,
+          'drawingVerticalOffsetPercent': ?drawingVerticalOffsetPercent,
         },
       );
       return applied ?? false;

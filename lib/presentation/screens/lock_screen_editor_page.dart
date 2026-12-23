@@ -30,6 +30,12 @@ class _LockScreenEditorPageState extends State<LockScreenEditorPage> {
   late int _scalePercent;
   late LockScreenBackdropMode _backdropMode;
   late bool _showFullDetails;
+  late bool _countdownEnabled;
+  late bool _drawingEnabled;
+  late LockScreenCardShape _drawingShape;
+  late int _drawingScalePercent;
+  late int _drawingHorizontalPercent;
+  late int _drawingVerticalPercent;
   bool _showFineTune = false;
   bool _saving = false;
 
@@ -37,12 +43,21 @@ class _LockScreenEditorPageState extends State<LockScreenEditorPage> {
   void initState() {
     super.initState();
     final LocalSceneViewState local = widget.controller.localSceneViewState;
+    final WidgetCapabilities caps = widget.controller.widgetCapabilities;
     _shape = local.lockScreenCardShape;
     _horizontalPercent = local.lockScreenHorizontalOffsetPercent;
     _verticalPercent = local.lockScreenVerticalOffsetPercent;
     _scalePercent = local.lockScreenScalePercent;
     _backdropMode = local.lockScreenBackdropMode;
     _showFullDetails = local.showFullDetailsOnLockScreen;
+    _countdownEnabled = caps.lockCountdownEnabled;
+    _drawingEnabled = caps.lockDrawingEnabled;
+    _drawingShape = caps.drawingShape == LockScreenCardShape.cardless
+        ? LockScreenCardShape.cardless
+        : LockScreenCardShape.card;
+    _drawingScalePercent = caps.drawingScalePercent;
+    _drawingHorizontalPercent = caps.drawingHorizontalOffsetPercent;
+    _drawingVerticalPercent = caps.drawingVerticalOffsetPercent;
   }
 
   void _resetDefaults() {
@@ -84,6 +99,12 @@ class _LockScreenEditorPageState extends State<LockScreenEditorPage> {
         verticalOffsetPercent: _verticalPercent,
         scalePercent: _scalePercent,
         showFullDetailsOnLockScreen: _showFullDetails,
+        countdownEnabled: _countdownEnabled,
+        drawingEnabled: _drawingEnabled,
+        drawingShape: _drawingShape,
+        drawingScalePercent: _drawingScalePercent,
+        drawingHorizontalOffsetPercent: _drawingHorizontalPercent,
+        drawingVerticalOffsetPercent: _drawingVerticalPercent,
       );
       if (mounted && ok) {
         Navigator.of(context).pop(true);
@@ -212,6 +233,136 @@ class _LockScreenEditorPageState extends State<LockScreenEditorPage> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                           children: <Widget>[
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: <Widget>[
+                                FilterChip(
+                                  key: const Key('lock-editor-countdown-chip'),
+                                  avatar: const Icon(
+                                    Icons.event_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(s.lockEditorShowCountdown),
+                                  selected: _countdownEnabled,
+                                  onSelected: busy
+                                      ? null
+                                      : (bool v) => setState(
+                                          () => _countdownEnabled = v,
+                                        ),
+                                ),
+                                FilterChip(
+                                  key: const Key('lock-editor-drawing-chip'),
+                                  avatar: const Icon(
+                                    Icons.brush_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(s.lockEditorShowDrawing),
+                                  selected: _drawingEnabled,
+                                  onSelected: busy
+                                      ? null
+                                      : (bool v) => setState(
+                                          () => _drawingEnabled = v,
+                                        ),
+                                ),
+                              ],
+                            ),
+                            if (_drawingEnabled) ...<Widget>[
+                              const SizedBox(height: 10),
+                              Text(
+                                s.lockEditorDrawingLayer,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                children: <LockScreenCardShape>[
+                                  LockScreenCardShape.card,
+                                  LockScreenCardShape.cardless,
+                                ]
+                                    .map((LockScreenCardShape shape) {
+                                      return ChoiceChip(
+                                        key: Key(
+                                          'lock-drawing-shape-${shape.storageValue}-chip',
+                                        ),
+                                        avatar: Icon(
+                                          _shapeIcon(shape),
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          s.lockShapeLabel(shape.storageValue),
+                                        ),
+                                        selected: _drawingShape == shape,
+                                        onSelected: busy
+                                            ? null
+                                            : (_) => setState(
+                                                () => _drawingShape = shape,
+                                              ),
+                                      );
+                                    })
+                                    .toList(growable: false),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                s.lockEditorSizeLabel(_drawingScalePercent),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              Slider(
+                                key: const Key(
+                                  'lock-editor-drawing-scale-slider',
+                                ),
+                                min: LockScreenLayoutCalculator.minScalePercent
+                                    .toDouble(),
+                                max: LockScreenLayoutCalculator.maxScalePercent
+                                    .toDouble(),
+                                divisions:
+                                    LockScreenLayoutCalculator.maxScalePercent -
+                                    LockScreenLayoutCalculator.minScalePercent,
+                                value: _drawingScalePercent.toDouble(),
+                                onChanged: busy
+                                    ? null
+                                    : (double v) => setState(
+                                        () => _drawingScalePercent = v.round(),
+                                      ),
+                              ),
+                              Text(
+                                s.lockEditorHorizontalLabel(
+                                  _drawingHorizontalPercent,
+                                ),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              Slider(
+                                key: const Key('lock-editor-drawing-x-slider'),
+                                min: 0,
+                                max: 100,
+                                value: _drawingHorizontalPercent.toDouble(),
+                                onChanged: busy
+                                    ? null
+                                    : (double v) => setState(
+                                        () => _drawingHorizontalPercent = v
+                                            .round(),
+                                      ),
+                              ),
+                              Text(
+                                s.lockEditorVerticalLabel(
+                                  _drawingVerticalPercent,
+                                ),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              Slider(
+                                key: const Key('lock-editor-drawing-y-slider'),
+                                min: 0,
+                                max: 100,
+                                value: _drawingVerticalPercent.toDouble(),
+                                onChanged: busy
+                                    ? null
+                                    : (double v) => setState(
+                                        () =>
+                                            _drawingVerticalPercent = v.round(),
+                                      ),
+                              ),
+                              const Divider(height: 18),
+                            ],
                             Row(
                               children: <Widget>[
                                 Expanded(

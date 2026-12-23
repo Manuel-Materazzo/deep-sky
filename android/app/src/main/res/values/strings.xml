@@ -31,4 +31,17 @@
     <string name="widget_unpaired_title">Deep Sky</string>
     <string name="widget_unpaired_subtitle">Open the app to begin</string>
     <string name="widget_bg_sync_notification">Quiet refresh in progress…</string>
+    <string name="widget_drawing_label">Drawing</string>
+    <string name="widget_drawing_description">Your shared turn-based sketch</string>
+    <string name="widget_drawing_cardless_label">Drawing (Cardless)</string>
+    <string name="widget_drawing_cardless_description">Floating shared sketch with no card frame</string>
+    <string name="widget_drawing_your_turn">Your turn</string>
+    <string name="widget_drawing_waiting">Shared canvas</string>
+    <string name="widget_drawing_empty_badge">Blank canvas</string>
+    <string name="widget_drawing_empty_title">No drawing yet</string>
+    <string name="widget_drawing_empty_subtitle">Tap to leave the first stroke</string>
+    <string name="widget_drawing_discreet_turn">🎨 New sketch</string>
+    <string name="widget_drawing_discreet_idle">🎨 Shared canvas</string>
+    <string name="widget_drawing_cta_draw">Draw</string>
+    <string name="widget_drawing_cta_start">Start</string>
 </resources>

@@ -53,6 +53,60 @@ data class CountdownSlotProjection(
     }
 }
 
+/**
+ * Additive Drawing slot projection (`ADR-0016`, `F-05`, `F-13`, `S-01`, `S-02`).
+ *
+ * Strictly omits title, latestNote, authorInitial, and preview artwork when discreet.
+ */
+data class DrawingSlotProjection(
+    val drawingId: String,
+    val isMyTurn: Boolean,
+    val turnCount: Int,
+    val updatedAtEpochMs: Long,
+    val hasPreviewImage: Boolean,
+    val title: String? = null,
+    val latestNote: String? = null,
+    val authorInitial: String? = null,
+) {
+    fun toJson(discreetOnly: Boolean): JSONObject {
+        return JSONObject().apply {
+            put("drawingId", drawingId)
+            put("isMyTurn", isMyTurn)
+            put("turnCount", turnCount)
+            put("updatedAtEpochMs", updatedAtEpochMs)
+            put("hasPreviewImage", !discreetOnly && hasPreviewImage)
+            if (!discreetOnly && !title.isNullOrBlank()) {
+                put("title", title)
+            }
+            if (!discreetOnly && !latestNote.isNullOrBlank()) {
+                put("latestNote", latestNote)
+            }
+            val safeInitial = WidgetProjection.sanitizePartnerInitial(authorInitial)
+            if (!discreetOnly && safeInitial != null) {
+                put("authorInitial", safeInitial)
+            }
+        }
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?, discreetOnly: Boolean): DrawingSlotProjection? {
+            if (obj == null) return null
+            val id = obj.optString("drawingId", "").trim()
+            if (id.isEmpty()) return null
+            return DrawingSlotProjection(
+                drawingId = id,
+                isMyTurn = obj.optBoolean("isMyTurn", true),
+                turnCount = obj.optInt("turnCount", 1).coerceAtLeast(1),
+                updatedAtEpochMs = obj.optLong("updatedAtEpochMs", 0L),
+                hasPreviewImage = !discreetOnly && obj.optBoolean("hasPreviewImage", false),
+                title = if (discreetOnly) null else obj.optString("title", "").trim().ifEmpty { null },
+                latestNote = if (discreetOnly) null else obj.optString("latestNote", "").trim().ifEmpty { null },
+                authorInitial = if (discreetOnly) null else WidgetProjection.sanitizePartnerInitial(obj.optString("authorInitial", "")),
+            )
+        }
+    }
+}
+
 data class WidgetProjection(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
     val paired: Boolean = false,
@@ -64,6 +118,7 @@ data class WidgetProjection(
     val updatedAtEpochMs: Long = 0L,
     val partnerInitial: String? = null,
     val countdown: CountdownSlotProjection? = null,
+    val drawing: DrawingSlotProjection? = null,
 ) {
     val isDiscreetOnly: Boolean
         get() = discreetHomeWidgets && !showFullDetailsOnLockScreen
@@ -86,6 +141,9 @@ data class WidgetProjection(
             val slotsObj = JSONObject()
             if (paired && countdown != null) {
                 slotsObj.put("countdown", countdown.toJson(discreetOnly))
+            }
+            if (paired && drawing != null) {
+                slotsObj.put("drawing", drawing.toJson(discreetOnly))
             }
             put("slots", slotsObj)
         }
@@ -157,6 +215,27 @@ data class WidgetProjection(
                 null
             }
 
+            val drMap = slotsMap?.get("drawing") as? Map<*, *>
+            val drawing = if (paired && drMap != null) {
+                val id = (drMap["drawingId"] as? String)?.trim().orEmpty()
+                if (id.isNotEmpty()) {
+                    DrawingSlotProjection(
+                        drawingId = id,
+                        isMyTurn = drMap["isMyTurn"] as? Boolean ?: true,
+                        turnCount = ((drMap["turnCount"] as? Number)?.toInt() ?: 1).coerceAtLeast(1),
+                        updatedAtEpochMs = (drMap["updatedAtEpochMs"] as? Number)?.toLong() ?: 0L,
+                        hasPreviewImage = !discreetOnly && (drMap["hasPreviewImage"] as? Boolean ?: false),
+                        title = if (discreetOnly) null else (drMap["title"] as? String)?.trim()?.ifEmpty { null },
+                        latestNote = if (discreetOnly) null else (drMap["latestNote"] as? String)?.trim()?.ifEmpty { null },
+                        authorInitial = if (discreetOnly) null else sanitizePartnerInitial(drMap["authorInitial"] as? String),
+                    )
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+
             return WidgetProjection(
                 schemaVersion = schema,
                 paired = paired,
@@ -168,6 +247,7 @@ data class WidgetProjection(
                 updatedAtEpochMs = updatedAt,
                 partnerInitial = partnerInitial,
                 countdown = countdown,
+                drawing = drawing,
             )
         }
 
@@ -201,6 +281,14 @@ data class WidgetProjection(
                 } else {
                     null
                 }
+                val drawing = if (paired) {
+                    DrawingSlotProjection.fromJson(
+                        slotsObj?.optJSONObject("drawing"),
+                        discreetOnly = discreetOnly,
+                    )
+                } else {
+                    null
+                }
                 WidgetProjection(
                     schemaVersion = schema,
                     paired = paired,
@@ -212,6 +300,7 @@ data class WidgetProjection(
                     updatedAtEpochMs = updatedAt,
                     partnerInitial = partnerInitial,
                     countdown = countdown,
+                    drawing = drawing,
                 )
             }.getOrElse { unpaired() }
         }

@@ -148,4 +148,55 @@ object LockScreenLayoutCalculator {
             safeBottom = safeBottom,
         )
     }
+
+    /**
+     * Computes square-ish Drawing widget bounds for the multi-widget `FLAG_LOCK`
+     * composer (`ADR-0016`), supporting `CARD` and transparent `CARDLESS` shapes.
+     */
+    fun computeDrawingBounds(
+        canvasWidth: Int,
+        canvasHeight: Int,
+        offsetPercent: Int,
+        discreet: Boolean,
+        horizontalOffsetPercent: Int = DEFAULT_HORIZONTAL_PERCENT,
+        shape: CardShape = CardShape.CARD,
+        scalePercent: Int = DEFAULT_SCALE_PERCENT,
+    ): CardBounds {
+        val w = canvasWidth.coerceAtLeast(1).toFloat()
+        val h = canvasHeight.coerceAtLeast(1).toFloat()
+        val scale = clampScalePercent(scalePercent) / 100f
+        val xFrac = clampOffsetPercent(horizontalOffsetPercent) / 100f
+        val yFrac = clampOffsetPercent(offsetPercent) / 100f
+
+        val safeLeft = w * SAFE_LEFT_FRACTION
+        val safeRight = w * SAFE_RIGHT_FRACTION
+        val safeTop = h * SAFE_TOP_FRACTION
+        val safeBottom = h * SAFE_BOTTOM_FRACTION
+        val maxW = (safeRight - safeLeft).coerceAtLeast(1f)
+        val maxH = (safeBottom - safeTop).coerceAtLeast(1f)
+
+        val resolvedShape = if (shape == CardShape.CARDLESS) CardShape.CARDLESS else CardShape.CARD
+        val cardWidth = (w * 0.78f * scale).coerceIn(w * 0.44f, maxW)
+        val rawHeight = if (discreet) cardWidth * 0.30f else cardWidth * 0.76f
+        val cardHeight = rawHeight.coerceIn(w * 0.20f, min(maxH * 0.58f, h * 0.42f))
+        val cornerRadius = if (resolvedShape == CardShape.CARDLESS) 0f else cardWidth * 0.068f
+
+        val usableW = (maxW - cardWidth).coerceAtLeast(0f)
+        val usableH = (maxH - cardHeight).coerceAtLeast(0f)
+        val left = safeLeft + usableW * xFrac
+        val top = safeTop + usableH * yFrac
+
+        return CardBounds(
+            left = left,
+            top = top,
+            right = left + cardWidth,
+            bottom = top + cardHeight,
+            cornerRadius = cornerRadius,
+            shape = resolvedShape,
+            safeLeft = safeLeft,
+            safeTop = safeTop,
+            safeRight = safeRight,
+            safeBottom = safeBottom,
+        )
+    }
 }

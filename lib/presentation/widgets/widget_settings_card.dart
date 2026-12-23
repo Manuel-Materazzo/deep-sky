@@ -91,6 +91,28 @@ class WidgetSettingsCard extends StatelessWidget {
                   label: Text(s.settingsWidgetsAddCardlessButton),
                 ),
                 const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  key: const Key('pin-drawing-widget-button'),
+                  onPressed: c.widgetBusy
+                      ? null
+                      : () => c.requestPinDrawingWidget(
+                          variant: CountdownWidgetVariant.card,
+                        ),
+                  icon: const Icon(Icons.brush_outlined),
+                  label: Text(s.settingsAddDrawingCardWidget),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('pin-cardless-drawing-widget-button'),
+                  onPressed: c.widgetBusy
+                      ? null
+                      : () => c.requestPinDrawingWidget(
+                          variant: CountdownWidgetVariant.cardless,
+                        ),
+                  icon: const Icon(Icons.gesture_rounded),
+                  label: Text(s.settingsAddDrawingCardlessWidget),
+                ),
+                const SizedBox(height: 8),
                 SwitchListTile(
                   key: const Key('discreet-home-widgets-switch'),
                   contentPadding: EdgeInsets.zero,

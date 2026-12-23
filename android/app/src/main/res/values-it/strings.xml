@@ -31,4 +31,17 @@
     <string name="widget_unpaired_title">Deep Sky</string>
     <string name="widget_unpaired_subtitle">Apri l\'app per iniziare</string>
     <string name="widget_bg_sync_notification">Aggiornamento silenzioso in corso…</string>
+    <string name="widget_drawing_label">Disegno</string>
+    <string name="widget_drawing_description">La vostra lavagna condivisa a turni</string>
+    <string name="widget_drawing_cardless_label">Disegno (Senza scheda)</string>
+    <string name="widget_drawing_cardless_description">Schizzo condiviso trasparente sullo sfondo</string>
+    <string name="widget_drawing_your_turn">Tocca a te</string>
+    <string name="widget_drawing_waiting">Lavagna condivisa</string>
+    <string name="widget_drawing_empty_badge">Foglio bianco</string>
+    <string name="widget_drawing_empty_title">Nessun disegno ancora</string>
+    <string name="widget_drawing_empty_subtitle">Tocca per lasciare il primo tratto</string>
+    <string name="widget_drawing_discreet_turn">🎨 Nuovo tratto</string>
+    <string name="widget_drawing_discreet_idle">🎨 Lavagna condivisa</string>
+    <string name="widget_drawing_cta_draw">Disegna</string>
+    <string name="widget_drawing_cta_start">Inizia</string>
 </resources>

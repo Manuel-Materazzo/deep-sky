@@ -38,8 +38,17 @@ class HomeWidgetCoordinator(private val context: Context) {
         private const val KEY_LOCK_BASE_PHOTO_HASH = "lock_base_photo_hash"
         private const val KEY_COVER_THUMB_HASH = "cover_thumb_hash"
         private const val KEY_COVER_THUMB_COUNTDOWN_ID = "cover_thumb_countdown_id"
+        private const val KEY_DRAWING_PREVIEW_HASH = "drawing_preview_hash"
+        private const val KEY_DRAWING_PREVIEW_ID = "drawing_preview_id"
+        private const val KEY_LOCK_COUNTDOWN_ENABLED = "lock_countdown_enabled"
+        private const val KEY_LOCK_DRAWING_ENABLED = "lock_drawing_enabled"
+        private const val KEY_LOCK_DRAWING_SHAPE = "lock_drawing_shape"
+        private const val KEY_LOCK_DRAWING_SCALE_PCT = "lock_drawing_scale_pct"
+        private const val KEY_LOCK_DRAWING_OFFSET_X_PCT = "lock_drawing_offset_x_pct"
+        private const val KEY_LOCK_DRAWING_OFFSET_Y_PCT = "lock_drawing_offset_y_pct"
         private const val WIDGET_MEDIA_DIR = "deep_sky_widgets"
         private const val COVER_THUMB_FILE = "countdown_cover.jpg"
+        private const val DRAWING_PREVIEW_FILE = "drawing_preview.png"
         private const val LOCK_BASE_FILE = "lock_base.jpg"
         private const val TICK_REQUEST_CODE = 64010
         const val ACTION_WIDGET_TICK = "com.vectevo.deep_sky.action.WIDGET_TICK"
@@ -75,6 +84,52 @@ class HomeWidgetCoordinator(private val context: Context) {
     }
 
     fun coverThumbnailFile(): File = File(mediaDir(), COVER_THUMB_FILE)
+
+    fun drawingPreviewFile(): File = File(mediaDir(), DRAWING_PREVIEW_FILE)
+
+    fun loadDrawingPreviewFile(): File? {
+        val f = File(appContext.noBackupFilesDir, "$WIDGET_MEDIA_DIR/$DRAWING_PREVIEW_FILE")
+        return if (f.isFile && f.length() > 0L) f else null
+    }
+
+    fun getDrawingPreviewHash(): String {
+        val f = loadDrawingPreviewFile() ?: return "none"
+        val stored = prefs.getString(KEY_DRAWING_PREVIEW_HASH, null)
+        if (!stored.isNullOrEmpty()) {
+            return stored
+        }
+        return "${f.length()}:${f.lastModified()}"
+    }
+
+    fun isLockCountdownEnabled(): Boolean =
+        prefs.getBoolean(KEY_LOCK_COUNTDOWN_ENABLED, true)
+
+    fun isLockDrawingEnabled(): Boolean =
+        prefs.getBoolean(KEY_LOCK_DRAWING_ENABLED, false)
+
+    fun getLockDrawingShape(): LockScreenLayoutCalculator.CardShape {
+        val raw = prefs.getString(KEY_LOCK_DRAWING_SHAPE, LockScreenLayoutCalculator.CardShape.CARD.storageValue)
+        return if (raw == LockScreenLayoutCalculator.CardShape.CARDLESS.storageValue) {
+            LockScreenLayoutCalculator.CardShape.CARDLESS
+        } else {
+            LockScreenLayoutCalculator.CardShape.CARD
+        }
+    }
+
+    fun getLockDrawingScalePercent(): Int =
+        LockScreenLayoutCalculator.clampScalePercent(
+            prefs.getInt(KEY_LOCK_DRAWING_SCALE_PCT, LockScreenLayoutCalculator.DEFAULT_SCALE_PERCENT),
+        )
+
+    fun getLockDrawingHorizontalOffsetPercent(): Int =
+        LockScreenLayoutCalculator.clampOffsetPercent(
+            prefs.getInt(KEY_LOCK_DRAWING_OFFSET_X_PCT, LockScreenLayoutCalculator.DEFAULT_HORIZONTAL_PERCENT),
+        )
+
+    fun getLockDrawingVerticalOffsetPercent(): Int =
+        LockScreenLayoutCalculator.clampOffsetPercent(
+            prefs.getInt(KEY_LOCK_DRAWING_OFFSET_Y_PCT, 76),
+        )
 
     fun lockBasePhotoFile(): File = File(mediaDir(), LOCK_BASE_FILE)
 
@@ -130,11 +185,22 @@ class HomeWidgetCoordinator(private val context: Context) {
         horizontalOffsetPercent: Int = getLockScreenHorizontalOffsetPercent(),
         cardShape: LockScreenLayoutCalculator.CardShape = getLockScreenCardShape(),
         scalePercent: Int = getLockScreenScalePercent(),
+        countdownEnabled: Boolean = isLockCountdownEnabled(),
+        drawingEnabled: Boolean = isLockDrawingEnabled(),
+        drawingShape: LockScreenLayoutCalculator.CardShape = getLockDrawingShape(),
+        drawingScalePercent: Int = getLockDrawingScalePercent(),
+        drawingHorizontalOffsetPercent: Int = getLockDrawingHorizontalOffsetPercent(),
+        drawingVerticalOffsetPercent: Int = getLockDrawingVerticalOffsetPercent(),
     ) {
         val cleanMode = if (backdropMode == BACKDROP_PHOTO) BACKDROP_PHOTO else BACKDROP_SKY
         val cleanOffsetY = LockScreenLayoutCalculator.clampOffsetPercent(offsetPercent)
         val cleanOffsetX = LockScreenLayoutCalculator.clampOffsetPercent(horizontalOffsetPercent)
         val cleanScale = LockScreenLayoutCalculator.clampScalePercent(scalePercent)
+        val cleanDrawingShape = if (drawingShape == LockScreenLayoutCalculator.CardShape.CARDLESS) {
+            LockScreenLayoutCalculator.CardShape.CARDLESS
+        } else {
+            LockScreenLayoutCalculator.CardShape.CARD
+        }
         prefs.edit()
             .putBoolean(KEY_LOCK_WALLPAPER_ENABLED, enabled)
             .putString(KEY_LOCK_WALLPAPER_BACKDROP, cleanMode)
@@ -142,6 +208,12 @@ class HomeWidgetCoordinator(private val context: Context) {
             .putInt(KEY_LOCK_WALLPAPER_OFFSET_X_PCT, cleanOffsetX)
             .putString(KEY_LOCK_WALLPAPER_SHAPE, cardShape.storageValue)
             .putInt(KEY_LOCK_WALLPAPER_SCALE_PCT, cleanScale)
+            .putBoolean(KEY_LOCK_COUNTDOWN_ENABLED, countdownEnabled)
+            .putBoolean(KEY_LOCK_DRAWING_ENABLED, drawingEnabled)
+            .putString(KEY_LOCK_DRAWING_SHAPE, cleanDrawingShape.storageValue)
+            .putInt(KEY_LOCK_DRAWING_SCALE_PCT, LockScreenLayoutCalculator.clampScalePercent(drawingScalePercent))
+            .putInt(KEY_LOCK_DRAWING_OFFSET_X_PCT, LockScreenLayoutCalculator.clampOffsetPercent(drawingHorizontalOffsetPercent))
+            .putInt(KEY_LOCK_DRAWING_OFFSET_Y_PCT, LockScreenLayoutCalculator.clampOffsetPercent(drawingVerticalOffsetPercent))
             .apply()
     }
 
@@ -233,7 +305,13 @@ class HomeWidgetCoordinator(private val context: Context) {
         val cardlessIds = manager.getAppWidgetIds(
             ComponentName(appContext, CountdownCardlessWidgetProvider::class.java),
         )
-        return cardIds + cardlessIds
+        val drawingCardIds = manager.getAppWidgetIds(
+            ComponentName(appContext, DrawingWidgetProvider::class.java),
+        )
+        val drawingCardlessIds = manager.getAppWidgetIds(
+            ComponentName(appContext, DrawingCardlessWidgetProvider::class.java),
+        )
+        return cardIds + cardlessIds + drawingCardIds + drawingCardlessIds
     }
 
     fun hasActiveWidgets(): Boolean = getActiveWidgetIds().isNotEmpty()
@@ -251,6 +329,7 @@ class HomeWidgetCoordinator(private val context: Context) {
     fun saveProjectionAndRefresh(
         projection: WidgetProjection,
         coverThumbnailBytes: ByteArray?,
+        drawingPreviewBytes: ByteArray? = null,
         fromBackground: Boolean = false,
     ): Boolean {
         synchronized(stateLock) {
@@ -266,10 +345,16 @@ class HomeWidgetCoordinator(private val context: Context) {
                 if (coverFile.exists()) {
                     coverFile.delete()
                 }
+                val drawingFile = drawingPreviewFile()
+                if (drawingFile.exists()) {
+                    drawingFile.delete()
+                }
                 prefs.edit()
                     .remove(KEY_PROJECTION_JSON)
                     .remove(KEY_COVER_THUMB_HASH)
                     .remove(KEY_COVER_THUMB_COUNTDOWN_ID)
+                    .remove(KEY_DRAWING_PREVIEW_HASH)
+                    .remove(KEY_DRAWING_PREVIEW_ID)
                     .apply()
                 cancelTickAlarm()
                 return true
@@ -323,6 +408,46 @@ class HomeWidgetCoordinator(private val context: Context) {
                     .apply()
             }
 
+            val drawingBytes = drawingPreviewBytes?.takeIf {
+                cleanProjection.paired &&
+                    !cleanProjection.isDiscreetOnly &&
+                    cleanProjection.drawing?.hasPreviewImage == true &&
+                    it.isNotEmpty()
+            }
+            val drawingFile = drawingPreviewFile()
+            val expectedDrawingId = cleanProjection.drawing?.drawingId
+            val shouldHaveDrawing = cleanProjection.paired &&
+                !cleanProjection.isDiscreetOnly &&
+                cleanProjection.drawing?.hasPreviewImage == true &&
+                !expectedDrawingId.isNullOrEmpty()
+            if (drawingBytes != null && shouldHaveDrawing) {
+                val newHash = sha256Hex(drawingBytes)
+                val storedHash = prefs.getString(KEY_DRAWING_PREVIEW_HASH, null)
+                val storedDrawingId = prefs.getString(KEY_DRAWING_PREVIEW_ID, null)
+                if (!drawingFile.isFile || storedHash != newHash || storedDrawingId != expectedDrawingId) {
+                    val tmp = File(drawingFile.parentFile, "$DRAWING_PREVIEW_FILE.${UUID.randomUUID()}.tmp")
+                    FileOutputStream(tmp).use { it.write(drawingBytes) }
+                    if (!tmp.renameTo(drawingFile)) {
+                        tmp.copyTo(drawingFile, overwrite = true)
+                        tmp.delete()
+                    }
+                    prefs.edit()
+                        .putString(KEY_DRAWING_PREVIEW_HASH, newHash)
+                        .putString(KEY_DRAWING_PREVIEW_ID, expectedDrawingId)
+                        .apply()
+                }
+            } else if (!shouldHaveDrawing ||
+                prefs.getString(KEY_DRAWING_PREVIEW_ID, null) != expectedDrawingId
+            ) {
+                if (drawingFile.exists()) {
+                    drawingFile.delete()
+                }
+                prefs.edit()
+                    .remove(KEY_DRAWING_PREVIEW_HASH)
+                    .remove(KEY_DRAWING_PREVIEW_ID)
+                    .apply()
+            }
+
             refreshAllWidgetsAndRescheduleTick()
             if (isLockScreenWallpaperEnabled()) {
                 runCatching {
@@ -338,6 +463,8 @@ class HomeWidgetCoordinator(private val context: Context) {
     fun refreshAllWidgetsAndRescheduleTick() {
         CountdownWidgetProvider.updateAllWidgets(appContext)
         CountdownCardlessWidgetProvider.updateAllWidgets(appContext)
+        DrawingWidgetProvider.updateAllWidgets(appContext)
+        DrawingCardlessWidgetProvider.updateAllWidgets(appContext)
         scheduleNextTickIfNeeded()
     }
 
@@ -405,6 +532,25 @@ class HomeWidgetCoordinator(private val context: Context) {
         }.getOrDefault(false)
     }
 
+    fun requestPinDrawingWidget(variant: String = WIDGET_VARIANT_CARD): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false
+        }
+        val manager = AppWidgetManager.getInstance(appContext) ?: return false
+        if (!manager.isRequestPinAppWidgetSupported) {
+            return false
+        }
+        val providerClass = if (variant.trim().lowercase() == WIDGET_VARIANT_CARDLESS) {
+            DrawingCardlessWidgetProvider::class.java
+        } else {
+            DrawingWidgetProvider::class.java
+        }
+        val provider = ComponentName(appContext, providerClass)
+        return runCatching {
+            manager.requestPinAppWidget(provider, null, null)
+        }.getOrDefault(false)
+    }
+
     fun getCapabilitiesMap(): Map<String, Any> {
         val manager = AppWidgetManager.getInstance(appContext)
         val canPin = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
@@ -426,6 +572,12 @@ class HomeWidgetCoordinator(private val context: Context) {
             "horizontalOffsetPercent" to getLockScreenHorizontalOffsetPercent(),
             "cardShape" to getLockScreenCardShape().storageValue,
             "scalePercent" to getLockScreenScalePercent(),
+            "lockCountdownEnabled" to isLockCountdownEnabled(),
+            "lockDrawingEnabled" to isLockDrawingEnabled(),
+            "drawingShape" to getLockDrawingShape().storageValue,
+            "drawingScalePercent" to getLockDrawingScalePercent(),
+            "drawingHorizontalOffsetPercent" to getLockDrawingHorizontalOffsetPercent(),
+            "drawingVerticalOffsetPercent" to getLockDrawingVerticalOffsetPercent(),
             "canvasWidth" to canvasW,
             "canvasHeight" to canvasH,
             "hasLockScreenBasePhoto" to hasLockScreenBasePhoto(),
@@ -456,6 +608,8 @@ class HomeWidgetCoordinator(private val context: Context) {
             }
             CountdownWidgetProvider.updateAllWidgets(appContext)
             CountdownCardlessWidgetProvider.updateAllWidgets(appContext)
+            DrawingWidgetProvider.updateAllWidgets(appContext)
+            DrawingCardlessWidgetProvider.updateAllWidgets(appContext)
         }
     }
 }

@@ -69,13 +69,21 @@ class LockScreenWallpaperCoordinator(
             horizontalOffsetPercent: Int = LockScreenLayoutCalculator.DEFAULT_HORIZONTAL_PERCENT,
             cardShape: LockScreenLayoutCalculator.CardShape = LockScreenLayoutCalculator.CardShape.CARD,
             scalePercent: Int = LockScreenLayoutCalculator.DEFAULT_SCALE_PERCENT,
+            countdownEnabled: Boolean = true,
+            drawingEnabled: Boolean = false,
+            drawingShape: LockScreenLayoutCalculator.CardShape = LockScreenLayoutCalculator.CardShape.CARD,
+            drawingScalePercent: Int = LockScreenLayoutCalculator.DEFAULT_SCALE_PERCENT,
+            drawingHorizontalOffsetPercent: Int = LockScreenLayoutCalculator.DEFAULT_HORIZONTAL_PERCENT,
+            drawingVerticalOffsetPercent: Int = 76,
+            drawingPreviewHash: String = "none",
         ): String {
             val discreet = !projection.showFullDetailsOnLockScreen
             val countdown = projection.countdown
             val phase = countdown?.let {
                 CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, nowMs)
             }
-            val visibleCard = projection.paired &&
+            val visibleCard = countdownEnabled &&
+                projection.paired &&
                 countdown != null &&
                 phase != null &&
                 phase != CountdownWidgetFormatter.CountdownPhase.EXPIRED
@@ -113,9 +121,20 @@ class LockScreenWallpaperCoordinator(
             } else {
                 "sky:${projection.themeMode}:${projection.skyPeriod}"
             }
-            return "v3|${canvasWidth}x$canvasHeight|lang:${projection.languageCode}|" +
+            val drawing = projection.drawing
+            val drawingPart = if (!drawingEnabled || !projection.paired || drawing == null) {
+                "draw:none"
+            } else if (discreet) {
+                "draw:discreet|turn:${drawing.isMyTurn}|shape:${drawingShape.storageValue}|pos:${drawingHorizontalOffsetPercent}x$drawingVerticalOffsetPercent|scale:$drawingScalePercent"
+            } else {
+                "draw:full|id:${drawing.drawingId}|turn:${drawing.isMyTurn}|n:${drawing.turnCount}|" +
+                    "note:${drawing.latestNote.orEmpty()}|shape:${drawingShape.storageValue}|" +
+                    "pos:${drawingHorizontalOffsetPercent}x$drawingVerticalOffsetPercent|scale:$drawingScalePercent|" +
+                    "prev:${if (drawing.hasPreviewImage) drawingPreviewHash else "none"}"
+            }
+            return "v4|${canvasWidth}x$canvasHeight|lang:${projection.languageCode}|" +
                 "shape:${cardShape.storageValue}|pos:${horizontalOffsetPercent}x$offsetPercent|" +
-                "scale:$scalePercent|$backdropPart|$cardPart"
+                "scale:$scalePercent|$backdropPart|$cardPart|$drawingPart"
         }
     }
 
@@ -172,6 +191,12 @@ class LockScreenWallpaperCoordinator(
             val offsetPctX = widgetCoordinator.getLockScreenHorizontalOffsetPercent()
             val cardShape = widgetCoordinator.getLockScreenCardShape()
             val scalePct = widgetCoordinator.getLockScreenScalePercent()
+            val countdownEnabled = widgetCoordinator.isLockCountdownEnabled()
+            val drawingEnabled = widgetCoordinator.isLockDrawingEnabled()
+            val drawingShape = widgetCoordinator.getLockDrawingShape()
+            val drawingScalePct = widgetCoordinator.getLockDrawingScalePercent()
+            val drawingOffsetPctX = widgetCoordinator.getLockDrawingHorizontalOffsetPercent()
+            val drawingOffsetPctY = widgetCoordinator.getLockDrawingVerticalOffsetPercent()
             val nowMs = System.currentTimeMillis()
             val wallpaperTimeMs = CountdownWidgetFormatter.quantizeWallpaperTimestampMs(
                 targetAtEpochMs = projection.countdown?.targetAtEpochMs,
@@ -190,6 +215,13 @@ class LockScreenWallpaperCoordinator(
                 horizontalOffsetPercent = offsetPctX,
                 cardShape = cardShape,
                 scalePercent = scalePct,
+                countdownEnabled = countdownEnabled,
+                drawingEnabled = drawingEnabled,
+                drawingShape = drawingShape,
+                drawingScalePercent = drawingScalePct,
+                drawingHorizontalOffsetPercent = drawingOffsetPctX,
+                drawingVerticalOffsetPercent = drawingOffsetPctY,
+                drawingPreviewHash = widgetCoordinator.getDrawingPreviewHash(),
             )
             if (!force &&
                 widgetCoordinator.wasLockScreenWallpaperApplied() &&
@@ -235,7 +267,9 @@ class LockScreenWallpaperCoordinator(
                 val phase = countdown?.let {
                     CountdownWidgetFormatter.classifyPhase(it.targetAtEpochMs, wallpaperTimeMs)
                 }
-                if (projection.paired &&
+                val locCtx = widgetCoordinator.localizedContext(projection.languageCode)
+                if (countdownEnabled &&
+                    projection.paired &&
                     countdown != null &&
                     phase != CountdownWidgetFormatter.CountdownPhase.EXPIRED
                 ) {
@@ -248,7 +282,6 @@ class LockScreenWallpaperCoordinator(
                         shape = cardShape,
                         scalePercent = scalePct,
                     )
-                    val locCtx = widgetCoordinator.localizedContext(projection.languageCode)
                     cardRenderer.render(
                         canvas = canvas,
                         bounds = bounds,
@@ -257,6 +290,35 @@ class LockScreenWallpaperCoordinator(
                         localizedCtx = locCtx,
                         nowMs = wallpaperTimeMs,
                     )
+                }
+                if (drawingEnabled && projection.paired && projection.drawing != null) {
+                    val drawingBitmap: Bitmap? = if (!discreet && projection.drawing.hasPreviewImage) {
+                        widgetCoordinator.loadDrawingPreviewFile()?.let { f ->
+                            runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+                        }
+                    } else {
+                        null
+                    }
+                    try {
+                        val drawingBounds = LockScreenLayoutCalculator.computeDrawingBounds(
+                            canvasWidth = canvasW,
+                            canvasHeight = canvasH,
+                            offsetPercent = drawingOffsetPctY,
+                            discreet = discreet,
+                            horizontalOffsetPercent = drawingOffsetPctX,
+                            shape = drawingShape,
+                            scalePercent = drawingScalePct,
+                        )
+                        DrawingLockScreenCardRenderer().render(
+                            canvas = canvas,
+                            bounds = drawingBounds,
+                            projection = projection,
+                            drawingBitmap = drawingBitmap,
+                            localizedCtx = locCtx,
+                        )
+                    } finally {
+                        drawingBitmap?.recycle()
+                    }
                 }
 
                 // Re-check enabled & paired right before handing pixels to WallpaperManager

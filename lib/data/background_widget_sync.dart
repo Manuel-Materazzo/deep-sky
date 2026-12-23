@@ -2,6 +2,7 @@ import 'dart:io' show Directory;
 
 import 'package:deep_sky/data/blob_api_client.dart';
 import 'package:deep_sky/data/couple_api_client.dart';
+import 'package:deep_sky/data/drawing_layer_compositor.dart';
 import 'package:deep_sky/data/encrypted_blob_service.dart';
 import 'package:deep_sky/data/encrypted_local_cache.dart';
 import 'package:deep_sky/data/pairing_and_sync_repository.dart';
@@ -9,6 +10,7 @@ import 'package:deep_sky/data/secure_key_store.dart';
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
 import 'package:deep_sky/domain/crypto/deep_sky_crypto.dart';
 import 'package:deep_sky/domain/crypto/e2ee_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/domain/platform_capabilities.dart';
 import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:deep_sky/platform/native_bridge.dart';
@@ -162,6 +164,7 @@ Future<bool> runHeadlessBackgroundWidgetSync({
     final WidgetProjection projection = WidgetProjectionMapper.build(
       paired: true,
       homeCountdown: sceneState.homeCountdown,
+      latestActiveDrawing: sceneState.latestActiveDrawing,
       languageCode: languageCode,
       isNight: sceneState.skyPeriod != SkyPeriod.day,
       skyPeriod: sceneState.skyPeriod,
@@ -173,6 +176,24 @@ Future<bool> runHeadlessBackgroundWidgetSync({
       partnerLabel: partnerLabel,
     );
 
+    final EncryptedBlobService blobService = EncryptedBlobService(
+      apiClient: BlobApiClient(
+        baseUrl: latestIdentity.serverUrl,
+        httpClient: resolvedHttp,
+        crypto: resolvedCrypto,
+        clientVersionCode: clientVersionCode,
+        protocolVersion: 1,
+      ),
+      crypto: resolvedCrypto,
+      cacheDirResolver: () async {
+        final String? dirPath = await resolvedBridge.getBlobCacheRootDir();
+        if (dirPath == null || dirPath.isEmpty) {
+          return null;
+        }
+        return Directory(dirPath);
+      },
+    );
+
     Uint8List? thumbnailBytes;
     final SharedCountdown? active = sceneState.homeCountdown;
     if (active != null &&
@@ -180,23 +201,6 @@ Future<bool> runHeadlessBackgroundWidgetSync({
         !projection.isDiscreetOnly &&
         projection.countdown?.hasCoverThumbnail == true) {
       try {
-        final EncryptedBlobService blobService = EncryptedBlobService(
-          apiClient: BlobApiClient(
-            baseUrl: latestIdentity.serverUrl,
-            httpClient: resolvedHttp,
-            crypto: resolvedCrypto,
-            clientVersionCode: clientVersionCode,
-            protocolVersion: 1,
-          ),
-          crypto: resolvedCrypto,
-          cacheDirResolver: () async {
-            final String? dirPath = await resolvedBridge.getBlobCacheRootDir();
-            if (dirPath == null || dirPath.isEmpty) {
-              return null;
-            }
-            return Directory(dirPath);
-          },
-        );
         final Uint8List rawCover = await blobService.loadDecryptedBlob(
           identity: latestIdentity,
           ref: active.coverBlob!,
@@ -209,9 +213,26 @@ Future<bool> runHeadlessBackgroundWidgetSync({
       }
     }
 
+    Uint8List? drawingPreviewBytes;
+    final SharedDrawing? activeDrawing = sceneState.latestActiveDrawing;
+    if (activeDrawing != null &&
+        !projection.isDiscreetOnly &&
+        projection.drawing?.hasPreviewImage == true) {
+      try {
+        drawingPreviewBytes = await DrawingLayerCompositor.buildWidgetPreviewPng(
+          blobService: blobService,
+          identity: latestIdentity,
+          drawing: activeDrawing,
+        );
+      } catch (_) {
+        // Fall back gracefully if a turn blob fails to fetch headlessly.
+      }
+    }
+
     await resolvedBridge.syncWidgetSnapshot(
       projection,
       coverThumbnailBytes: thumbnailBytes,
+      drawingPreviewBytes: drawingPreviewBytes,
       fromBackground: true,
     );
     return true;

@@ -172,6 +172,70 @@ object CountdownPhotoProcessor {
     }
 
     /**
+     * Decodes a user-selected image URI, applies EXIF orientation, scales to at most
+     * `maxDimension x maxDimension`, and re-encodes as a clean PNG with all EXIF/GPS
+     * metadata stripped (`S6-AND-01`, `S-05`, `ADR-0016`).
+     */
+    fun processToExifStrippedSquarePng(
+        context: Context,
+        uri: Uri,
+        maxDimension: Int = 512,
+    ): ByteArray {
+        val safeMax = maxDimension.coerceIn(128, 1024)
+        val resolver = context.contentResolver
+        val orientation = resolver.openInputStream(uri)?.use { stream ->
+            runCatching {
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL,
+                )
+            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        } ?: ExifInterface.ORIENTATION_NORMAL
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsStream = resolver.openInputStream(uri)
+            ?: throw IllegalStateException("Unable to open selected image.")
+        boundsStream.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        val srcWidth = bounds.outWidth
+        val srcHeight = bounds.outHeight
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            throw IllegalArgumentException("Unsupported or corrupted image.")
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = computeInSampleSize(srcWidth, srcHeight, safeMax * 2, safeMax * 2)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        } ?: throw IllegalStateException("Failed to decode selected image.")
+
+        var oriented = decoded
+        try {
+            oriented = applyExifOrientation(decoded, orientation)
+            val scaled = scaleDownToBounds(oriented, safeMax, safeMax)
+            try {
+                val out = ByteArrayOutputStream()
+                if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw IllegalStateException("PNG compression failed.")
+                }
+                return out.toByteArray()
+            } finally {
+                if (scaled !== oriented) {
+                    scaled.recycle()
+                }
+            }
+        } finally {
+            if (oriented !== decoded) {
+                oriented.recycle()
+            }
+            decoded.recycle()
+        }
+    }
+
+    /**
      * Produces a lightweight preview JPEG (`<= 360x640`) for the Flutter Settings live preview card.
      */
     fun createPreviewJpeg(

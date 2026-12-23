@@ -213,4 +213,60 @@ class LockScreenLayoutCalculator {
       snappedCenterX: snapped,
     );
   }
+
+  /// Exact 1:1 mirror of Android's `LockScreenLayoutCalculator.computeDrawingBounds` (`ADR-0016`).
+  static LockScreenCardBounds computeDrawingBounds({
+    required double canvasWidth,
+    required double canvasHeight,
+    required int verticalOffsetPercent,
+    required bool discreet,
+    int horizontalOffsetPercent = defaultHorizontalPercent,
+    LockScreenCardShape shape = LockScreenCardShape.card,
+    int scalePercent = defaultScalePercent,
+  }) {
+    final double w = math.max(canvasWidth, 1.0);
+    final double h = math.max(canvasHeight, 1.0);
+    final double scale = clampScalePercent(scalePercent) / 100.0;
+    final double xFrac = clampOffsetPercent(horizontalOffsetPercent) / 100.0;
+    final double yFrac = clampOffsetPercent(verticalOffsetPercent) / 100.0;
+
+    final double safeLeft = w * safeLeftFraction;
+    final double safeRight = w * safeRightFraction;
+    final double safeTop = h * safeTopFraction;
+    final double safeBottom = h * safeBottomFraction;
+    final double maxW = math.max(safeRight - safeLeft, 1.0);
+    final double maxH = math.max(safeBottom - safeTop, 1.0);
+
+    final LockScreenCardShape resolvedShape =
+        shape == LockScreenCardShape.cardless
+        ? LockScreenCardShape.cardless
+        : LockScreenCardShape.card;
+    final double cardWidth = (w * 0.78 * scale).clamp(w * 0.44, maxW);
+    final double rawHeight = discreet ? cardWidth * 0.30 : cardWidth * 0.76;
+    final double cardHeight = rawHeight.clamp(
+      w * 0.20,
+      math.min(maxH * 0.58, h * 0.42),
+    );
+    final double cornerRadius = resolvedShape == LockScreenCardShape.cardless
+        ? 0.0
+        : cardWidth * 0.068;
+
+    final double usableW = math.max(0.0, maxW - cardWidth);
+    final double usableH = math.max(0.0, maxH - cardHeight);
+    final double left = safeLeft + usableW * xFrac;
+    final double top = safeTop + usableH * yFrac;
+
+    return LockScreenCardBounds(
+      left: left,
+      top: top,
+      right: left + cardWidth,
+      bottom: top + cardHeight,
+      cornerRadius: cornerRadius,
+      shape: resolvedShape,
+      safeLeft: safeLeft,
+      safeTop: safeTop,
+      safeRight: safeRight,
+      safeBottom: safeBottom,
+    );
+  }
 }

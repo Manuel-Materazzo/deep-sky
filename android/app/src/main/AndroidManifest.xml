@@ -110,6 +110,28 @@
                 android:resource="@xml/countdown_cardless_widget_info" />
         </receiver>
         <receiver
+            android:name=".platform.widget.DrawingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_drawing_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/drawing_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".platform.widget.DrawingCardlessWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_drawing_cardless_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/drawing_cardless_widget_info" />
+        </receiver>
+        <receiver
             android:name=".platform.widget.WidgetRefreshReceiver"
             android:exported="true">
             <intent-filter>

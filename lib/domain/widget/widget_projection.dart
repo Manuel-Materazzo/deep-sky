@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:image/image.dart' as img;
 
@@ -67,6 +68,12 @@ class WidgetCapabilities {
     this.horizontalOffsetPercent = 50,
     this.cardShape = LockScreenCardShape.card,
     this.scalePercent = 100,
+    this.lockCountdownEnabled = true,
+    this.lockDrawingEnabled = false,
+    this.drawingShape = LockScreenCardShape.card,
+    this.drawingScalePercent = 100,
+    this.drawingHorizontalOffsetPercent = 50,
+    this.drawingVerticalOffsetPercent = 76,
     this.canvasWidth = 1080,
     this.canvasHeight = 2400,
     this.hasLockScreenBasePhoto = false,
@@ -83,6 +90,12 @@ class WidgetCapabilities {
   final int horizontalOffsetPercent;
   final LockScreenCardShape cardShape;
   final int scalePercent;
+  final bool lockCountdownEnabled;
+  final bool lockDrawingEnabled;
+  final LockScreenCardShape drawingShape;
+  final int drawingScalePercent;
+  final int drawingHorizontalOffsetPercent;
+  final int drawingVerticalOffsetPercent;
   final int canvasWidth;
   final int canvasHeight;
   final bool hasLockScreenBasePhoto;
@@ -114,6 +127,16 @@ class WidgetCapabilities {
           (map['horizontalOffsetPercent'] as num?)?.toInt() ?? 50,
       cardShape: LockScreenCardShape.fromStorage(map['cardShape'] as String?),
       scalePercent: (map['scalePercent'] as num?)?.toInt() ?? 100,
+      lockCountdownEnabled: map['lockCountdownEnabled'] as bool? ?? true,
+      lockDrawingEnabled: map['lockDrawingEnabled'] as bool? ?? false,
+      drawingShape: LockScreenCardShape.fromStorage(
+        map['drawingShape'] as String?,
+      ),
+      drawingScalePercent: (map['drawingScalePercent'] as num?)?.toInt() ?? 100,
+      drawingHorizontalOffsetPercent:
+          (map['drawingHorizontalOffsetPercent'] as num?)?.toInt() ?? 50,
+      drawingVerticalOffsetPercent:
+          (map['drawingVerticalOffsetPercent'] as num?)?.toInt() ?? 76,
       canvasWidth: (map['canvasWidth'] as num?)?.toInt() ?? 1080,
       canvasHeight: (map['canvasHeight'] as num?)?.toInt() ?? 2400,
       hasLockScreenBasePhoto: map['hasLockScreenBasePhoto'] as bool? ?? false,
@@ -152,7 +175,43 @@ class CountdownWidgetSlot {
   };
 }
 
-/// Versioned (`schemaVersion = 1`) widget projection payload (`ADR-0015`).
+/// Additive Drawing slot projection stored on-device for Android `RemoteViews`
+/// and `FLAG_LOCK` multi-widget composition (`ADR-0016`, `S-01`, `S-02`).
+class DrawingWidgetSlot {
+  const DrawingWidgetSlot({
+    required this.drawingId,
+    required this.isMyTurn,
+    required this.turnCount,
+    required this.updatedAtEpochMs,
+    this.hasPreviewImage = false,
+    this.title,
+    this.latestNote,
+    this.authorInitial,
+  });
+
+  final String drawingId;
+  final bool isMyTurn;
+  final int turnCount;
+  final int updatedAtEpochMs;
+  final bool hasPreviewImage;
+  final String? title;
+  final String? latestNote;
+  final String? authorInitial;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'drawingId': drawingId,
+    'isMyTurn': isMyTurn,
+    'turnCount': turnCount,
+    'updatedAtEpochMs': updatedAtEpochMs,
+    'hasPreviewImage': hasPreviewImage,
+    if (title != null && title!.isNotEmpty) 'title': title,
+    if (latestNote != null && latestNote!.isNotEmpty) 'latestNote': latestNote,
+    if (authorInitial != null && authorInitial!.isNotEmpty)
+      'authorInitial': authorInitial,
+  };
+}
+
+/// Versioned (`schemaVersion = 1`) widget projection payload (`ADR-0015`, `ADR-0016`).
 class WidgetProjection {
   const WidgetProjection({
     this.schemaVersion = currentSchemaVersion,
@@ -165,6 +224,7 @@ class WidgetProjection {
     required this.updatedAtEpochMs,
     this.partnerInitial,
     this.countdown,
+    this.drawing,
   });
 
   static const int currentSchemaVersion = 1;
@@ -179,6 +239,7 @@ class WidgetProjection {
   final int updatedAtEpochMs;
   final String? partnerInitial;
   final CountdownWidgetSlot? countdown;
+  final DrawingWidgetSlot? drawing;
 
   bool get isDiscreetOnly =>
       discreetHomeWidgets && !showFullDetailsOnLockScreen;
@@ -199,6 +260,7 @@ class WidgetProjection {
       'partnerInitial': partnerInitial,
     'slots': <String, Object?>{
       if (paired && countdown != null) 'countdown': countdown!.toJson(),
+      if (paired && drawing != null) 'drawing': drawing!.toJson(),
     },
   };
 
@@ -209,7 +271,10 @@ class WidgetProjection {
       '${isDiscreetOnly ? "" : (partnerInitial ?? "")}|'
       '${countdown?.countdownId}|${countdown?.emoji}|${countdown?.title}|'
       '${countdown?.location}|${countdown?.targetAtEpochMs}|'
-      '${countdown?.hasCoverThumbnail}';
+      '${countdown?.hasCoverThumbnail}|'
+      '${drawing?.drawingId}|${drawing?.isMyTurn}|${drawing?.turnCount}|'
+      '${drawing?.updatedAtEpochMs}|${drawing?.title}|${drawing?.latestNote}|'
+      '${drawing?.hasPreviewImage}';
 }
 
 /// Pure-Dart mapper projecting decrypted Countdown state into [WidgetProjection]
@@ -250,6 +315,7 @@ class WidgetProjectionMapper {
   static WidgetProjection build({
     required bool paired,
     required SharedCountdown? homeCountdown,
+    SharedDrawing? latestActiveDrawing,
     required String languageCode,
     required bool isNight,
     required SkyPeriod skyPeriod,
@@ -285,6 +351,32 @@ class WidgetProjectionMapper {
       );
     }
 
+    DrawingWidgetSlot? drawingSlot;
+    if (paired &&
+        latestActiveDrawing != null &&
+        !latestActiveDrawing.isArchived &&
+        latestActiveDrawing.turns.isNotEmpty) {
+      final DrawingTurn? lastTurn = latestActiveDrawing.latestTurn;
+      drawingSlot = DrawingWidgetSlot(
+        drawingId: latestActiveDrawing.drawingId,
+        isMyTurn: latestActiveDrawing.isMyTurn,
+        turnCount: latestActiveDrawing.turnCount,
+        updatedAtEpochMs: latestActiveDrawing.updatedAtUtc
+            .toUtc()
+            .millisecondsSinceEpoch,
+        hasPreviewImage: !discreetOnly,
+        title: discreetOnly
+            ? null
+            : latestActiveDrawing.resolvedTitle(cleanLang),
+        latestNote: discreetOnly ? null : lastTurn?.note,
+        authorInitial: discreetOnly
+            ? null
+            : (lastTurn?.isFromLocalUser == true
+                  ? (cleanLang == 'en' ? 'Y' : 'T')
+                  : cleanInitial),
+      );
+    }
+
     return WidgetProjection(
       paired: paired,
       languageCode: cleanLang,
@@ -295,6 +387,7 @@ class WidgetProjectionMapper {
       updatedAtEpochMs: resolvedNow.millisecondsSinceEpoch,
       partnerInitial: cleanInitial,
       countdown: slot,
+      drawing: drawingSlot,
     );
   }
 
