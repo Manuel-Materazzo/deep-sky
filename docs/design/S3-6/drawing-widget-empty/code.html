@@ -1,0 +1,374 @@
+<!DOCTYPE html><html class="dark" lang="it"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Widget Disegno Android - Vuoto — Lucciola</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,300..800;1,6..12,300..800&amp;family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    @layer base {
+      html, body {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: #13091e;
+        color: #eedcfa;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.8); }
+      50% { opacity: 0.9; transform: scale(1.15); }
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .anim-twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+    .anim-twinkle-delay { animation: twinkle 4.1s ease-in-out infinite 1.2s; }
+    .anim-live { animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    .wallpaper-bg {
+      background:
+        radial-gradient(circle at 20% 18%, rgba(244, 114, 182, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 82% 35%, rgba(251, 191, 36, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(137, 25, 51, 0.22) 0%, transparent 55%),
+        linear-gradient(175deg, #13091e 0%, #190f24 45%, #120b1d 100%);
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary-fixed-dim": "#ffafd3",
+            "on-primary-fixed": "#3d0026",
+            "night-surface": "#231832",
+            "on-background": "#eedcfa",
+            "inverse-surface": "#eedcfa",
+            "background": "#190f24",
+            "on-tertiary-fixed": "#261a00",
+            "tertiary": "#f9bd22",
+            "tertiary-container": "#ca9700",
+            "secondary-container": "#891933",
+            "inverse-on-surface": "#372c42",
+            "surface-tint": "#ffafd3",
+            "surface-container-highest": "#3b3047",
+            "on-surface-variant": "#dac0c9",
+            "on-secondary-fixed": "#400010",
+            "blush-petal": "#fda4af",
+            "blush-core": "#f472b6",
+            "lantern-amber-soft": "#fde68a",
+            "surface-variant": "#3b3047",
+            "secondary-fixed-dim": "#ffb2b9",
+            "secondary-fixed": "#ffdadc",
+            "lantern-glow": "#fbbf24",
+            "tertiary-fixed": "#ffdf9f",
+            "on-secondary-container": "#ff97a3",
+            "inverse-primary": "#a43073",
+            "surface-container-high": "#30253c",
+            "on-tertiary-fixed-variant": "#5c4300",
+            "on-error-container": "#ffdad6",
+            "night-elevated": "#2f2242",
+            "blush-soft": "#fbcfe8",
+            "primary": "#ffafd3",
+            "surface": "#190f24",
+            "on-primary": "#620040",
+            "secondary": "#ffb2b9",
+            "on-surface": "#eedcfa",
+            "night-plum": "#1a1025",
+            "surface-bright": "#40344c",
+            "rose-vivid": "#fb7185",
+            "primary-container": "#f472b6",
+            "error-container": "#93000a",
+            "on-primary-container": "#6d0047",
+            "tertiary-fixed-dim": "#f9bd22",
+            "on-error": "#690005",
+            "on-tertiary": "#402d00",
+            "blush-mist": "#fff1f2",
+            "night-indigo": "#130d1e",
+            "primary-fixed": "#ffd8e7",
+            "surface-container": "#251b31",
+            "on-primary-fixed-variant": "#85145a",
+            "outline": "#a28a93",
+            "on-tertiary-container": "#473300",
+            "on-secondary-fixed-variant": "#891933",
+            "error": "#ffb4ab",
+            "outline-variant": "#544249",
+            "surface-dim": "#190f24",
+            "surface-container-lowest": "#13091e",
+            "on-secondary": "#67001f",
+            "surface-container-low": "#21172c"
+          },
+          fontFamily: {
+            "headline-xl": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-md": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "label-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "label-md": ["Plus Jakarta Sans", "sans-serif"],
+            "label-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "body-lg": ["Nunito Sans", "sans-serif"],
+            "body-md": ["Nunito Sans", "sans-serif"],
+            "body-sm": ["Nunito Sans", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container">
+  <!-- Android Smartphone Homescreen Container -->
+  <div class="relative w-full min-h-[884px] wallpaper-bg flex flex-col justify-between overflow-hidden select-none" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Ambient Night Sky Wallpaper Sparkles -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+      <span class="absolute top-[11%] left-[14%] w-1.5 h-1.5 rounded-full bg-lantern-amber-soft/60 anim-twinkle"></span>
+      <span class="absolute top-[16%] right-[18%] w-1 h-1 rounded-full bg-blush-soft/55 anim-twinkle-delay"></span>
+      <span class="absolute top-[42%] left-[8%] w-1 h-1 rounded-full bg-lantern-glow/50 anim-twinkle-delay"></span>
+      <span class="absolute top-[55%] right-[10%] w-1.5 h-1.5 rounded-full bg-blush-petal/50 anim-twinkle"></span>
+    </div>
+
+    <!-- Top Region: Android Status Bar + At a Glance + Widget Grid -->
+    <div class="relative z-10 flex flex-col w-full">
+
+      <!-- 1. Android Status Bar -->
+      <header class="w-full pt-safe px-5 h-11 flex items-center justify-between text-on-surface/90">
+        <div class="flex items-center gap-2">
+          <span class="font-label-md text-[13px] font-semibold tracking-tight tabular-nums">21:42</span>
+          <span class="material-symbols-outlined text-[13px] text-blush-petal" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+          <span class="material-symbols-outlined text-[13px] text-on-surface-variant">chat_bubble</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-sm text-[10px] font-semibold text-on-surface/80 tracking-tight">5G</span>
+          <span class="material-symbols-outlined text-[15px] text-on-surface/90">signal_cellular_alt</span>
+          <span class="material-symbols-outlined text-[15px] text-on-surface/90">wifi</span>
+          <div class="flex items-center gap-0.5 ml-0.5">
+            <span class="material-symbols-outlined text-[16px] text-on-surface/90 rotate-90">battery_5_bar</span>
+            <span class="font-label-sm text-[11px] font-medium tabular-nums text-on-surface/85">88%</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. Android "At a Glance" Header -->
+      <section class="px-5 pt-3 pb-4 flex items-center justify-between">
+        <div class="flex flex-col gap-0.5">
+          <p class="font-headline-sm text-[19px] font-semibold tracking-tight text-blush-mist">Mar 8 Dic</p>
+          <div class="flex items-center gap-1.5 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px] text-lantern-amber-soft" style="font-variation-settings: &#39;FILL&#39; 1;">bedtime</span>
+            <span class="font-body-sm text-[13px]">Cielo sereno • 14°C</span>
+          </div>
+        </div>
+        <div class="px-2.5 py-1 rounded-full bg-surface-container/70 border border-outline-variant/40 backdrop-blur-md flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-blush-core"></span>
+          
+        </div>
+      </section>
+
+      <!-- 3. Android 4-Column Homescreen Grid -->
+      <main class="px-4 grid grid-cols-4 gap-3.5 w-full">
+
+        <!-- WIDGET 1: Large Square Draw Mode Widget (Empty State) -->
+        <section class="col-span-4">
+          <button type="button" data-widget="4x4" class="widget-card group relative w-full h-[300px] overflow-hidden rounded-3xl border border-primary/20 bg-surface-container-lowest/95 shadow-[0_14px_34px_rgba(10,6,20,0.65)] transition-all duration-300 hover:border-primary/45 active:scale-[0.985] text-left cursor-pointer flex flex-col justify-between p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <!-- Subtle Dot-Grid Sketch Canvas Background -->
+            <div class="absolute inset-0 pointer-events-none opacity-55" style="background-image: radial-gradient(rgba(255, 241, 242, 0.14) 1px, transparent 1px); background-size: 16px 16px;"></div>
+            <!-- Soft Ambient Glow -->
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(244,114,182,0.08),transparent_65%)] pointer-events-none"></div>
+
+            <!-- Top Row: Subtle Blank Sheet Pill -->
+            <div class="relative z-10 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-outline-variant/30 shadow-md">
+                <span class="w-2 h-2 rounded-full bg-outline/60"></span>
+                <span class="font-label-sm text-[11px] text-on-surface-variant font-semibold">Foglio bianco</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-background/75 backdrop-blur-md border border-white/10 font-label-sm text-[10px] text-on-surface-variant font-semibold tabular-nums">4×4</span>
+            </div>
+
+            <!-- Center Empty Canvas Prompt -->
+            <div class="relative z-10 flex flex-col items-center justify-center text-center gap-2.5 my-auto px-4">
+              <div class="w-14 h-14 rounded-2xl bg-surface-container/80 border border-dashed border-primary/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform duration-300">
+                <span class="material-symbols-outlined text-[26px] text-blush-petal" style="font-variation-settings: &#39;FILL&#39; 1;">gesture</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <p class="font-headline-sm text-[16px] font-semibold text-blush-mist">Nessun disegno ancora</p>
+                <p class="font-body-sm text-[12px] text-on-surface-variant">Lascia il primo tratto per Anna</p>
+              </div>
+            </div>
+
+            <!-- Bottom Row: Attribution + Start CTA Pill -->
+            <div class="relative z-10 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-7 h-7 rounded-full bg-surface-container border border-outline-variant/35 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-on-surface-variant">edit</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <p class="font-label-sm text-[12px] font-semibold text-blush-mist truncate">Lavagna condivisa</p>
+                  <p class="font-body-sm text-[11px] text-on-surface-variant truncate">Pronta per iniziare</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 bg-primary/20 border border-primary/35 px-3 py-1.5 rounded-xl backdrop-blur-md">
+                <span class="material-symbols-outlined text-[14px] text-blush-mist" style="font-variation-settings: &#39;FILL&#39; 1;">brush</span>
+                <span class="font-label-sm text-[11px] font-semibold text-blush-mist">Inizia</span>
+              </div>
+            </div>
+          </button>
+        </section>
+
+        <!-- WIDGET 2: 2×2 Draw Mode Widget (Empty State) -->
+        <section class="col-span-2">
+          <button type="button" data-widget="2x2" class="widget-card group relative w-full h-[176px] overflow-hidden rounded-3xl border border-primary/20 bg-surface-container-lowest/95 shadow-[0_14px_34px_rgba(10,6,20,0.65)] transition-all duration-300 hover:border-primary/45 active:scale-[0.98] text-left flex flex-col justify-between p-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <!-- Dot-Grid Canvas Background -->
+            <div class="absolute inset-0 pointer-events-none opacity-55" style="background-image: radial-gradient(rgba(255, 241, 242, 0.14) 1px, transparent 1px); background-size: 12px 12px;"></div>
+
+            <!-- Top Row: Brush Badge + 2×2 Size Tag -->
+            <div class="relative z-10 flex items-center justify-between w-full">
+              <div class="w-8 h-8 rounded-full bg-background/85 backdrop-blur-md border border-outline-variant/35 flex items-center justify-center shadow-sm">
+                <span class="material-symbols-outlined text-[16px] text-blush-petal">brush</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-background/75 backdrop-blur-md border border-white/10 font-label-sm text-[10px] text-on-surface-variant font-semibold tabular-nums">2×2</span>
+            </div>
+
+            <!-- Center Subtle Dashed Prompt -->
+            <div class="relative z-10 flex items-center justify-center my-auto">
+              <div class="w-10 h-10 rounded-full border border-dashed border-primary/30 bg-surface-container/50 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <span class="material-symbols-outlined text-[18px] text-blush-soft/80">add</span>
+              </div>
+            </div>
+
+            <!-- Bottom Compact Stack: Empty Status & Palette Dots -->
+            <div class="relative z-10 flex flex-col gap-1.5 w-full">
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-outline/60 shrink-0"></span>
+                <span class="font-label-sm text-[10px] text-on-surface-variant font-semibold tracking-tight truncate">Foglio bianco</span>
+              </div>
+
+              <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                <div class="flex flex-col min-w-0">
+                  <p class="font-label-md text-[12px] font-semibold text-blush-mist leading-tight truncate">Disegno</p>
+                  <p class="font-body-sm text-[10px] text-on-surface-variant leading-tight truncate">Tocca per iniziare</p>
+                </div>
+                <!-- Mini Pastel Palette Indicator -->
+                <div class="flex items-center -space-x-1 shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blush-core border border-background"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-lantern-amber-soft border border-background"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-blush-mist border border-background"></span>
+                </div>
+              </div>
+            </div>
+          </button>
+        </section>
+
+        <!-- RIGHT 2×2 QUADRANT: Android App Icons (including Lucciola) -->
+        
+
+      </main>
+    </div>
+
+    <!-- Bottom Region: Android Search Pill + Dock + Gesture Bar -->
+    <footer class="relative z-10 w-full px-4 pb-3 pt-4 flex flex-col gap-4 pb-safe">
+      <!-- Subtle Launch Toast -->
+      <div id="androidToast" class="mx-auto px-4 py-2 rounded-full bg-surface-container-highest/95 border border-primary/30 shadow-lg flex items-center gap-2 opacity-0 translate-y-2 pointer-events-none transition-all duration-300">
+        <span class="material-symbols-outlined text-[15px] text-blush-petal" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+        <span id="androidToastText" class="font-label-sm text-[12px] text-blush-mist font-medium">Apertura di Lucciola • Natale Insieme</span>
+      </div>
+
+      <!-- Pixel-style Search Bar -->
+      <div class="w-full h-12 px-4 rounded-full bg-surface-container/85 backdrop-blur-xl border border-white/10 shadow-lg flex items-center justify-between">
+        <div class="flex items-center gap-3 text-on-surface-variant">
+          <span class="material-symbols-outlined text-[20px] text-blush-petal">search</span>
+          <span class="font-body-sm text-[13px] text-on-surface-variant/80">Cerca app e ricordi...</span>
+        </div>
+        <div class="flex items-center gap-3 text-on-surface-variant">
+          <span class="material-symbols-outlined text-[19px]">mic</span>
+          <span class="material-symbols-outlined text-[19px]">photo_camera</span>
+        </div>
+      </div>
+
+      <!-- Android Pinned Dock -->
+      <div class="w-full px-3 flex items-center justify-around">
+        <button type="button" aria-label="Telefono" class="w-13 h-13 p-3 rounded-2xl bg-night-elevated/85 border border-white/10 flex items-center justify-center active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[24px] text-on-surface" style="font-variation-settings: &#39;FILL&#39; 1;">call</span>
+        </button>
+        <button type="button" aria-label="Messaggi" class="w-13 h-13 p-3 rounded-2xl bg-night-elevated/85 border border-white/10 flex items-center justify-center active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[24px] text-blush-soft" style="font-variation-settings: &#39;FILL&#39; 1;">chat</span>
+        </button>
+        <button type="button" aria-label="Browser" class="w-13 h-13 p-3 rounded-2xl bg-night-elevated/85 border border-white/10 flex items-center justify-center active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[24px] text-lantern-amber-soft" style="font-variation-settings: &#39;FILL&#39; 1;">explore</span>
+        </button>
+        <button type="button" aria-label="Fotocamera" class="w-13 h-13 p-3 rounded-2xl bg-night-elevated/85 border border-white/10 flex items-center justify-center active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[24px] text-on-surface" style="font-variation-settings: &#39;FILL&#39; 1;">photo_camera</span>
+        </button>
+      </div>
+
+      <!-- Android System Gesture Navigation Pill -->
+      <div class="w-full flex justify-center pt-1">
+        <div class="w-28 h-1 rounded-full bg-on-surface/40"></div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function() {
+      // Live ticking seconds synchronized across both 4x2 and 2x2 widgets
+      const secsEls = document.querySelectorAll('.cd-secs');
+      let secs = 57;
+      setInterval(() => {
+        secs--;
+        if (secs < 0) secs = 59;
+        const formatted = secs.toString().padStart(2, '0');
+        secsEls.forEach(el => { el.textContent = formatted; });
+      }, 1000);
+
+      // Interactive tap feedback on widgets and Lucciola icon
+      const toast = document.getElementById('androidToast');
+      const toastText = document.getElementById('androidToastText');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        if (!toast || !toastText) return;
+        toastText.textContent = msg;
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2400);
+      }
+
+      document.querySelectorAll('.widget-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const size = card.getAttribute('data-widget');
+          showToast('Widget ' + size + ' • Apertura Disegno in Lucciola');
+        });
+      });
+
+      document.querySelectorAll('.app-icon-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const label = btn.querySelector('span:last-child')?.textContent || 'App';
+          showToast('Apertura di ' + label);
+        });
+      });
+    })();
+  </script>
+
+
+<iframe data-snapdom-internal aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

@@ -1,0 +1,684 @@
+<!DOCTYPE html><html class="dark" lang="it"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="shell-type" content="mobile_tab">
+  <title>Disegno a Turni - F-05 — Lucciola</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,300..800;1,6..12,300..800&amp;family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    @layer base {
+      html, body {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: #190f24;
+        color: #eedcfa;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .anim-live { animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary-fixed-dim": "#ffafd3",
+            "on-primary-fixed": "#3d0026",
+            "night-surface": "#231832",
+            "on-background": "#eedcfa",
+            "inverse-surface": "#eedcfa",
+            "background": "#190f24",
+            "on-tertiary-fixed": "#261a00",
+            "tertiary": "#f9bd22",
+            "tertiary-container": "#ca9700",
+            "secondary-container": "#891933",
+            "inverse-on-surface": "#372c42",
+            "surface-tint": "#ffafd3",
+            "surface-container-highest": "#3b3047",
+            "on-surface-variant": "#dac0c9",
+            "on-secondary-fixed": "#400010",
+            "blush-petal": "#fda4af",
+            "blush-core": "#f472b6",
+            "lantern-amber-soft": "#fde68a",
+            "surface-variant": "#3b3047",
+            "secondary-fixed-dim": "#ffb2b9",
+            "secondary-fixed": "#ffdadc",
+            "lantern-glow": "#fbbf24",
+            "tertiary-fixed": "#ffdf9f",
+            "on-secondary-container": "#ff97a3",
+            "inverse-primary": "#a43073",
+            "surface-container-high": "#30253c",
+            "on-tertiary-fixed-variant": "#5c4300",
+            "on-error-container": "#ffdad6",
+            "night-elevated": "#2f2242",
+            "blush-soft": "#fbcfe8",
+            "primary": "#ffafd3",
+            "surface": "#190f24",
+            "on-primary": "#620040",
+            "secondary": "#ffb2b9",
+            "on-surface": "#eedcfa",
+            "night-plum": "#1a1025",
+            "surface-bright": "#40344c",
+            "rose-vivid": "#fb7185",
+            "primary-container": "#f472b6",
+            "error-container": "#93000a",
+            "on-primary-container": "#6d0047",
+            "tertiary-fixed-dim": "#f9bd22",
+            "on-error": "#690005",
+            "on-tertiary": "#402d00",
+            "blush-mist": "#fff1f2",
+            "night-indigo": "#130d1e",
+            "primary-fixed": "#ffd8e7",
+            "surface-container": "#251b31",
+            "on-primary-fixed-variant": "#85145a",
+            "outline": "#a28a93",
+            "on-tertiary-container": "#473300",
+            "on-secondary-fixed-variant": "#891933",
+            "error": "#ffb4ab",
+            "outline-variant": "#544249",
+            "surface-dim": "#190f24",
+            "surface-container-lowest": "#13091e",
+            "on-secondary": "#67001f",
+            "surface-container-low": "#21172c"
+          },
+          fontFamily: {
+            "headline-xl": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-md": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "label-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "label-md": ["Plus Jakarta Sans", "sans-serif"],
+            "label-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "body-lg": ["Nunito Sans", "sans-serif"],
+            "body-md": ["Nunito Sans", "sans-serif"],
+            "body-sm": ["Nunito Sans", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-background font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container min-h-[884px] flex flex-col justify-between relative overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Ambient Soft Night Glows -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+    <div class="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-blush-core/10 blur-3xl"></div>
+    <div class="absolute bottom-24 -left-16 w-56 h-56 rounded-full bg-lantern-glow/10 blur-3xl"></div>
+  </div>
+
+  <!-- 1. Contextual Top Header -->
+  <header class="sticky top-0 w-full z-40 pt-safe bg-background/85 backdrop-blur-xl border-b border-primary/10">
+    <div class="h-16 px-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="history.back()" aria-label="Torna a Casa" class="w-10 h-10 rounded-full bg-surface-container border border-outline-variant/25 flex items-center justify-center text-on-surface hover:border-primary/40 active:scale-95 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 class="font-headline-sm text-[18px] leading-tight font-semibold tracking-tight text-blush-mist truncate">Disegno a turni</h1>
+          <div class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-lantern-glow anim-live shrink-0"></span>
+            <span class="font-label-sm text-[11px] text-blush-soft font-medium truncate">Tocca a te • Senza fretta</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas Utility Actions: Undo & Clear -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="undoBtn" type="button" aria-label="Annulla tratto" class="w-10 h-10 rounded-full bg-surface-container border border-outline-variant/25 flex items-center justify-center text-on-surface-variant hover:text-blush-mist hover:border-primary/40 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[19px]">undo</span>
+        </button>
+        <button id="clearBtn" type="button" aria-label="Pulisci lavagna" class="w-10 h-10 rounded-full bg-surface-container border border-outline-variant/25 flex items-center justify-center text-on-surface-variant hover:text-blush-petal hover:border-primary/40 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[19px]">delete_outline</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Main Drawing Workspace -->
+  <main class="relative z-10 flex-1 flex flex-col gap-3.5 px-4 pt-3 pb-24 pb-safe w-full max-w-[460px] mx-auto">
+
+    <!-- Partner Turn Context Pill -->
+    <section class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-surface-container/90 border border-primary/20 backdrop-blur-md">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center shrink-0">
+          <span class="font-label-sm text-[12px] font-bold text-blush-petal">A</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <p class="font-label-sm text-[12px] font-semibold text-blush-mist truncate">Anna ha iniziato lo schizzo</p>
+          <p class="font-body-sm text-[11px] text-on-surface-variant truncate">14 min fa • Aggiungi il tuo tratto</p>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 rounded-full bg-night-elevated border border-primary/25 font-label-sm text-[10px] text-blush-soft font-semibold shrink-0">Turno 2</span>
+    </section>
+
+    <!-- Shared Dot-Grid Sketch Canvas -->
+    <section class="relative w-full aspect-square rounded-3xl border border-primary/30 bg-surface-container-lowest shadow-[0_16px_36px_rgba(10,6,20,0.65)] overflow-hidden">
+      <!-- Subtle Dot-Grid Texture -->
+      <div class="absolute inset-0 pointer-events-none opacity-65" style="background-image: radial-gradient(rgba(255, 241, 242, 0.14) 1px, transparent 1px); background-size: 16px 16px;"></div>
+
+      <!-- Interactive HTML5 Drawing Canvas -->
+      <canvas id="drawCanvas" class="relative z-10 w-full h-full touch-none cursor-crosshair block" width="0" height="0"></canvas>
+
+      <!-- Subtle Floating Hint Badge -->
+      <div id="canvasHint" class="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-background/80 backdrop-blur-md border border-white/10 transition-opacity duration-300">
+        <span class="material-symbols-outlined text-[13px] text-lantern-amber-soft" style="font-variation-settings: &#39;FILL&#39; 1;">gesture</span>
+        <span class="font-label-sm text-[10px] text-on-surface-variant font-medium">Disegna con il dito</span>
+      </div>
+    </section>
+
+    <!-- Minimalist Drawing Toolbar (Pastel + RGB Palette, Stroke Sizes, Insert Text/Emoji) -->
+    <section class="flex flex-col gap-3 p-3.5 rounded-2xl bg-surface-container/90 border border-outline-variant/25 backdrop-blur-md">
+      <!-- Row 1: Pastel Colors + RGB Selector + Brush Sizes -->
+      <div class="flex items-center justify-between gap-2">
+        <!-- Pastel Color Swatches + RGB Color Picker -->
+        <div class="flex items-center gap-1.5" role="group" aria-label="Colori e selettore RGB">
+          <button type="button" data-color="#f472b6" aria-label="Rosa cipria" class="color-btn w-7 h-7 rounded-full bg-blush-core ring-2 ring-blush-mist ring-offset-2 ring-offset-surface-container transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"></button>
+          <button type="button" data-color="#fde68a" aria-label="Luce calda" class="color-btn w-7 h-7 rounded-full bg-lantern-amber-soft border border-white/15 transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"></button>
+          <button type="button" data-color="#fff1f2" aria-label="Chiaro di luna" class="color-btn w-7 h-7 rounded-full bg-blush-mist border border-white/15 transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"></button>
+          <button type="button" data-color="#fda4af" aria-label="Petalo" class="color-btn w-7 h-7 rounded-full bg-blush-petal border border-white/15 transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"></button>
+          <!-- RGB Color Selector -->
+          <label id="rgbPickerLabel" aria-label="Selettore colore RGB" title="Scegli colore RGB" class="relative w-7 h-7 rounded-full p-0.5 cursor-pointer transition-transform active:scale-90 flex items-center justify-center shrink-0" style="background: conic-gradient(#f472b6, #fbbf24, #34d399, #60a5fa, #c084fc, #f472b6);">
+            <span id="rgbPreviewDot" class="w-full h-full rounded-full bg-surface-container flex items-center justify-center border border-background">
+              <span class="material-symbols-outlined text-[13px] text-blush-mist">palette</span>
+            </span>
+            <input id="rgbColorPicker" type="color" value="#f472b6" aria-label="Colore RGB personalizzato" class="sr-only">
+          </label>
+        </div>
+
+        <!-- Brush Stroke Widths -->
+        <div class="flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded-full border border-outline-variant/20" role="group" aria-label="Spessore tratto">
+          <button type="button" data-size="3" aria-label="Tratto fine" class="size-btn w-7 h-7 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="w-1.5 h-1.5 rounded-full bg-blush-mist"></span>
+          </button>
+          <button type="button" data-size="6" aria-label="Tratto medio" class="size-btn w-7 h-7 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="w-2.5 h-2.5 rounded-full bg-blush-mist"></span>
+          </button>
+          <button type="button" data-size="11" aria-label="Tratto spesso" class="size-btn w-7 h-7 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="w-3.5 h-3.5 rounded-full bg-blush-mist"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Instrument Bar (Hand, Brush, Eraser, Bucket, Text, Image) -->
+      <div class="pt-2.5 border-t border-white/10">
+        <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Strumenti di disegno">
+          <button type="button" data-tool="hand" aria-label="Mano (sposta)" class="tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[18px]">pan_tool</span>
+            <span class="font-label-sm text-[10px] leading-none">Mano</span>
+          </button>
+          <button type="button" data-tool="brush" aria-label="Pennello" aria-pressed="true" class="tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-primary/20 border border-primary/45 text-blush-mist font-semibold active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">brush</span>
+            <span class="font-label-sm text-[10px] leading-none">Pennello</span>
+          </button>
+          <button type="button" data-tool="eraser" aria-label="Gomma" class="tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[18px]">ink_eraser</span>
+            <span class="font-label-sm text-[10px] leading-none">Gomma</span>
+          </button>
+          <button type="button" data-tool="bucket" aria-label="Secchiello" class="tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[18px]">format_color_fill</span>
+            <span class="font-label-sm text-[10px] leading-none">Riempi</span>
+          </button>
+          <button type="button" data-tool="text" aria-label="Testo o emoji" class="tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[18px]">title</span>
+            <span class="font-label-sm text-[10px] leading-none">Testo</span>
+          </button>
+          <label for="canvasImageInput" aria-label="Aggiungi immagine" class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist cursor-pointer active:scale-95 transition-all focus-within:ring-2 focus-within:ring-primary">
+            <span class="material-symbols-outlined text-[18px]">add_photo_alternate</span>
+            <span class="font-label-sm text-[10px] leading-none">Foto</span>
+            <input id="canvasImageInput" type="file" accept="image/*" class="sr-only">
+          </label>
+        </div>
+
+        <!-- Collapsible Text / Emoji Input (shown when Testo is selected) -->
+        <div id="textToolRow" class="hidden items-center gap-2 mt-2.5 pt-2.5 border-t border-white/10">
+          <div class="relative flex-1 flex items-center min-w-0">
+            <span class="material-symbols-outlined absolute left-3 text-[16px] text-blush-petal pointer-events-none">add_reaction</span>
+            <input id="canvasInsertInput" type="text" maxlength="24" placeholder="Scrivi testo o emoji..." class="w-full bg-surface-container-low border border-outline-variant/25 text-on-surface font-body-sm text-[12px] rounded-xl pl-9 pr-2.5 py-2 placeholder:text-outline/75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/50 transition-colors">
+          </div>
+          <button id="insertTextBtn" type="button" class="px-3 py-2 rounded-xl bg-night-elevated border border-primary/30 hover:border-primary/60 text-blush-mist font-label-sm text-[12px] font-semibold shrink-0 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            Inserisci
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Optional Short Message + Primary Send CTA -->
+    <section class="flex flex-col gap-3">
+      <div class="relative flex items-center">
+        <span class="material-symbols-outlined absolute left-3.5 text-[18px] text-blush-petal">edit_note</span>
+        <input id="drawNoteInput" type="text" maxlength="60" placeholder="Nella casa manca il camino" value="Ti ho lasciato una lucciola" class="w-full bg-surface-container border border-outline-variant/25 text-on-surface font-body-sm text-[13px] rounded-2xl pl-10 pr-4 py-3 placeholder:text-outline/75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary/50 focus:bg-surface-container-high transition-colors">
+      </div>
+
+      <button id="sendDrawBtn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-primary-container to-rose-vivid text-on-primary-fixed font-label-lg text-[14px] font-semibold flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(244,114,182,0.35)] hover:shadow-[0_10px_28px_rgba(244,114,182,0.5)] active:scale-[0.985] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+        <span>Invia ad Anna</span>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- Subtle Confirmation Toast -->
+  <div id="drawToast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-surface-container-highest/95 border border-primary/35 shadow-xl flex items-center gap-2 opacity-0 translate-y-3 pointer-events-none transition-all duration-300">
+    <span class="material-symbols-outlined text-[16px] text-lantern-glow" style="font-variation-settings: &#39;FILL&#39; 1;">auto_awesome</span>
+    <span id="drawToastText" class="font-label-sm text-[12px] text-blush-mist font-medium whitespace-nowrap">Disegno inviato ad Anna</span>
+  </div>
+
+  <!-- 5-Tab Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-lowest/90 backdrop-blur-2xl border-t border-primary/15 shadow-[0_-4px_24px_rgba(10,13,24,0.7)]" data-active-classes="text-blush-core font-semibold scale-105">
+    <div class="flex justify-around items-center h-16 px-2">
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="casa" href="#">
+        <span class="material-symbols-outlined text-[24px]">cottage</span>
+        <span class="font-label-sm text-[11px]">Casa</span>
+      </a>
+      
+      <a aria-current="page" class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 transition-all duration-200 text-blush-core font-semibold scale-105" data-path="disegno" href="#">
+        <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;">brush</span>
+        <span class="font-label-sm text-[11px]">Disegno</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="ricordi" href="#">
+        <span class="material-symbols-outlined text-[24px]">photo_album</span>
+        <span class="font-label-sm text-[11px]">Ricordi</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-12 text-on-surface-variant hover:text-blush-soft transition-all duration-200" data-path="noi" href="#">
+        <span class="material-symbols-outlined text-[24px]">family_restroom</span>
+        <span class="font-label-sm text-[11px]">Noi</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    (function() {
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      const hint = document.getElementById('canvasHint');
+      const toast = document.getElementById('drawToast');
+      const toastText = document.getElementById('drawToastText');
+
+      let currentColor = '#f472b6';
+      let currentSize = 6;
+      let currentTool = 'brush';
+      let isDrawing = false;
+      let history = [];
+      let toastTimer = null;
+
+      // Instrument bar selection (Hand, Brush, Eraser, Bucket, Text)
+      const textToolRow = document.getElementById('textToolRow');
+      const toolBtns = document.querySelectorAll('.tool-btn');
+
+      function setActiveTool(tool) {
+        currentTool = tool;
+        toolBtns.forEach(btn => {
+          const isMatch = btn.getAttribute('data-tool') === tool;
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+          const icon = btn.querySelector('.material-symbols-outlined');
+          if (isMatch) {
+            btn.className = 'tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-primary/20 border border-primary/45 text-blush-mist font-semibold active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+            if (icon) icon.style.fontVariationSettings = "'FILL' 1";
+          } else {
+            btn.className = 'tool-btn flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl bg-surface-container-low border border-outline-variant/20 text-on-surface-variant hover:text-blush-mist active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+            if (icon) icon.style.fontVariationSettings = "'FILL' 0";
+          }
+        });
+
+        if (textToolRow) {
+          if (tool === 'text') {
+            textToolRow.classList.remove('hidden');
+            textToolRow.classList.add('flex');
+            document.getElementById('canvasInsertInput')?.focus();
+          } else {
+            textToolRow.classList.add('hidden');
+            textToolRow.classList.remove('flex');
+          }
+        }
+
+        if (tool === 'hand') {
+          canvas.classList.remove('cursor-crosshair');
+          canvas.classList.add('cursor-grab');
+        } else {
+          canvas.classList.remove('cursor-grab');
+          canvas.classList.add('cursor-crosshair');
+        }
+      }
+
+      toolBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tool = btn.getAttribute('data-tool');
+          if (tool) setActiveTool(tool);
+        });
+      });
+
+      function showToast(msg) {
+        if (!toast || !toastText) return;
+        toastText.textContent = msg;
+        toast.classList.remove('opacity-0', 'translate-y-3');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-3');
+        }, 2400);
+      }
+
+      function saveSnapshot() {
+        if (history.length > 20) history.shift();
+        history.push(canvas.toDataURL());
+      }
+
+      // Draw Anna's charming starter doodle on load
+      function drawStarterSketch() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Crescent Moon (top-left)
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.24, h * 0.24);
+        ctx.bezierCurveTo(w * 0.16, h * 0.27, w * 0.15, h * 0.38, w * 0.25, h * 0.41);
+        ctx.bezierCurveTo(w * 0.20, h * 0.36, w * 0.21, h * 0.29, w * 0.24, h * 0.24);
+        ctx.stroke();
+
+        // Twinkling Star
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.4;
+        const sx = w * 0.37, sy = h * 0.23;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 10); ctx.lineTo(sx + 3, sy - 3);
+        ctx.lineTo(sx + 10, sy); ctx.lineTo(sx + 3, sy + 3);
+        ctx.lineTo(sx, sy + 10); ctx.lineTo(sx - 3, sy + 3);
+        ctx.lineTo(sx - 10, sy); ctx.lineTo(sx - 3, sy - 3);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Center Heart
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 4.5;
+        const hx = w * 0.46, hy = h * 0.46;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy + 24);
+        ctx.bezierCurveTo(hx - 36, hy - 2, hx - 22, hy - 34, hx, hy - 14);
+        ctx.bezierCurveTo(hx + 22, hy - 34, hx + 36, hy - 2, hx, hy + 24);
+        ctx.stroke();
+
+        // Dashed Trail
+        ctx.save();
+        ctx.strokeStyle = '#fff1f2';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 7]);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.56, h * 0.50);
+        ctx.quadraticCurveTo(w * 0.65, h * 0.44, w * 0.71, h * 0.53);
+        ctx.stroke();
+        ctx.restore();
+
+        // Cozy Little House (right)
+        ctx.strokeStyle = '#fda4af';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.71, h * 0.60);
+        ctx.lineTo(w * 0.79, h * 0.51);
+        ctx.lineTo(w * 0.87, h * 0.60);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.rect(w * 0.73, h * 0.59, w * 0.12, h * 0.11);
+        ctx.stroke();
+
+        // Firefly dots
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(w * 0.67, h * 0.25, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath(); ctx.arc(w * 0.18, h * 0.58, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        drawStarterSketch();
+        history = [];
+        saveSnapshot();
+      }
+
+      resizeCanvas();
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (currentTool === 'hand') return;
+        if (hint) hint.classList.add('opacity-0');
+
+        if (currentTool === 'bucket') {
+          ctx.save();
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.fillStyle = currentColor;
+          ctx.globalAlpha = 0.22;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.restore();
+          saveSnapshot();
+          showToast('Sfondo riempito');
+          return;
+        }
+
+        if (currentTool !== 'brush' && currentTool !== 'eraser') return;
+        isDrawing = true;
+        const pos = getPos(e);
+        const scale = canvas.width / canvas.getBoundingClientRect().width;
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+        ctx.globalCompositeOperation = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = (currentTool === 'eraser' ? currentSize * 2.2 : currentSize) * scale;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isDrawing) return;
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      });
+
+      function stopDrawing() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        ctx.closePath();
+        ctx.globalCompositeOperation = 'source-over';
+        saveSnapshot();
+      }
+
+      canvas.addEventListener('pointerup', stopDrawing);
+      canvas.addEventListener('pointercancel', stopDrawing);
+
+      // Color selection (pastel swatches + RGB picker)
+      const rgbPicker = document.getElementById('rgbColorPicker');
+      const rgbPickerLabel = document.getElementById('rgbPickerLabel');
+      const rgbPreviewDot = document.getElementById('rgbPreviewDot');
+
+      function clearColorRings() {
+        document.querySelectorAll('.color-btn').forEach(b => {
+          b.classList.remove('ring-2', 'ring-blush-mist', 'ring-offset-2', 'ring-offset-surface-container');
+        });
+        if (rgbPickerLabel) {
+          rgbPickerLabel.classList.remove('ring-2', 'ring-blush-mist', 'ring-offset-2', 'ring-offset-surface-container');
+        }
+      }
+
+      document.querySelectorAll('.color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentColor = btn.getAttribute('data-color');
+          clearColorRings();
+          btn.classList.add('ring-2', 'ring-blush-mist', 'ring-offset-2', 'ring-offset-surface-container');
+        });
+      });
+
+      rgbPicker?.addEventListener('input', (e) => {
+        currentColor = e.target.value;
+        clearColorRings();
+        if (rgbPickerLabel) {
+          rgbPickerLabel.classList.add('ring-2', 'ring-blush-mist', 'ring-offset-2', 'ring-offset-surface-container');
+        }
+        if (rgbPreviewDot) {
+          rgbPreviewDot.style.backgroundColor = currentColor;
+        }
+      });
+
+      // Brush size selection
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentSize = parseInt(btn.getAttribute('data-size'), 10);
+          document.querySelectorAll('.size-btn').forEach(b => {
+            b.classList.remove('bg-primary/20', 'border', 'border-primary/40');
+          });
+          btn.classList.add('bg-primary/20', 'border', 'border-primary/40');
+        });
+      });
+
+      // Undo
+      document.getElementById('undoBtn')?.addEventListener('click', () => {
+        if (history.length <= 1) {
+          showToast('Nessun tratto da annullare');
+          return;
+        }
+        history.pop();
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+        };
+        img.src = history[history.length - 1];
+      });
+
+      // Clear
+      document.getElementById('clearBtn')?.addEventListener('click', () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        saveSnapshot();
+        showToast('Lavagna pulita');
+      });
+
+      // Insert Text or Emoji onto Canvas
+      const insertInput = document.getElementById('canvasInsertInput');
+      function stampTextOnCanvas() {
+        const val = (insertInput?.value || '').trim();
+        if (!val) {
+          showToast('Scrivi un testo o un emoji');
+          insertInput?.focus();
+          return;
+        }
+        const x = canvas.width * (0.28 + Math.random() * 0.44);
+        const y = canvas.height * (0.28 + Math.random() * 0.44);
+        const dpr = canvas.width / canvas.getBoundingClientRect().width;
+        ctx.save();
+        ctx.fillStyle = currentColor;
+        ctx.font = `600 ${Math.round(24 * dpr)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val, x, y);
+        ctx.restore();
+        saveSnapshot();
+        if (insertInput) insertInput.value = '';
+        if (hint) hint.classList.add('opacity-0');
+        showToast('Inserito sulla lavagna');
+      }
+
+      document.getElementById('insertTextBtn')?.addEventListener('click', stampTextOnCanvas);
+      insertInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          stampTextOnCanvas();
+        }
+      });
+
+      // Insert Image onto Canvas
+      const imageInput = document.getElementById('canvasImageInput');
+      imageInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = canvas.width * 0.46;
+            const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
+            const drawW = img.width * scale;
+            const drawH = img.height * scale;
+            const x = (canvas.width - drawW) * 0.5;
+            const y = (canvas.height - drawH) * 0.5;
+            const radius = Math.min(18, drawW * 0.08, drawH * 0.08);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x, y, drawW, drawH, radius);
+            ctx.clip();
+            ctx.drawImage(img, x, y, drawW, drawH);
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 175, 211, 0.55)';
+            ctx.lineWidth = Math.max(2, canvas.width * 0.004);
+            ctx.beginPath();
+            ctx.roundRect(x, y, drawW, drawH, radius);
+            ctx.stroke();
+            ctx.restore();
+
+            saveSnapshot();
+            if (hint) hint.classList.add('opacity-0');
+            showToast('Immagine aggiunta alla lavagna');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        imageInput.value = '';
+      });
+
+      // Send Draw
+      document.getElementById('sendDrawBtn')?.addEventListener('click', () => {
+        showToast('Disegno inviato ad Anna');
+      });
+    })();
+  </script>
+
+<iframe data-snapdom-internal aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

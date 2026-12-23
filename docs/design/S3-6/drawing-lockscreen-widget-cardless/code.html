@@ -1,0 +1,361 @@
+<!DOCTYPE html><html class="dark" lang="it"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Widget Disegno Android - Lockscreen Cardless (Attivo) — Lucciola</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,300..800;1,6..12,300..800&amp;family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    @layer base {
+      html, body {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: #13091e;
+        color: #eedcfa;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.8); }
+      50% { opacity: 0.9; transform: scale(1.15); }
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .anim-twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+    .anim-twinkle-delay { animation: twinkle 4.1s ease-in-out infinite 1.2s; }
+    .anim-live { animation: livePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    .wallpaper-bg {
+      background:
+        radial-gradient(circle at 20% 18%, rgba(244, 114, 182, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 82% 35%, rgba(251, 191, 36, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(137, 25, 51, 0.22) 0%, transparent 55%),
+        linear-gradient(175deg, #13091e 0%, #190f24 45%, #120b1d 100%);
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary-fixed-dim": "#ffafd3",
+            "on-primary-fixed": "#3d0026",
+            "night-surface": "#231832",
+            "on-background": "#eedcfa",
+            "inverse-surface": "#eedcfa",
+            "background": "#190f24",
+            "on-tertiary-fixed": "#261a00",
+            "tertiary": "#f9bd22",
+            "tertiary-container": "#ca9700",
+            "secondary-container": "#891933",
+            "inverse-on-surface": "#372c42",
+            "surface-tint": "#ffafd3",
+            "surface-container-highest": "#3b3047",
+            "on-surface-variant": "#dac0c9",
+            "on-secondary-fixed": "#400010",
+            "blush-petal": "#fda4af",
+            "blush-core": "#f472b6",
+            "lantern-amber-soft": "#fde68a",
+            "surface-variant": "#3b3047",
+            "secondary-fixed-dim": "#ffb2b9",
+            "secondary-fixed": "#ffdadc",
+            "lantern-glow": "#fbbf24",
+            "tertiary-fixed": "#ffdf9f",
+            "on-secondary-container": "#ff97a3",
+            "inverse-primary": "#a43073",
+            "surface-container-high": "#30253c",
+            "on-tertiary-fixed-variant": "#5c4300",
+            "on-error-container": "#ffdad6",
+            "night-elevated": "#2f2242",
+            "blush-soft": "#fbcfe8",
+            "primary": "#ffafd3",
+            "surface": "#190f24",
+            "on-primary": "#620040",
+            "secondary": "#ffb2b9",
+            "on-surface": "#eedcfa",
+            "night-plum": "#1a1025",
+            "surface-bright": "#40344c",
+            "rose-vivid": "#fb7185",
+            "primary-container": "#f472b6",
+            "error-container": "#93000a",
+            "on-primary-container": "#6d0047",
+            "tertiary-fixed-dim": "#f9bd22",
+            "on-error": "#690005",
+            "on-tertiary": "#402d00",
+            "blush-mist": "#fff1f2",
+            "night-indigo": "#130d1e",
+            "primary-fixed": "#ffd8e7",
+            "surface-container": "#251b31",
+            "on-primary-fixed-variant": "#85145a",
+            "outline": "#a28a93",
+            "on-tertiary-container": "#473300",
+            "on-secondary-fixed-variant": "#891933",
+            "error": "#ffb4ab",
+            "outline-variant": "#544249",
+            "surface-dim": "#190f24",
+            "surface-container-lowest": "#13091e",
+            "on-secondary": "#67001f",
+            "surface-container-low": "#21172c"
+          },
+          fontFamily: {
+            "headline-xl": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-md": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "label-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "label-md": ["Plus Jakarta Sans", "sans-serif"],
+            "label-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "body-lg": ["Nunito Sans", "sans-serif"],
+            "body-md": ["Nunito Sans", "sans-serif"],
+            "body-sm": ["Nunito Sans", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container">
+  <!-- Android Smartphone Homescreen Container -->
+  <div class="relative w-full min-h-[884px] wallpaper-bg flex flex-col justify-between overflow-hidden select-none" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Ambient Night Sky Wallpaper Sparkles -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+      <span class="absolute top-[11%] left-[14%] w-1.5 h-1.5 rounded-full bg-lantern-amber-soft/60 anim-twinkle"></span>
+      <span class="absolute top-[16%] right-[18%] w-1 h-1 rounded-full bg-blush-soft/55 anim-twinkle-delay"></span>
+      <span class="absolute top-[42%] left-[8%] w-1 h-1 rounded-full bg-lantern-glow/50 anim-twinkle-delay"></span>
+      <span class="absolute top-[55%] right-[10%] w-1.5 h-1.5 rounded-full bg-blush-petal/50 anim-twinkle"></span>
+    </div>
+
+    <!-- Top Region: Android Lockscreen Status Bar + Clock + Discreet Widgets -->
+    <div class="relative z-10 flex flex-col w-full">
+
+      <!-- 1. Android Lockscreen Status Bar -->
+      <header class="w-full pt-safe px-5 h-11 flex items-center justify-between text-on-surface/85">
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-sm text-[11px] font-medium text-on-surface-variant">Iliad</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-label-sm text-[10px] font-semibold text-on-surface/80 tracking-tight">5G</span>
+          <span class="material-symbols-outlined text-[15px] text-on-surface/85">signal_cellular_alt</span>
+          <span class="material-symbols-outlined text-[15px] text-on-surface/85">wifi</span>
+          <div class="flex items-center gap-0.5 ml-0.5">
+            <span class="material-symbols-outlined text-[16px] text-on-surface/85 rotate-90">battery_5_bar</span>
+            <span class="font-label-sm text-[11px] font-medium tabular-nums text-on-surface/80">88%</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. Lock Icon + Android Lockscreen Clock & Date -->
+      <section class="px-6 pt-4 pb-3 flex flex-col items-center text-center gap-1">
+        <span class="material-symbols-outlined text-[16px] text-on-surface-variant/80">lock</span>
+        <p class="font-headline-xl text-[52px] leading-none font-semibold tracking-tight text-blush-mist tabular-nums">21:42</p>
+        <div class="flex items-center gap-2 text-on-surface-variant">
+          <span class="font-body-md text-[13px] font-medium text-on-surface/85">Mar 8 Dic</span>
+          <span class="text-on-surface-variant text-[12px]">•</span>
+          <span class="material-symbols-outlined text-[13px] text-lantern-amber-soft/80" style="font-variation-settings: &#39;FILL&#39; 1;">bedtime</span>
+          <span class="font-body-sm text-[12px] text-on-surface-variant">14°C</span>
+        </div>
+      </section>
+
+      <!-- 3. Cardless Draw Mode Active Widgets (4×4 & 2×2) floating on wallpaper -->
+      <main class="px-5 pt-2 flex flex-col gap-5 w-full">
+
+        <!-- WIDGET 1: 4×4 Cardless Active Draw Widget -->
+        <section>
+          <button type="button" data-widget="4x4" class="widget-card group relative w-full text-left cursor-pointer flex flex-col justify-between gap-2 py-2 transition-opacity duration-200 active:opacity-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl">
+            <!-- Top Row: Live Turn Indicator + 4×4 Tag -->
+            <div class="flex items-center justify-between w-full">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-lantern-glow anim-live"></span>
+                <span class="font-label-sm text-[11px] text-blush-mist font-semibold drop-shadow-sm">Tocca a te</span>
+              </div>
+              <span class="font-label-sm text-[10px] text-on-surface-variant/75 font-semibold tabular-nums">4×4</span>
+            </div>
+
+            <!-- Floating Hand-Drawn Partner Doodle (SVG directly on wallpaper, no card) -->
+            <div class="relative w-full h-[180px] flex items-center justify-center">
+              <svg viewBox="0 0 360 220" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full pointer-events-none drop-shadow-[0_4px_14px_rgba(244,114,182,0.28)] transition-transform duration-500 group-hover:scale-[1.02]">
+                <!-- Crescent Moon (top-left) -->
+                <path d="M84 44C70 48 62 62 65 76C68 90 82 98 96 95C85 89 79 77 82 64C84 55 88 48 84 44Z" stroke="#fde68a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                <!-- Twinkling Stars / Fireflies -->
+                <path d="M132 34L135 41L142 44L135 47L132 54L129 47L122 44L129 41L132 34Z" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M278 48L280 53L285 55L280 57L278 62L276 57L271 55L276 53L278 48Z" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="232" cy="40" r="3" fill="#fde68a"></circle>
+                <circle cx="58" cy="124" r="2.2" fill="#fbcfe8"></circle>
+                <circle cx="304" cy="110" r="2.5" fill="#f472b6"></circle>
+
+                <!-- Center-Piece Hand-Drawn Heart -->
+                <path d="M188 98C188 82 168 74 159 87C150 74 130 82 130 98C130 118 159 136 159 136C159 136 188 118 188 98Z" stroke="#f472b6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"></path>
+
+                <!-- Playful Dashed Trail to Cozy House -->
+                <path d="M196 120C212 128 222 110 236 116C248 121 244 138 258 140" stroke="#fff1f2" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 6"></path>
+
+                <!-- Cozy Hand-Drawn House (right) -->
+                <path d="M254 152L280 128L306 152" stroke="#fda4af" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M261 148V180H299V148" stroke="#fda4af" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M275 180V162H285V180" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+                <!-- Little Chimney -->
+                <path d="M292 138V126H299V144" stroke="#fda4af" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+
+                <!-- Handwritten-style Squiggle Underline at Bottom-Left -->
+                <path d="M74 164C94 156 112 170 134 162C150 156 166 166 182 160" stroke="#fbcfe8" stroke-opacity="0.7" stroke-width="2.2" stroke-linecap="round"></path>
+              </svg>
+            </div>
+
+            <!-- Bottom Minimal Attribution & Draw Hint -->
+            <div class="flex items-center justify-between gap-2 w-full">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-6 h-6 rounded-full bg-primary/15 border border-primary/45 backdrop-blur-sm flex items-center justify-center shrink-0">
+                  <span class="font-label-sm text-[10px] font-bold text-blush-petal">A</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <p class="font-label-sm text-[12px] font-semibold text-blush-mist truncate">nella casa mancava il camino</p>
+                  <p class="font-body-sm text-[10px] text-on-surface-variant truncate">Anna • 14 min fa</p>
+                </div>
+              </div>
+              
+            </div>
+          </button>
+        </section>
+
+        <!-- Bottom Row: 2×2 Cardless Active Draw Widget -->
+        <div class="grid grid-cols-4 gap-4 w-full items-start">
+          <section class="col-span-2">
+            <button type="button" data-widget="2x2" class="widget-card group relative w-full text-left flex flex-col gap-2 py-2 cursor-pointer transition-opacity duration-200 active:opacity-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl">
+              <!-- Top Row: Live Dot + 2×2 Label -->
+              <div class="flex items-center justify-between w-full">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-lantern-glow anim-live shrink-0"></span>
+                  <span class="font-label-sm text-[10px] text-blush-soft font-semibold">Tocca a te</span>
+                </div>
+                <span class="font-label-sm text-[10px] text-on-surface-variant/75 font-semibold tabular-nums">2×2</span>
+              </div>
+
+              <!-- Compact Floating SVG Doodle -->
+              <div class="w-full h-[64px] flex items-center justify-center">
+                <svg viewBox="0 0 140 70" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full pointer-events-none drop-shadow-[0_2px_10px_rgba(244,114,182,0.3)] transition-transform duration-500 group-hover:scale-105">
+                  <path d="M36 22C29 24 25 31 27 38C29 45 36 49 43 47C37 44 34 38 36 32C37 27 39 24 36 22Z" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M106 32C106 23 95 19 90 26C85 19 74 23 74 32C74 43 90 52 90 52C90 52 106 43 106 32Z" stroke="#f472b6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M46 46C54 50 62 42 68 45" stroke="#fff1f2" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 4"></path>
+                  <circle cx="114" cy="18" r="2.2" fill="#fbbf24"></circle>
+                </svg>
+              </div>
+
+              <!-- Bottom Compact Attribution & Palette Dots -->
+              <div class="flex items-center justify-between w-full">
+                <div class="flex flex-col min-w-0">
+                  <p class="font-label-md text-[12px] font-semibold text-blush-mist leading-tight truncate">Disegno</p>
+                  <p class="font-body-sm text-[10px] text-on-surface-variant leading-tight truncate">Anna • 14m fa</p>
+                </div>
+                <div class="flex items-center -space-x-1 shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blush-core border border-background"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-lantern-amber-soft border border-background"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-blush-mist border border-background"></span>
+                </div>
+              </div>
+            </button>
+          </section>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- Bottom Region: Android Lockscreen Fingerprint + Shortcuts + Gesture Bar -->
+    <footer class="relative z-10 w-full px-6 pb-3 pt-4 flex flex-col gap-6 pb-safe">
+      <!-- Subtle Tap Feedback Toast -->
+      <div id="androidToast" class="mx-auto px-4 py-2 rounded-full bg-surface-container-highest/95 border border-white/15 shadow-lg flex items-center gap-2 opacity-0 translate-y-2 pointer-events-none transition-all duration-300">
+        <span class="material-symbols-outlined text-[15px] text-blush-soft" style="font-variation-settings: &#39;FILL&#39; 1;">lock_open</span>
+        <span id="androidToastText" class="font-label-sm text-[12px] text-blush-mist font-medium">Sblocca per vedere i dettagli</span>
+      </div>
+
+      <!-- Under-Display Fingerprint Sensor Ring -->
+      <div class="flex justify-center">
+        <button type="button" aria-label="Sblocca con impronta" class="app-icon-btn w-14 h-14 rounded-full bg-surface-container/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-on-surface/85 hover:border-primary/40 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[28px]">fingerprint</span>
+        </button>
+      </div>
+
+      <!-- Lockscreen Bottom Shortcuts (Torcia & Fotocamera) -->
+      <div class="w-full flex items-center justify-between">
+        <button type="button" aria-label="Torcia" class="app-icon-btn w-11 h-11 rounded-full bg-surface-container/60 backdrop-blur-md border border-white/10 flex items-center justify-center text-on-surface/85 active:scale-90 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]">flashlight_on</span>
+        </button>
+        <span class="font-label-sm text-[11px] text-on-surface-variant/80 tracking-tight">Scorri per sbloccare</span>
+        <button type="button" aria-label="Fotocamera" class="app-icon-btn w-11 h-11 rounded-full bg-surface-container/60 backdrop-blur-md border border-white/10 flex items-center justify-center text-on-surface/85 active:scale-90 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]">photo_camera</span>
+        </button>
+      </div>
+
+      <!-- Android System Gesture Navigation Pill -->
+      <div class="w-full flex justify-center pt-1">
+        <div class="w-28 h-1 rounded-full bg-on-surface/40"></div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function() {
+      // Live ticking seconds synchronized across both 4x2 and 2x2 widgets
+      const secsEls = document.querySelectorAll('.cd-secs');
+      let secs = 57;
+      setInterval(() => {
+        secs--;
+        if (secs < 0) secs = 59;
+        const formatted = secs.toString().padStart(2, '0');
+        secsEls.forEach(el => { el.textContent = formatted; });
+      }, 1000);
+
+      // Interactive tap feedback on widgets and Lucciola icon
+      const toast = document.getElementById('androidToast');
+      const toastText = document.getElementById('androidToastText');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        if (!toast || !toastText) return;
+        toastText.textContent = msg;
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2400);
+      }
+
+      document.querySelectorAll('.widget-card').forEach(card => {
+        card.addEventListener('click', () => {
+          showToast('Sblocca il telefono per aprire Lucciola');
+        });
+      });
+
+      document.querySelectorAll('.app-icon-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const label = btn.getAttribute('aria-label') || 'Azione';
+          showToast(label);
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
