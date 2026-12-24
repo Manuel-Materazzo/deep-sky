@@ -15,7 +15,7 @@ void main() {
       for (final (double w, double h) in sizes) {
         for (final LockScreenCardShape shape in LockScreenCardShape.values) {
           for (final bool discreet in <bool>[true, false]) {
-            for (final int scale in <int>[75, 100, 115]) {
+            for (final int scale in <int>[50, 75, 100, 115]) {
               for (final int xPct in <int>[0, 50, 100]) {
                 for (final int yPct in <int>[0, 58, 100]) {
                   final LockScreenCardBounds bounds =
@@ -234,5 +234,51 @@ void main() {
     expect(snapped.horizontalPercent, 50);
     expect(snapped.verticalPercent, 70);
     expect(snapped.snappedCenterX, isTrue);
+  });
+
+  test('scale 50% produces strictly smaller bounds than 75% for all shapes and drawing', () {
+    for (final LockScreenCardShape shape in LockScreenCardShape.values) {
+      final LockScreenCardBounds small =
+          LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth: 1080,
+            canvasHeight: 2400,
+            verticalOffsetPercent: 58,
+            discreet: false,
+            shape: shape,
+            scalePercent: 50,
+          );
+      final LockScreenCardBounds previousMin =
+          LockScreenLayoutCalculator.computeCardBounds(
+            canvasWidth: 1080,
+            canvasHeight: 2400,
+            verticalOffsetPercent: 58,
+            discreet: false,
+            shape: shape,
+            scalePercent: 75,
+          );
+      expect(small.width, lessThan(previousMin.width));
+      expect(small.height, lessThan(previousMin.height));
+    }
+
+    final LockScreenCardBounds smallDrawing =
+        LockScreenLayoutCalculator.computeDrawingBounds(
+          canvasWidth: 1080,
+          canvasHeight: 2400,
+          verticalOffsetPercent: 76,
+          discreet: false,
+          shape: LockScreenCardShape.card,
+          scalePercent: 50,
+        );
+    final LockScreenCardBounds previousMinDrawing =
+        LockScreenLayoutCalculator.computeDrawingBounds(
+          canvasWidth: 1080,
+          canvasHeight: 2400,
+          verticalOffsetPercent: 76,
+          discreet: false,
+          shape: LockScreenCardShape.card,
+          scalePercent: 75,
+        );
+    expect(smallDrawing.width, lessThan(previousMinDrawing.width));
+    expect(smallDrawing.height, lessThan(previousMinDrawing.height));
   });
 }

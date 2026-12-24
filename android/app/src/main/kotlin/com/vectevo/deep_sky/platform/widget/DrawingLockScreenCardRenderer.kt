@@ -64,7 +64,7 @@ class DrawingLockScreenCardRenderer {
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FFF1F2")
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = (bounds.width * 0.045f).coerceAtLeast(24f)
+            textSize = (bounds.width * 0.045f).coerceAtLeast(16f)
             if (isCardless) {
                 setShadowLayer(8f, 0f, 2f, Color.parseColor("#AA000000"))
             }
@@ -79,7 +79,7 @@ class DrawingLockScreenCardRenderer {
             val sub = localizedCtx.getString(R.string.widget_discreet_subtitle)
             val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#DAC0C9")
-                textSize = (bounds.width * 0.036f).coerceAtLeast(18f)
+                textSize = (bounds.width * 0.036f).coerceAtLeast(12f)
             }
             val centerX = rect.centerX()
             val labelW = textPaint.measureText(label)
@@ -113,7 +113,7 @@ class DrawingLockScreenCardRenderer {
         if (note.isNotEmpty()) {
             val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#DAC0C9")
-                textSize = (bounds.width * 0.036f).coerceAtLeast(18f)
+                textSize = (bounds.width * 0.036f).coerceAtLeast(12f)
                 if (isCardless) {
                     setShadowLayer(6f, 0f, 1f, Color.parseColor("#AA000000"))
                 }

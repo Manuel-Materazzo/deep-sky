@@ -121,7 +121,7 @@ class LocalSceneViewState {
   static const int defaultLockScreenOffsetPercent = 58;
   static const int defaultLockScreenHorizontalOffsetPercent = 50;
   static const int defaultLockDrawingVerticalOffsetPercent = 76;
-  static const int minLockScreenScalePercent = 75;
+  static const int minLockScreenScalePercent = 50;
   static const int maxLockScreenScalePercent = 115;
   static const int defaultLockScreenScalePercent = 100;
 

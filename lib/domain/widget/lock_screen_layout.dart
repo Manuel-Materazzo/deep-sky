@@ -47,7 +47,7 @@ class LockScreenLayoutCalculator {
   static const int defaultHorizontalPercent = 50;
   static const int defaultVerticalPercent = 58;
 
-  static const int minScalePercent = 75;
+  static const int minScalePercent = 50;
   static const int maxScalePercent = 115;
   static const int defaultScalePercent = 100;
 
@@ -93,37 +93,37 @@ class LockScreenLayoutCalculator {
 
     switch (shape) {
       case LockScreenCardShape.card:
-        cardWidth = (w * 0.86 * scale).clamp(w * 0.56, maxW);
+        cardWidth = (w * 0.86 * scale).clamp(w * 0.38, maxW);
         final double rawH = discreet ? cardWidth * 0.27 : cardWidth * 0.50;
-        cardHeight = rawH.clamp(w * 0.16, math.min(maxH, h * 0.38));
+        cardHeight = rawH.clamp(w * 0.10, math.min(maxH, h * 0.38));
         cornerRadius = cardWidth * 0.068;
       case LockScreenCardShape.cardless:
-        cardWidth = (w * 0.86 * scale).clamp(w * 0.56, maxW);
+        cardWidth = (w * 0.86 * scale).clamp(w * 0.38, maxW);
         final double rawH = discreet ? cardWidth * 0.26 : cardWidth * 0.34;
-        cardHeight = rawH.clamp(w * 0.15, math.min(maxH, h * 0.28));
+        cardHeight = rawH.clamp(w * 0.10, math.min(maxH, h * 0.28));
         cornerRadius = cardWidth * 0.05;
       case LockScreenCardShape.pill:
-        cardWidth = (w * 0.76 * scale).clamp(w * 0.48, maxW);
+        cardWidth = (w * 0.76 * scale).clamp(w * 0.34, maxW);
         cardHeight = (w * 0.165 * scale).clamp(
-          w * 0.125,
+          w * 0.075,
           math.min(maxH, w * 0.22),
         );
         cornerRadius = cardHeight / 2.0;
       case LockScreenCardShape.square:
         final double maxSide = math.max(
-          w * 0.30,
+          w * 0.18,
           math.min(maxW * 0.68, maxH * 0.46),
         );
-        final double side = (w * 0.44 * scale).clamp(w * 0.30, maxSide);
+        final double side = (w * 0.44 * scale).clamp(w * 0.18, maxSide);
         cardWidth = side;
         cardHeight = side;
         cornerRadius = side * 0.18;
       case LockScreenCardShape.circle:
         final double maxDiameter = math.max(
-          w * 0.25,
+          w * 0.16,
           math.min(maxW * 0.56, maxH * 0.38),
         );
-        final double diameter = (w * 0.36 * scale).clamp(w * 0.25, maxDiameter);
+        final double diameter = (w * 0.36 * scale).clamp(w * 0.16, maxDiameter);
         cardWidth = diameter;
         cardHeight = diameter;
         cornerRadius = diameter / 2.0;
@@ -241,10 +241,10 @@ class LockScreenLayoutCalculator {
         shape == LockScreenCardShape.cardless
         ? LockScreenCardShape.cardless
         : LockScreenCardShape.card;
-    final double cardWidth = (w * 0.78 * scale).clamp(w * 0.44, maxW);
+    final double cardWidth = (w * 0.78 * scale).clamp(w * 0.34, maxW);
     final double rawHeight = discreet ? cardWidth * 0.30 : cardWidth * 0.76;
     final double cardHeight = rawHeight.clamp(
-      w * 0.20,
+      w * 0.10,
       math.min(maxH * 0.58, h * 0.42),
     );
     final double cornerRadius = resolvedShape == LockScreenCardShape.cardless

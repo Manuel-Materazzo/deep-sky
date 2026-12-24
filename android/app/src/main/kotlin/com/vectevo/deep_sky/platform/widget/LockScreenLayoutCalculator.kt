@@ -18,7 +18,7 @@ object LockScreenLayoutCalculator {
     const val DEFAULT_VERTICAL_PERCENT: Int = 58
     const val DEFAULT_OFFSET_PERCENT: Int = DEFAULT_VERTICAL_PERCENT
 
-    const val MIN_SCALE_PERCENT: Int = 75
+    const val MIN_SCALE_PERCENT: Int = 50
     const val MAX_SCALE_PERCENT: Int = 115
     const val DEFAULT_SCALE_PERCENT: Int = 100
 
@@ -98,32 +98,32 @@ object LockScreenLayoutCalculator {
 
         when (shape) {
             CardShape.CARD -> {
-                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.56f, maxW)
+                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.38f, maxW)
                 val rawH = if (discreet) cardWidth * 0.27f else cardWidth * 0.50f
-                cardHeight = rawH.coerceIn(w * 0.16f, min(maxH, h * 0.38f))
+                cardHeight = rawH.coerceIn(w * 0.10f, min(maxH, h * 0.38f))
                 cornerRadius = cardWidth * 0.068f
             }
             CardShape.CARDLESS -> {
-                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.56f, maxW)
+                cardWidth = (w * 0.86f * scale).coerceIn(w * 0.38f, maxW)
                 val rawH = if (discreet) cardWidth * 0.26f else cardWidth * 0.34f
-                cardHeight = rawH.coerceIn(w * 0.15f, min(maxH, h * 0.28f))
+                cardHeight = rawH.coerceIn(w * 0.10f, min(maxH, h * 0.28f))
                 cornerRadius = cardWidth * 0.05f
             }
             CardShape.PILL -> {
-                cardWidth = (w * 0.76f * scale).coerceIn(w * 0.48f, maxW)
-                cardHeight = (w * 0.165f * scale).coerceIn(w * 0.125f, min(maxH, w * 0.22f))
+                cardWidth = (w * 0.76f * scale).coerceIn(w * 0.34f, maxW)
+                cardHeight = (w * 0.165f * scale).coerceIn(w * 0.075f, min(maxH, w * 0.22f))
                 cornerRadius = cardHeight / 2f
             }
             CardShape.SQUARE -> {
                 val maxSide = min(maxW * 0.68f, maxH * 0.46f)
-                val side = (w * 0.44f * scale).coerceIn(w * 0.30f, maxSide.coerceAtLeast(w * 0.30f))
+                val side = (w * 0.44f * scale).coerceIn(w * 0.18f, maxSide.coerceAtLeast(w * 0.18f))
                 cardWidth = side
                 cardHeight = side
                 cornerRadius = side * 0.18f
             }
             CardShape.CIRCLE -> {
                 val maxDiameter = min(maxW * 0.56f, maxH * 0.38f)
-                val diameter = (w * 0.36f * scale).coerceIn(w * 0.25f, maxDiameter.coerceAtLeast(w * 0.25f))
+                val diameter = (w * 0.36f * scale).coerceIn(w * 0.16f, maxDiameter.coerceAtLeast(w * 0.16f))
                 cardWidth = diameter
                 cardHeight = diameter
                 cornerRadius = diameter / 2f
@@ -176,9 +176,9 @@ object LockScreenLayoutCalculator {
         val maxH = (safeBottom - safeTop).coerceAtLeast(1f)
 
         val resolvedShape = if (shape == CardShape.CARDLESS) CardShape.CARDLESS else CardShape.CARD
-        val cardWidth = (w * 0.78f * scale).coerceIn(w * 0.44f, maxW)
+        val cardWidth = (w * 0.78f * scale).coerceIn(w * 0.34f, maxW)
         val rawHeight = if (discreet) cardWidth * 0.30f else cardWidth * 0.76f
-        val cardHeight = rawHeight.coerceIn(w * 0.20f, min(maxH * 0.58f, h * 0.42f))
+        val cardHeight = rawHeight.coerceIn(w * 0.10f, min(maxH * 0.58f, h * 0.42f))
         val cornerRadius = if (resolvedShape == CardShape.CARDLESS) 0f else cardWidth * 0.068f
 
         val usableW = (maxW - cardWidth).coerceAtLeast(0f)

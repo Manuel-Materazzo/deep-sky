@@ -36,7 +36,7 @@ class LockScreenLayoutCalculatorTest {
         for ((w, h) in sizes) {
             for (shape in LockScreenLayoutCalculator.CardShape.entries) {
                 for (discreet in listOf(true, false)) {
-                    for (scale in listOf(75, 100, 115)) {
+                    for (scale in listOf(50, 75, 100, 115)) {
                         for (xPct in listOf(0, 50, 100)) {
                             for (yPct in listOf(0, 58, 100)) {
                                 val bounds = LockScreenLayoutCalculator.computeCardBounds(
@@ -295,5 +295,48 @@ class LockScreenLayoutCalculatorTest {
             cardShape = LockScreenLayoutCalculator.CardShape.CARDLESS,
         )
         assertEquals(fpCardlessDiscreetA, fpCardlessDiscreetB)
+    }
+
+    @Test
+    fun `scale 50 produces strictly smaller bounds than 75 across all shapes and drawing`() {
+        for (shape in LockScreenLayoutCalculator.CardShape.entries) {
+            val small = LockScreenLayoutCalculator.computeCardBounds(
+                canvasWidth = 1080,
+                canvasHeight = 2400,
+                offsetPercent = 58,
+                discreet = false,
+                shape = shape,
+                scalePercent = 50,
+            )
+            val previousMin = LockScreenLayoutCalculator.computeCardBounds(
+                canvasWidth = 1080,
+                canvasHeight = 2400,
+                offsetPercent = 58,
+                discreet = false,
+                shape = shape,
+                scalePercent = 75,
+            )
+            assertTrue(small.width < previousMin.width)
+            assertTrue(small.height < previousMin.height)
+        }
+
+        val smallDrawing = LockScreenLayoutCalculator.computeDrawingBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 76,
+            discreet = false,
+            shape = LockScreenLayoutCalculator.CardShape.CARD,
+            scalePercent = 50,
+        )
+        val previousMinDrawing = LockScreenLayoutCalculator.computeDrawingBounds(
+            canvasWidth = 1080,
+            canvasHeight = 2400,
+            offsetPercent = 76,
+            discreet = false,
+            shape = LockScreenLayoutCalculator.CardShape.CARD,
+            scalePercent = 75,
+        )
+        assertTrue(smallDrawing.width < previousMinDrawing.width)
+        assertTrue(smallDrawing.height < previousMinDrawing.height)
     }
 }

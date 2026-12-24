@@ -73,7 +73,7 @@ Encrypted inside `DecryptedEnvelopePayload` (`schemaVersion = 1`):
 
 - `countdownEnabled` (default `true` for backward compatibility with `S3-5b`, `PD-19`)
 - `drawingEnabled` (default `false`)
-- Independent Drawing layout fields: `drawingShape` (`card` | `cardless`), `drawingScalePercent` (`75..115`), `drawingHorizontalOffsetPercent` (`0..100`), `drawingVerticalOffsetPercent` (`0..100`).
+- Independent Drawing layout fields: `drawingShape` (`card` | `cardless`), `drawingScalePercent` (`50..115`), `drawingHorizontalOffsetPercent` (`0..100`), `drawingVerticalOffsetPercent` (`0..100`).
 - All layout configuration stays strictly device-local (`P-07`) and is included alongside `slots.drawing` + `drawingPreviewHash` in `computeRenderFingerprint(...)` so redundant `WallpaperManager.setBitmap(..., allowBackup = false, FLAG_LOCK)` calls remain skipped.
 
 ## Consequences
