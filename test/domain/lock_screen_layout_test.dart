@@ -185,4 +185,54 @@ void main() {
     expect(cardless.width, closeTo(wideCard.width, 0.01));
     expect(cardless.height, lessThan(wideCard.height));
   });
+
+  test('computeDrawingOffsetsFromTopLeft round-trips 2D drawing drag coordinates and snaps center X', () {
+    final LockScreenCardBounds target =
+        LockScreenLayoutCalculator.computeDrawingBounds(
+          canvasWidth: 300,
+          canvasHeight: 660,
+          verticalOffsetPercent: 80,
+          horizontalOffsetPercent: 22,
+          discreet: false,
+          shape: LockScreenCardShape.cardless,
+          scalePercent: 90,
+        );
+    final res = LockScreenLayoutCalculator.computeDrawingOffsetsFromTopLeft(
+      canvasWidth: 300,
+      canvasHeight: 660,
+      desiredLeft: target.left,
+      desiredTop: target.top,
+      discreet: false,
+      shape: LockScreenCardShape.cardless,
+      scalePercent: 90,
+      snapHorizontalCenter: true,
+    );
+    expect(res.horizontalPercent, 22);
+    expect(res.verticalPercent, 80);
+    expect(res.snappedCenterX, isFalse);
+
+    final LockScreenCardBounds nearCenter =
+        LockScreenLayoutCalculator.computeDrawingBounds(
+          canvasWidth: 300,
+          canvasHeight: 660,
+          verticalOffsetPercent: 70,
+          horizontalOffsetPercent: 48,
+          discreet: true,
+          shape: LockScreenCardShape.card,
+          scalePercent: 100,
+        );
+    final snapped = LockScreenLayoutCalculator.computeDrawingOffsetsFromTopLeft(
+      canvasWidth: 300,
+      canvasHeight: 660,
+      desiredLeft: nearCenter.left,
+      desiredTop: nearCenter.top,
+      discreet: true,
+      shape: LockScreenCardShape.card,
+      scalePercent: 100,
+      snapHorizontalCenter: true,
+    );
+    expect(snapped.horizontalPercent, 50);
+    expect(snapped.verticalPercent, 70);
+    expect(snapped.snappedCenterX, isTrue);
+  });
 }

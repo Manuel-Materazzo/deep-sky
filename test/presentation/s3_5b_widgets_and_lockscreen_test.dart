@@ -29,6 +29,9 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   int requestPinCalls = 0;
   final List<CountdownWidgetVariant> pinnedVariants =
       <CountdownWidgetVariant>[];
+  int requestPinDrawingCalls = 0;
+  final List<CountdownWidgetVariant> pinnedDrawingVariants =
+      <CountdownWidgetVariant>[];
   int applyWallpaperCalls = 0;
   int clearWallpaperCalls = 0;
   bool pinShouldSucceed = true;
@@ -41,6 +44,12 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   int horizontalOffsetPercent = 50;
   LockScreenCardShape cardShape = LockScreenCardShape.card;
   int scalePercent = 100;
+  bool lockCountdownEnabled = true;
+  bool lockDrawingEnabled = false;
+  LockScreenCardShape drawingShape = LockScreenCardShape.card;
+  int drawingScalePercent = 100;
+  int drawingHorizontalOffsetPercent = 50;
+  int drawingVerticalOffsetPercent = 76;
   bool hasBasePhoto = false;
   Uint8List? pickedPreviewBytes;
 
@@ -89,6 +98,15 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
   }
 
   @override
+  Future<bool> requestPinDrawingWidget({
+    CountdownWidgetVariant variant = CountdownWidgetVariant.card,
+  }) async {
+    requestPinDrawingCalls++;
+    pinnedDrawingVariants.add(variant);
+    return pinShouldSucceed;
+  }
+
+  @override
   Future<WidgetCapabilities> getWidgetCapabilities() async =>
       WidgetCapabilities(
         supported: true,
@@ -102,6 +120,12 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
         horizontalOffsetPercent: horizontalOffsetPercent,
         cardShape: cardShape,
         scalePercent: scalePercent,
+        lockCountdownEnabled: lockCountdownEnabled,
+        lockDrawingEnabled: lockDrawingEnabled,
+        drawingShape: drawingShape,
+        drawingScalePercent: drawingScalePercent,
+        drawingHorizontalOffsetPercent: drawingHorizontalOffsetPercent,
+        drawingVerticalOffsetPercent: drawingVerticalOffsetPercent,
         hasLockScreenBasePhoto: hasBasePhoto,
       );
 
@@ -142,6 +166,24 @@ class _RecordingWidgetNativeBridge extends NativeBridge {
     this.horizontalOffsetPercent = horizontalOffsetPercent;
     this.cardShape = cardShape;
     this.scalePercent = scalePercent;
+    if (countdownEnabled != null) {
+      lockCountdownEnabled = countdownEnabled;
+    }
+    if (drawingEnabled != null) {
+      lockDrawingEnabled = drawingEnabled;
+    }
+    if (drawingShape != null) {
+      this.drawingShape = drawingShape;
+    }
+    if (drawingScalePercent != null) {
+      this.drawingScalePercent = drawingScalePercent;
+    }
+    if (drawingHorizontalOffsetPercent != null) {
+      this.drawingHorizontalOffsetPercent = drawingHorizontalOffsetPercent;
+    }
+    if (drawingVerticalOffsetPercent != null) {
+      this.drawingVerticalOffsetPercent = drawingVerticalOffsetPercent;
+    }
     return enabled;
   }
 
@@ -735,104 +777,153 @@ void main() {
       final Finder widgetsCard = find.byKey(const Key('settings-widgets-card'));
       expect(widgetsCard, findsOneWidget);
 
+      // Verify legacy redundant controls are gone from the overview page.
+      expect(
+        find.byKey(const Key('lock-screen-wallpaper-switch')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('lock-screen-clear-button')), findsNothing);
+      expect(
+        find.byKey(const Key('lock-screen-open-editor-button')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('lock-backdrop-sky-chip')), findsNothing);
+      expect(find.byKey(const Key('lock-backdrop-photo-chip')), findsNothing);
+      expect(
+        find.byKey(const Key('lock-screen-pick-photo-button')),
+        findsNothing,
+      );
+
+      // 1. Scalable Home Widget Gallery: pin Countdown (Card), then Drawing (Cardless).
+      final Finder addWidgetBtn = find.byKey(
+        const Key('add-home-widget-button'),
+      );
+      await tester.ensureVisible(addWidgetBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addWidgetBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('home-widget-gallery-sheet')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('widget-gallery-pin-button')));
+      await tester.pumpAndSettle();
+      expect(bridge.requestPinCalls, 1);
+      expect(bridge.pinnedVariants.last, CountdownWidgetVariant.card);
+
+      // Open gallery again, choose Drawing + Cardless style, and pin.
+      await tester.tap(addWidgetBtn);
+      await tester.pumpAndSettle();
+      final Finder drawingTypeTile = find.byKey(
+        const Key('widget-gallery-type-drawing'),
+      );
+      await tester.ensureVisible(drawingTypeTile);
+      await tester.tap(drawingTypeTile);
+      await tester.pumpAndSettle();
+      final Finder cardlessStyleCard = find.byKey(
+        const Key('widget-gallery-style-cardless'),
+      );
+      await tester.ensureVisible(cardlessStyleCard);
+      await tester.tap(cardlessStyleCard);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('widget-gallery-pin-button')));
+      await tester.pumpAndSettle();
+      expect(bridge.requestPinDrawingCalls, 1);
+      expect(
+        bridge.pinnedDrawingVariants.last,
+        CountdownWidgetVariant.cardless,
+      );
+
+      // 2. Lock screen card uses a single button (Apply -> Remove), not a toggle.
+      final Finder lockActionBtn = find.byKey(
+        const Key('lock-screen-action-button'),
+      );
+      await tester.scrollUntilVisible(
+        lockActionBtn,
+        200,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(lockActionBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(lockActionBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isTrue);
+      expect(bridge.applyWallpaperCalls, greaterThanOrEqualTo(1));
+
+      // Tapping the same action button while active removes the wallpaper cleanly.
+      await tester.ensureVisible(lockActionBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(lockActionBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
+      expect(bridge.clearWallpaperCalls, greaterThanOrEqualTo(1));
+
+      // 3. Privacy card on the overview page holds both discreet switches (`S-02`).
+      final Finder discreetHomeSwitch = find.byKey(
+        const Key('discreet-home-widgets-switch'),
+      );
+      await tester.scrollUntilVisible(
+        discreetHomeSwitch,
+        200,
+        scrollable: scrollable,
+      );
+      expect(discreetHomeSwitch, findsOneWidget);
+
+      final Finder discreetLockSwitch = find.byKey(
+        const Key('discreet-lock-screen-switch'),
+      );
+      await tester.scrollUntilVisible(
+        discreetLockSwitch,
+        200,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(discreetLockSwitch);
+      await tester.pumpAndSettle();
+      expect(discreetLockSwitch, findsOneWidget);
+      // Lock screen discreet defaults to ON (`showFullDetailsOnLockScreen == false`).
+      expect(ctrl.localSceneViewState.showFullDetailsOnLockScreen, isFalse);
+      await tester.tap(discreetLockSwitch);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.showFullDetailsOnLockScreen, isTrue);
+      // Turn discreet back ON before entering the editor.
+      await tester.ensureVisible(discreetLockSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(discreetLockSwitch);
+      await tester.pumpAndSettle();
+      expect(ctrl.localSceneViewState.showFullDetailsOnLockScreen, isFalse);
+
+      // 4. Tap the preview image (single entry point) to open unified LockScreenEditorPage.
       final Finder previewFinder = find.byKey(
         const Key('lock-screen-wallpaper-preview'),
       );
       await tester.scrollUntilVisible(
         previewFinder,
-        300,
+        -250,
         scrollable: scrollable,
       );
       await tester.ensureVisible(previewFinder);
       await tester.pumpAndSettle();
       expect(previewFinder, findsOneWidget);
-
-      // Scroll to pin buttons and toggles and interact with them.
-      final Finder pinBtn = find.byKey(
-        const Key('pin-countdown-widget-button'),
-      );
-      await tester.scrollUntilVisible(pinBtn, -300, scrollable: scrollable);
-      await tester.ensureVisible(pinBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(pinBtn);
-      await tester.pumpAndSettle();
-      expect(bridge.requestPinCalls, 1);
-      expect(bridge.pinnedVariants.last, CountdownWidgetVariant.card);
-
-      final Finder pinCardlessBtn = find.byKey(
-        const Key('pin-cardless-countdown-widget-button'),
-      );
-      await tester.ensureVisible(pinCardlessBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(pinCardlessBtn);
-      await tester.pumpAndSettle();
-      expect(bridge.requestPinCalls, 2);
-      expect(bridge.pinnedVariants.last, CountdownWidgetVariant.cardless);
-
-      final Finder wallpaperSwitch = find.byKey(
-        const Key('lock-screen-wallpaper-switch'),
-      );
-      await tester.scrollUntilVisible(
-        wallpaperSwitch,
-        200,
-        scrollable: scrollable,
-      );
-      await tester.ensureVisible(wallpaperSwitch);
-      await tester.pumpAndSettle();
-      await tester.tap(wallpaperSwitch);
-      await tester.pumpAndSettle();
-      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isTrue);
-      expect(bridge.applyWallpaperCalls, greaterThanOrEqualTo(1));
-
-      final Finder pickPhotoBtn = find.byKey(
-        const Key('lock-screen-pick-photo-button'),
-      );
-      await tester.scrollUntilVisible(
-        pickPhotoBtn,
-        200,
-        scrollable: scrollable,
-      );
-      await tester.ensureVisible(pickPhotoBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(pickPhotoBtn);
-      await tester.pumpAndSettle();
-      expect(
-        ctrl.localSceneViewState.lockScreenBackdropMode,
-        LockScreenBackdropMode.photo,
-      );
-
-      final Finder clearBtn = find.byKey(const Key('lock-screen-clear-button'));
-      await tester.scrollUntilVisible(clearBtn, 200, scrollable: scrollable);
-      await tester.ensureVisible(clearBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(clearBtn);
-      await tester.pumpAndSettle();
-      expect(ctrl.localSceneViewState.lockScreenWallpaperEnabled, isFalse);
-      expect(bridge.clearWallpaperCalls, greaterThanOrEqualTo(1));
-
-      // Open the dedicated interactive Lock-Screen Editor, select Square shape,
-      // drag on the preview canvas in 2D, and save layout.
-      final Finder openEditorBtn = find.byKey(
-        const Key('lock-screen-open-editor-button'),
-      );
-      await tester.scrollUntilVisible(
-        openEditorBtn,
-        -200,
-        scrollable: scrollable,
-      );
-      await tester.ensureVisible(openEditorBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(openEditorBtn);
+      await tester.tap(previewFinder);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('lock-screen-editor-page')), findsOneWidget);
 
+      // Verify discreet/full-detail toggle is NOT duplicated inside the editor.
+      expect(
+        find.byKey(const Key('lock-editor-full-details-switch')),
+        findsNothing,
+      );
+
+      // Select Cardless then Square shape for Countdown, drag in 2D, and open fine-tune.
+      final Finder editorScrollable = find.byType(Scrollable).last;
       final Finder cardlessChip = find.byKey(
         const Key('lock-shape-cardless-chip'),
       );
       await tester.scrollUntilVisible(
         cardlessChip,
         120,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: editorScrollable,
       );
       await tester.ensureVisible(cardlessChip);
       await tester.pumpAndSettle();
@@ -854,7 +945,6 @@ void main() {
       await tester.pumpAndSettle();
 
       // Toggle fine-tune X/Y sliders and verify accessibility controls appear.
-      final Finder editorScrollable = find.byType(Scrollable).last;
       final Finder fineTuneToggle = find.byKey(
         const Key('lock-editor-finetune-toggle'),
       );
@@ -880,21 +970,51 @@ void main() {
       );
       expect(find.byKey(const Key('lock-editor-y-slider')), findsOneWidget);
 
-      final Finder applyBtn = find.byKey(const Key('lock-editor-apply-button'));
+      // Switch to Drawing layer pill and enable Drawing on lock screen.
+      final Finder drawingLayerPill = find.byKey(
+        const Key('lock-editor-layer-drawing'),
+      );
       await tester.scrollUntilVisible(
-        applyBtn,
-        120,
+        drawingLayerPill,
+        -200,
         scrollable: editorScrollable,
       );
-      await tester.ensureVisible(applyBtn);
+      await tester.ensureVisible(drawingLayerPill);
       await tester.pumpAndSettle();
+      await tester.tap(drawingLayerPill);
+      await tester.pumpAndSettle();
+      final Finder layerEnabledSwitch = find.byKey(
+        const Key('lock-editor-layer-enabled-switch'),
+      );
+      await tester.ensureVisible(layerEnabledSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(layerEnabledSwitch);
+      await tester.pumpAndSettle();
+
+      // Switch to Background tab inside the unified editor and pick personal photo.
+      await tester.tap(find.byKey(const Key('lock-editor-tab-background')));
+      await tester.pumpAndSettle();
+      final Finder pickPhotoBtn = find.byKey(
+        const Key('lock-editor-pick-photo-btn'),
+      );
+      await tester.ensureVisible(pickPhotoBtn);
+      await tester.tap(pickPhotoBtn);
+      await tester.pumpAndSettle();
+
+      // Save layout via pinned bottom CTA.
+      final Finder applyBtn = find.byKey(const Key('lock-editor-apply-button'));
       await tester.tap(applyBtn);
       await tester.pumpAndSettle();
 
       expect(
+        ctrl.localSceneViewState.lockScreenBackdropMode,
+        LockScreenBackdropMode.photo,
+      );
+      expect(
         ctrl.localSceneViewState.lockScreenCardShape,
         LockScreenCardShape.square,
       );
+      expect(ctrl.localSceneViewState.lockDrawingEnabled, isTrue);
       expect(
         ctrl.localSceneViewState.lockScreenHorizontalOffsetPercent,
         lessThan(50),
@@ -919,6 +1039,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-widgets-page')), findsOneWidget);
       expect(find.text('Home screen widgets'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
