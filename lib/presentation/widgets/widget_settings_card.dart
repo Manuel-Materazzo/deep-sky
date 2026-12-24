@@ -5,13 +5,15 @@ import 'package:deep_sky/presentation/deep_sky_controller.dart';
 import 'package:deep_sky/presentation/l10n/deep_sky_strings.dart';
 import 'package:deep_sky/presentation/screens/lock_screen_editor_page.dart';
 import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
+import 'package:deep_sky/presentation/widgets/home_widget_gallery_sheet.dart';
 import 'package:deep_sky/presentation/widgets/lock_screen_preview_canvas.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
-/// Settings cards for Android Home widgets and the opt-in `FLAG_LOCK`
-/// lock-screen wallpaper composer (`S5b-D02`, `S5b-APP-01`, `S-02`, `P-07`, `ADR-0015`).
+/// Calm, scalable Settings view for Android Home widgets, the opt-in `FLAG_LOCK`
+/// lock-screen wallpaper, and per-surface discreet privacy controls
+/// (`F-13`, `S-02`, `P-07`, `P-09`, `V-02`, `V-07`, `V-08`, `ADR-0015`, `ADR-0016`).
 class WidgetSettingsCard extends StatelessWidget {
   const WidgetSettingsCard({super.key, required this.controller});
 
@@ -26,6 +28,21 @@ class WidgetSettingsCard extends StatelessWidget {
     );
   }
 
+  String _buildLockScreenSummary(DeepSkyStrings s, LocalSceneViewState local) {
+    final List<String> layers = <String>[
+      if (local.lockCountdownEnabled) s.lockEditorCountdownLayer,
+      if (local.lockDrawingEnabled) s.lockEditorDrawingLayer,
+    ];
+    final String layerSummary = layers.isEmpty
+        ? s.lockEditorBackgroundOnlySummary
+        : layers.join(', ');
+    final String backdropSummary =
+        local.lockScreenBackdropMode == LockScreenBackdropMode.photo
+        ? s.settingsLockBackdropPhoto
+        : s.settingsLockBackdropSky;
+    return '$layerSummary · $backdropSummary';
+  }
+
   @override
   Widget build(BuildContext context) {
     final DeepSkyController c = controller;
@@ -34,11 +51,14 @@ class WidgetSettingsCard extends StatelessWidget {
     final LocalSceneViewState local = c.localSceneViewState;
     final WidgetCapabilities caps = c.widgetCapabilities;
     final bool isDesktopHost = !kIsWeb && !Platform.isAndroid;
+    final bool wallpaperActive =
+        local.lockScreenWallpaperEnabled || caps.lockScreenWallpaperEnabled;
 
     return Column(
       key: const Key('settings-widgets-card'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        // 1. Home screen widgets (scalable single-entry gallery)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -72,150 +92,75 @@ class WidgetSettingsCard extends StatelessWidget {
                   key: const Key('widgets-active-count-text'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 FilledButton.tonalIcon(
-                  key: const Key('pin-countdown-widget-button'),
-                  onPressed: c.widgetBusy ? null : c.requestPinCountdownWidget,
+                  key: const Key('add-home-widget-button'),
+                  onPressed: c.widgetBusy
+                      ? null
+                      : () => showHomeWidgetGallerySheet(
+                          context: context,
+                          controller: c,
+                        ),
                   icon: const Icon(Icons.widgets_outlined),
-                  label: Text(s.settingsWidgetsAddButton),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const Key('pin-cardless-countdown-widget-button'),
-                  onPressed: c.widgetBusy
-                      ? null
-                      : () => c.requestPinCountdownWidget(
-                          variant: CountdownWidgetVariant.cardless,
-                        ),
-                  icon: const Icon(Icons.favorite_border_rounded),
-                  label: Text(s.settingsWidgetsAddCardlessButton),
-                ),
-                const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  key: const Key('pin-drawing-widget-button'),
-                  onPressed: c.widgetBusy
-                      ? null
-                      : () => c.requestPinDrawingWidget(
-                          variant: CountdownWidgetVariant.card,
-                        ),
-                  icon: const Icon(Icons.brush_outlined),
-                  label: Text(s.settingsAddDrawingCardWidget),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const Key('pin-cardless-drawing-widget-button'),
-                  onPressed: c.widgetBusy
-                      ? null
-                      : () => c.requestPinDrawingWidget(
-                          variant: CountdownWidgetVariant.cardless,
-                        ),
-                  icon: const Icon(Icons.gesture_rounded),
-                  label: Text(s.settingsAddDrawingCardlessWidget),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  key: const Key('discreet-home-widgets-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.settingsWidgetsDiscreetHomeTitle),
-                  subtitle: Text(
-                    s.settingsWidgetsDiscreetHomeSubtitle,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: tokens.mutedInk),
-                  ),
-                  value: local.discreetHomeWidgets,
-                  onChanged: c.widgetBusy ? null : c.setDiscreetHomeWidgets,
+                  label: Text(s.settingsWidgetsAddCta),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
+        // 2. Lock screen (button-based action + single preview entry to unified editor)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  s.settingsLockScreenCardTitle,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  key: const Key('lock-screen-full-details-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.settingsWidgetsLockFullTitle),
-                  subtitle: Text(
-                    s.settingsWidgetsLockFullSubtitle,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: tokens.mutedInk),
-                  ),
-                  value: local.showFullDetailsOnLockScreen,
-                  onChanged: c.widgetBusy
-                      ? null
-                      : c.setShowFullDetailsOnLockScreen,
-                ),
-                SwitchListTile(
-                  key: const Key('lock-screen-wallpaper-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.settingsLockWallpaperTitle),
-                  subtitle: Text(
-                    s.settingsLockWallpaperSubtitle,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: tokens.mutedInk),
-                  ),
-                  value: local.lockScreenWallpaperEnabled,
-                  onChanged: c.widgetBusy
-                      ? null
-                      : c.setLockScreenWallpaperEnabled,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  s.settingsLockBackdropLabel,
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Row(
                   children: <Widget>[
-                    ChoiceChip(
-                      key: const Key('lock-backdrop-sky-chip'),
-                      label: Text(s.settingsLockBackdropSky),
-                      selected:
-                          local.lockScreenBackdropMode ==
-                          LockScreenBackdropMode.sky,
-                      onSelected: c.widgetBusy
-                          ? null
-                          : (_) => c.setLockScreenBackdropMode(
-                              LockScreenBackdropMode.sky,
-                            ),
+                    Expanded(
+                      child: Text(
+                        s.settingsLockScreenCardTitle,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                     ),
-                    ChoiceChip(
-                      key: const Key('lock-backdrop-photo-chip'),
-                      label: Text(s.settingsLockBackdropPhoto),
-                      selected:
-                          local.lockScreenBackdropMode ==
-                          LockScreenBackdropMode.photo,
-                      onSelected: c.widgetBusy
-                          ? null
-                          : (_) => c.setLockScreenBackdropMode(
-                              LockScreenBackdropMode.photo,
-                            ),
+                    const SizedBox(width: 8),
+                    Container(
+                      key: const Key('lock-screen-status-pill'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: wallpaperActive
+                            ? tokens.calmAccent.withValues(alpha: 0.16)
+                            : tokens.surfaceHigh,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: wallpaperActive
+                              ? tokens.calmAccent.withValues(alpha: 0.45)
+                              : tokens.cardBorder.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        wallpaperActive
+                            ? s.settingsLockStatusActive
+                            : s.settingsLockStatusInactive,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: wallpaperActive
+                              ? tokens.calmAccent
+                              : tokens.mutedInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  key: const Key('lock-screen-pick-photo-button'),
-                  onPressed: c.widgetBusy ? null : c.pickLockScreenBasePhoto,
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(
-                    c.lockScreenBasePhotoPreview != null ||
-                            caps.hasLockScreenBasePhoto
-                        ? s.settingsLockChangePhotoButton
-                        : s.settingsLockChoosePhotoButton,
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  s.settingsLockWallpaperSubtitle,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: tokens.mutedInk),
                 ),
                 const SizedBox(height: 14),
                 Center(
@@ -242,6 +187,15 @@ class WidgetSettingsCard extends StatelessWidget {
                                   local.lockScreenVerticalOffsetPercent,
                               cardShape: local.lockScreenCardShape,
                               scalePercent: local.lockScreenScalePercent,
+                              countdownEnabled: local.lockCountdownEnabled,
+                              drawingEnabled: local.lockDrawingEnabled,
+                              drawingShape: local.lockDrawingShape,
+                              drawingScalePercent:
+                                  local.lockDrawingScalePercent,
+                              drawingHorizontalOffsetPercent:
+                                  local.lockDrawingHorizontalOffsetPercent,
+                              drawingVerticalOffsetPercent:
+                                  local.lockDrawingVerticalOffsetPercent,
                               backdropMode: local.lockScreenBackdropMode,
                               showFullDetails:
                                   local.showFullDetailsOnLockScreen,
@@ -256,29 +210,29 @@ class WidgetSettingsCard extends StatelessWidget {
                               child: Center(
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: const Color(0xCC13091E),
+                                    color: const Color(0xD913091E),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: Colors.white.withValues(
-                                        alpha: 0.25,
+                                        alpha: 0.28,
                                       ),
                                     ),
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
+                                      horizontal: 10,
+                                      vertical: 5,
                                     ),
                                     child: MediaQuery.withNoTextScaling(
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: <Widget>[
                                           const Icon(
-                                            Icons.open_with_rounded,
-                                            size: 12,
+                                            Icons.tune_rounded,
+                                            size: 13,
                                             color: Colors.white,
                                           ),
-                                          const SizedBox(width: 4),
+                                          const SizedBox(width: 5),
                                           Flexible(
                                             child: Text(
                                               s.settingsLockPreviewTapHint,
@@ -286,7 +240,7 @@ class WidgetSettingsCard extends StatelessWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 color: Colors.white,
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
@@ -306,38 +260,79 @@ class WidgetSettingsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  s.lockEditorSummary(
-                    shapeLabel: s.lockShapeLabel(
-                      local.lockScreenCardShape.storageValue,
-                    ),
-                    xPercent: local.lockScreenHorizontalOffsetPercent,
-                    yPercent: local.lockScreenVerticalOffsetPercent,
-                    scalePercent: local.lockScreenScalePercent,
-                  ),
+                  _buildLockScreenSummary(s, local),
                   key: const Key('lock-screen-layout-summary'),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: tokens.mutedInk),
                 ),
-                const SizedBox(height: 10),
-                FilledButton.tonalIcon(
-                  key: const Key('lock-screen-open-editor-button'),
-                  onPressed: c.widgetBusy ? null : () => _openEditor(context),
-                  icon: const Icon(Icons.tune_rounded),
-                  label: Text(s.settingsLockCustomizeButton),
+                const SizedBox(height: 12),
+                if (wallpaperActive)
+                  OutlinedButton.icon(
+                    key: const Key('lock-screen-action-button'),
+                    onPressed: c.widgetBusy
+                        ? null
+                        : () => c.setLockScreenWallpaperEnabled(false),
+                    icon: const Icon(Icons.layers_clear_outlined),
+                    label: Text(s.settingsLockRemoveButton),
+                  )
+                else
+                  FilledButton.tonalIcon(
+                    key: const Key('lock-screen-action-button'),
+                    onPressed: c.widgetBusy
+                        ? null
+                        : () => c.setLockScreenWallpaperEnabled(true),
+                    icon: const Icon(Icons.wallpaper_rounded),
+                    label: Text(s.settingsLockApplyButton),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // 3. Privacy (discreet toggles live exclusively on this overview page, `S-02`)
+        Card(
+          key: const Key('settings-widgets-privacy-card'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  s.settingsPrivacyCardTitle,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  key: const Key('lock-screen-clear-button'),
-                  onPressed:
-                      c.widgetBusy ||
-                          (!local.lockScreenWallpaperEnabled &&
-                              !caps.lockScreenWallpaperEnabled)
+                const SizedBox(height: 4),
+                SwitchListTile(
+                  key: const Key('discreet-home-widgets-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.settingsWidgetsDiscreetHomeTitle),
+                  subtitle: Text(
+                    s.settingsWidgetsDiscreetHomeSubtitle,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: tokens.mutedInk),
+                  ),
+                  value: local.discreetHomeWidgets,
+                  onChanged: c.widgetBusy ? null : c.setDiscreetHomeWidgets,
+                ),
+                Divider(
+                  height: 12,
+                  color: tokens.cardBorder.withValues(alpha: 0.24),
+                ),
+                SwitchListTile(
+                  key: const Key('discreet-lock-screen-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.settingsWidgetsDiscreetLockTitle),
+                  subtitle: Text(
+                    s.settingsWidgetsDiscreetLockSubtitle,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: tokens.mutedInk),
+                  ),
+                  value: !local.showFullDetailsOnLockScreen,
+                  onChanged: c.widgetBusy
                       ? null
-                      : () =>
-                            c.clearLockScreenWallpaper(deleteBasePhoto: false),
-                  icon: const Icon(Icons.layers_clear_outlined),
-                  label: Text(s.settingsLockClearButton),
+                      : (bool discreet) =>
+                            c.setShowFullDetailsOnLockScreen(!discreet),
                 ),
               ],
             ),

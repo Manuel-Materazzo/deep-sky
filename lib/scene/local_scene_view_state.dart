@@ -104,6 +104,14 @@ class LocalSceneViewState {
         defaultLockScreenHorizontalOffsetPercent,
     this.lockScreenCardShape = LockScreenCardShape.card,
     this.lockScreenScalePercent = defaultLockScreenScalePercent,
+    this.lockCountdownEnabled = true,
+    this.lockDrawingEnabled = false,
+    this.lockDrawingShape = LockScreenCardShape.card,
+    this.lockDrawingScalePercent = defaultLockScreenScalePercent,
+    this.lockDrawingHorizontalOffsetPercent =
+        defaultLockScreenHorizontalOffsetPercent,
+    this.lockDrawingVerticalOffsetPercent =
+        defaultLockDrawingVerticalOffsetPercent,
   });
 
   static const int defaultQuietStartMinutes = 22 * 60 + 30;
@@ -112,6 +120,7 @@ class LocalSceneViewState {
   static const int maxLockScreenOffsetPercent = 100;
   static const int defaultLockScreenOffsetPercent = 58;
   static const int defaultLockScreenHorizontalOffsetPercent = 50;
+  static const int defaultLockDrawingVerticalOffsetPercent = 76;
   static const int minLockScreenScalePercent = 75;
   static const int maxLockScreenScalePercent = 115;
   static const int defaultLockScreenScalePercent = 100;
@@ -132,6 +141,12 @@ class LocalSceneViewState {
   final int lockScreenHorizontalOffsetPercent;
   final LockScreenCardShape lockScreenCardShape;
   final int lockScreenScalePercent;
+  final bool lockCountdownEnabled;
+  final bool lockDrawingEnabled;
+  final LockScreenCardShape lockDrawingShape;
+  final int lockDrawingScalePercent;
+  final int lockDrawingHorizontalOffsetPercent;
+  final int lockDrawingVerticalOffsetPercent;
 
   /// Evaluates whether [localTime] falls inside the device-local quiet hours window (`S2-D10`).
   bool isQuietHoursActiveAt(DateTime localTime) {
@@ -167,6 +182,12 @@ class LocalSceneViewState {
     int? lockScreenHorizontalOffsetPercent,
     LockScreenCardShape? lockScreenCardShape,
     int? lockScreenScalePercent,
+    bool? lockCountdownEnabled,
+    bool? lockDrawingEnabled,
+    LockScreenCardShape? lockDrawingShape,
+    int? lockDrawingScalePercent,
+    int? lockDrawingHorizontalOffsetPercent,
+    int? lockDrawingVerticalOffsetPercent,
   }) {
     return LocalSceneViewState(
       lastSeenEventSeq: lastSeenEventSeq ?? this.lastSeenEventSeq,
@@ -201,6 +222,22 @@ class LocalSceneViewState {
             minLockScreenScalePercent,
             maxLockScreenScalePercent,
           ),
+      lockCountdownEnabled: lockCountdownEnabled ?? this.lockCountdownEnabled,
+      lockDrawingEnabled: lockDrawingEnabled ?? this.lockDrawingEnabled,
+      lockDrawingShape: lockDrawingShape ?? this.lockDrawingShape,
+      lockDrawingScalePercent:
+          (lockDrawingScalePercent ?? this.lockDrawingScalePercent).clamp(
+            minLockScreenScalePercent,
+            maxLockScreenScalePercent,
+          ),
+      lockDrawingHorizontalOffsetPercent:
+          (lockDrawingHorizontalOffsetPercent ??
+                  this.lockDrawingHorizontalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockDrawingVerticalOffsetPercent:
+          (lockDrawingVerticalOffsetPercent ??
+                  this.lockDrawingVerticalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
     );
   }
 
@@ -222,6 +259,12 @@ class LocalSceneViewState {
     'lockScreenHorizontalOffsetPercent': lockScreenHorizontalOffsetPercent,
     'lockScreenCardShape': lockScreenCardShape.storageValue,
     'lockScreenScalePercent': lockScreenScalePercent,
+    'lockCountdownEnabled': lockCountdownEnabled,
+    'lockDrawingEnabled': lockDrawingEnabled,
+    'lockDrawingShape': lockDrawingShape.storageValue,
+    'lockDrawingScalePercent': lockDrawingScalePercent,
+    'lockDrawingHorizontalOffsetPercent': lockDrawingHorizontalOffsetPercent,
+    'lockDrawingVerticalOffsetPercent': lockDrawingVerticalOffsetPercent,
   };
 
   factory LocalSceneViewState.fromJson(Map<String, Object?> json) {
@@ -267,6 +310,23 @@ class LocalSceneViewState {
           (json['lockScreenScalePercent'] as int? ??
                   defaultLockScreenScalePercent)
               .clamp(minLockScreenScalePercent, maxLockScreenScalePercent),
+      lockCountdownEnabled: json['lockCountdownEnabled'] as bool? ?? true,
+      lockDrawingEnabled: json['lockDrawingEnabled'] as bool? ?? false,
+      lockDrawingShape: LockScreenCardShape.fromStorage(
+        json['lockDrawingShape'] as String?,
+      ),
+      lockDrawingScalePercent:
+          (json['lockDrawingScalePercent'] as int? ??
+                  defaultLockScreenScalePercent)
+              .clamp(minLockScreenScalePercent, maxLockScreenScalePercent),
+      lockDrawingHorizontalOffsetPercent:
+          (json['lockDrawingHorizontalOffsetPercent'] as int? ??
+                  defaultLockScreenHorizontalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
+      lockDrawingVerticalOffsetPercent:
+          (json['lockDrawingVerticalOffsetPercent'] as int? ??
+                  defaultLockDrawingVerticalOffsetPercent)
+              .clamp(minLockScreenOffsetPercent, maxLockScreenOffsetPercent),
     );
   }
 }

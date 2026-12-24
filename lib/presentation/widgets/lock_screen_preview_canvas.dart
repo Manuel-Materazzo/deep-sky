@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:deep_sky/domain/countdown/countdown_models.dart';
+import 'package:deep_sky/domain/drawing/drawing_models.dart';
 import 'package:deep_sky/domain/widget/lock_screen_layout.dart';
 import 'package:deep_sky/domain/widget/widget_projection.dart';
 import 'package:deep_sky/presentation/deep_sky_controller.dart';
@@ -9,7 +10,10 @@ import 'package:deep_sky/presentation/theme/deep_sky_theme.dart';
 import 'package:deep_sky/scene/local_scene_view_state.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared WYSIWYG lock-screen preview and interactive 2D drag canvas (`ADR-0015`).
+/// Editable widget layer on the lock-screen canvas (`ADR-0015`, `ADR-0016`).
+enum LockScreenEditableLayer { countdown, drawing }
+
+/// Shared WYSIWYG lock-screen preview and interactive 2D drag canvas (`ADR-0015`, `ADR-0016`).
 ///
 /// Uses [LockScreenLayoutCalculator] — an exact proportional mirror of Android's
 /// `LockScreenLayoutCalculator.kt` — inside the device's true portrait aspect ratio so
@@ -27,8 +31,19 @@ class LockScreenPreviewCanvas extends StatefulWidget {
     required this.backdropMode,
     required this.showFullDetails,
     required this.basePhotoPreview,
+    this.countdownEnabled = true,
+    this.drawingEnabled = false,
+    this.drawingShape = LockScreenCardShape.card,
+    this.drawingScalePercent = LockScreenLayoutCalculator.defaultScalePercent,
+    this.drawingHorizontalOffsetPercent =
+        LockScreenLayoutCalculator.defaultHorizontalPercent,
+    this.drawingVerticalOffsetPercent =
+        LocalSceneViewState.defaultLockDrawingVerticalOffsetPercent,
+    this.activeLayer = LockScreenEditableLayer.countdown,
     this.interactive = false,
     this.onPositionChanged,
+    this.onDrawingPositionChanged,
+    this.onActiveLayerChanged,
     this.borderRadius = 24,
   });
 
@@ -42,9 +57,19 @@ class LockScreenPreviewCanvas extends StatefulWidget {
   final LockScreenBackdropMode backdropMode;
   final bool showFullDetails;
   final Uint8List? basePhotoPreview;
+  final bool countdownEnabled;
+  final bool drawingEnabled;
+  final LockScreenCardShape drawingShape;
+  final int drawingScalePercent;
+  final int drawingHorizontalOffsetPercent;
+  final int drawingVerticalOffsetPercent;
+  final LockScreenEditableLayer activeLayer;
   final bool interactive;
   final void Function(int horizontalPercent, int verticalPercent)?
   onPositionChanged;
+  final void Function(int horizontalPercent, int verticalPercent)?
+  onDrawingPositionChanged;
+  final ValueChanged<LockScreenEditableLayer>? onActiveLayerChanged;
   final double borderRadius;
 
   @override
@@ -57,14 +82,67 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
   bool _snappedCenterX = false;
   double _dragLeft = 0;
   double _dragTop = 0;
+  LockScreenEditableLayer _draggingLayer = LockScreenEditableLayer.countdown;
+
+  LockScreenEditableLayer? _resolveTargetLayer({
+    required Offset local,
+    required LockScreenCardBounds? countdownBounds,
+    required LockScreenCardBounds? drawingBounds,
+  }) {
+    bool hit(LockScreenCardBounds? b) =>
+        b != null &&
+        local.dx >= b.left &&
+        local.dx <= b.right &&
+        local.dy >= b.top &&
+        local.dy <= b.bottom;
+
+    // Prefer the layer currently on top when both overlap.
+    if (widget.activeLayer == LockScreenEditableLayer.drawing) {
+      if (hit(drawingBounds)) return LockScreenEditableLayer.drawing;
+      if (hit(countdownBounds)) return LockScreenEditableLayer.countdown;
+    } else {
+      if (hit(countdownBounds)) return LockScreenEditableLayer.countdown;
+      if (hit(drawingBounds)) return LockScreenEditableLayer.drawing;
+    }
+
+    if (widget.activeLayer == LockScreenEditableLayer.drawing &&
+        drawingBounds != null) {
+      return LockScreenEditableLayer.drawing;
+    }
+    if (widget.activeLayer == LockScreenEditableLayer.countdown &&
+        countdownBounds != null) {
+      return LockScreenEditableLayer.countdown;
+    }
+    if (countdownBounds != null) return LockScreenEditableLayer.countdown;
+    if (drawingBounds != null) return LockScreenEditableLayer.drawing;
+    return null;
+  }
 
   void _handlePanStart(
     DragStartDetails details,
-    LockScreenCardBounds bounds,
+    LockScreenCardBounds? countdownBounds,
+    LockScreenCardBounds? drawingBounds,
     double canvasW,
     double canvasH,
   ) {
     final Offset local = details.localPosition;
+    final LockScreenEditableLayer? target = _resolveTargetLayer(
+      local: local,
+      countdownBounds: countdownBounds,
+      drawingBounds: drawingBounds,
+    );
+    if (target == null) {
+      return;
+    }
+    _draggingLayer = target;
+    if (target != widget.activeLayer) {
+      widget.onActiveLayerChanged?.call(target);
+    }
+    final LockScreenCardBounds bounds =
+        target == LockScreenEditableLayer.drawing
+        ? drawingBounds!
+        : countdownBounds!;
+
     final bool insideCard =
         local.dx >= bounds.left &&
         local.dx <= bounds.right &&
@@ -79,11 +157,13 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
       _dragTop = local.dy - bounds.height / 2.0;
       _emitDraggedPosition(canvasW, canvasH);
     }
+    final int currentX = target == LockScreenEditableLayer.drawing
+        ? widget.drawingHorizontalOffsetPercent
+        : widget.horizontalOffsetPercent;
     setState(() {
       _dragging = true;
       _snappedCenterX =
-          widget.horizontalOffsetPercent ==
-          LockScreenLayoutCalculator.defaultHorizontalPercent;
+          currentX == LockScreenLayoutCalculator.defaultHorizontalPercent;
     });
   }
 
@@ -92,6 +172,9 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
     double canvasW,
     double canvasH,
   ) {
+    if (!_dragging) {
+      return;
+    }
     _dragLeft += details.delta.dx;
     _dragTop += details.delta.dy;
     _emitDraggedPosition(canvasW, canvasH);
@@ -99,17 +182,56 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
 
   void _handleTapUp(
     TapUpDetails details,
-    LockScreenCardBounds bounds,
+    LockScreenCardBounds? countdownBounds,
+    LockScreenCardBounds? drawingBounds,
     double canvasW,
     double canvasH,
   ) {
     final Offset local = details.localPosition;
+    final LockScreenEditableLayer? target = _resolveTargetLayer(
+      local: local,
+      countdownBounds: countdownBounds,
+      drawingBounds: drawingBounds,
+    );
+    if (target == null) {
+      return;
+    }
+    _draggingLayer = target;
+    if (target != widget.activeLayer) {
+      widget.onActiveLayerChanged?.call(target);
+    }
+    final LockScreenCardBounds bounds =
+        target == LockScreenEditableLayer.drawing
+        ? drawingBounds!
+        : countdownBounds!;
     _dragLeft = local.dx - bounds.width / 2.0;
     _dragTop = local.dy - bounds.height / 2.0;
     _emitDraggedPosition(canvasW, canvasH);
   }
 
   void _emitDraggedPosition(double canvasW, double canvasH) {
+    if (_draggingLayer == LockScreenEditableLayer.drawing) {
+      final result =
+          LockScreenLayoutCalculator.computeDrawingOffsetsFromTopLeft(
+            canvasWidth: canvasW,
+            canvasHeight: canvasH,
+            desiredLeft: _dragLeft,
+            desiredTop: _dragTop,
+            discreet: !widget.showFullDetails,
+            shape: widget.drawingShape,
+            scalePercent: widget.drawingScalePercent,
+            snapHorizontalCenter: true,
+          );
+      if (_snappedCenterX != result.snappedCenterX) {
+        setState(() => _snappedCenterX = result.snappedCenterX);
+      }
+      widget.onDrawingPositionChanged?.call(
+        result.horizontalPercent,
+        result.verticalPercent,
+      );
+      return;
+    }
+
     final result = LockScreenLayoutCalculator.computeOffsetsFromTopLeft(
       canvasWidth: canvasW,
       canvasHeight: canvasH,
@@ -202,6 +324,12 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
         (widget.showFullDetails && active?.coverBlob != null)
         ? widget.controller.peekCountdownCoverBytes(active!.coverBlob)
         : null;
+    final SharedDrawing? activeDrawing =
+        widget.controller.sceneState.latestActiveDrawing;
+    final Uint8List? drawingPreviewBytes =
+        (widget.showFullDetails && activeDrawing != null)
+        ? widget.controller.peekActiveDrawingPreviewBytes()
+        : null;
 
     return AspectRatio(
       aspectRatio: aspectRatio,
@@ -220,57 +348,165 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
               builder: (BuildContext context, BoxConstraints constraints) {
                 final double canvasW = constraints.maxWidth;
                 final double canvasH = constraints.maxHeight;
-                final LockScreenCardBounds bounds =
-                    LockScreenLayoutCalculator.computeCardBounds(
-                      canvasWidth: canvasW,
-                      canvasHeight: canvasH,
-                      verticalOffsetPercent: widget.verticalOffsetPercent,
-                      horizontalOffsetPercent: widget.horizontalOffsetPercent,
-                      discreet: !widget.showFullDetails,
-                      shape: widget.cardShape,
-                      scalePercent: widget.scalePercent,
-                    );
+                final LockScreenCardBounds? countdownBounds =
+                    widget.countdownEnabled
+                    ? LockScreenLayoutCalculator.computeCardBounds(
+                        canvasWidth: canvasW,
+                        canvasHeight: canvasH,
+                        verticalOffsetPercent: widget.verticalOffsetPercent,
+                        horizontalOffsetPercent: widget.horizontalOffsetPercent,
+                        discreet: !widget.showFullDetails,
+                        shape: widget.cardShape,
+                        scalePercent: widget.scalePercent,
+                      )
+                    : null;
+                final LockScreenCardBounds? drawingBounds =
+                    widget.drawingEnabled
+                    ? LockScreenLayoutCalculator.computeDrawingBounds(
+                        canvasWidth: canvasW,
+                        canvasHeight: canvasH,
+                        verticalOffsetPercent:
+                            widget.drawingVerticalOffsetPercent,
+                        horizontalOffsetPercent:
+                            widget.drawingHorizontalOffsetPercent,
+                        discreet: !widget.showFullDetails,
+                        shape: widget.drawingShape,
+                        scalePercent: widget.drawingScalePercent,
+                      )
+                    : null;
+                final LockScreenCardBounds? guideBounds =
+                    (_draggingLayer == LockScreenEditableLayer.drawing
+                        ? drawingBounds
+                        : countdownBounds) ??
+                    countdownBounds ??
+                    drawingBounds;
+                final bool bothVisible =
+                    countdownBounds != null && drawingBounds != null;
+
+                final int dragX =
+                    _draggingLayer == LockScreenEditableLayer.drawing
+                    ? widget.drawingHorizontalOffsetPercent
+                    : widget.horizontalOffsetPercent;
+                final int dragY =
+                    _draggingLayer == LockScreenEditableLayer.drawing
+                    ? widget.drawingVerticalOffsetPercent
+                    : widget.verticalOffsetPercent;
+
+                Widget? buildCountdownLayer() {
+                  if (countdownBounds == null) {
+                    return null;
+                  }
+                  final bool isSelected =
+                      widget.interactive &&
+                      bothVisible &&
+                      widget.activeLayer == LockScreenEditableLayer.countdown;
+                  final bool isDraggingThis =
+                      widget.interactive &&
+                      _dragging &&
+                      _draggingLayer == LockScreenEditableLayer.countdown;
+                  return Positioned(
+                    left: countdownBounds.left,
+                    top: countdownBounds.top,
+                    width: countdownBounds.width,
+                    height: countdownBounds.height,
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          countdownBounds.cornerRadius,
+                        ),
+                        border: isDraggingThis
+                            ? Border.all(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                width: 1.5,
+                              )
+                            : (isSelected
+                                  ? Border.all(
+                                      color: widget.tokens.calmAccent
+                                          .withValues(alpha: 0.7),
+                                      width: 1.2,
+                                    )
+                                  : null),
+                      ),
+                      child: _LockScreenCardVisual(
+                        bounds: countdownBounds,
+                        strings: widget.strings,
+                        active: active,
+                        remainingText: remainingText,
+                        discreet: !widget.showFullDetails,
+                        celebratory: celebratory,
+                        coverBytes: coverBytes,
+                        partnerInitial:
+                            WidgetProjectionMapper.extractPartnerInitial(
+                              widget.controller.partnerDisplayLabel,
+                            ),
+                      ),
+                    ),
+                  );
+                }
+
+                Widget? buildDrawingLayer() {
+                  if (drawingBounds == null) {
+                    return null;
+                  }
+                  final bool isSelected =
+                      widget.interactive &&
+                      bothVisible &&
+                      widget.activeLayer == LockScreenEditableLayer.drawing;
+                  final bool isDraggingThis =
+                      widget.interactive &&
+                      _dragging &&
+                      _draggingLayer == LockScreenEditableLayer.drawing;
+                  return Positioned(
+                    left: drawingBounds.left,
+                    top: drawingBounds.top,
+                    width: drawingBounds.width,
+                    height: drawingBounds.height,
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          drawingBounds.cornerRadius,
+                        ),
+                        border: isDraggingThis
+                            ? Border.all(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                width: 1.5,
+                              )
+                            : (isSelected
+                                  ? Border.all(
+                                      color: widget.tokens.calmAccent
+                                          .withValues(alpha: 0.7),
+                                      width: 1.2,
+                                    )
+                                  : null),
+                      ),
+                      child: _LockScreenDrawingVisual(
+                        bounds: drawingBounds,
+                        strings: widget.strings,
+                        drawing: activeDrawing,
+                        previewBytes: drawingPreviewBytes,
+                        discreet: !widget.showFullDetails,
+                      ),
+                    ),
+                  );
+                }
+
+                final Widget? countdownLayer = buildCountdownLayer();
+                final Widget? drawingLayer = buildDrawingLayer();
 
                 final Widget content = Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
                     _buildBackdrop(context, canvasW, canvasH),
                     _buildLockChrome(canvasW, canvasH),
-                    if (widget.interactive && _dragging)
-                      _buildSafeGuides(bounds, canvasW, canvasH),
-                    Positioned(
-                      left: bounds.left,
-                      top: bounds.top,
-                      width: bounds.width,
-                      height: bounds.height,
-                      child: DecoratedBox(
-                        position: DecorationPosition.foreground,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            bounds.cornerRadius,
-                          ),
-                          border: widget.interactive && _dragging
-                              ? Border.all(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  width: 1.5,
-                                )
-                              : null,
-                        ),
-                        child: _LockScreenCardVisual(
-                          bounds: bounds,
-                          strings: widget.strings,
-                          active: active,
-                          remainingText: remainingText,
-                          discreet: !widget.showFullDetails,
-                          celebratory: celebratory,
-                          coverBytes: coverBytes,
-                          partnerInitial:
-                              WidgetProjectionMapper.extractPartnerInitial(
-                                widget.controller.partnerDisplayLabel,
-                              ),
-                        ),
-                      ),
-                    ),
+                    if (widget.interactive && _dragging && guideBounds != null)
+                      _buildSafeGuides(guideBounds, canvasW, canvasH),
+                    if (widget.activeLayer ==
+                        LockScreenEditableLayer.drawing) ...<Widget>[
+                      ?countdownLayer,
+                      ?drawingLayer,
+                    ] else ...<Widget>[?drawingLayer, ?countdownLayer],
                     if (widget.interactive && _dragging)
                       Positioned(
                         top: canvasH * 0.032,
@@ -290,7 +526,7 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
                               ),
                             ),
                             child: Text(
-                              'X ${widget.horizontalOffsetPercent}% · Y ${widget.verticalOffsetPercent}%',
+                              'X $dragX% · Y $dragY%',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 10,
@@ -309,14 +545,24 @@ class _LockScreenPreviewCanvasState extends State<LockScreenPreviewCanvas> {
                 return GestureDetector(
                   key: const Key('lock-editor-drag-surface'),
                   behavior: HitTestBehavior.opaque,
-                  onPanStart: (DragStartDetails d) =>
-                      _handlePanStart(d, bounds, canvasW, canvasH),
+                  onPanStart: (DragStartDetails d) => _handlePanStart(
+                    d,
+                    countdownBounds,
+                    drawingBounds,
+                    canvasW,
+                    canvasH,
+                  ),
                   onPanUpdate: (DragUpdateDetails d) =>
                       _handlePanUpdate(d, canvasW, canvasH),
                   onPanEnd: (_) => _handlePanEnd(),
                   onPanCancel: _handlePanEnd,
-                  onTapUp: (TapUpDetails d) =>
-                      _handleTapUp(d, bounds, canvasW, canvasH),
+                  onTapUp: (TapUpDetails d) => _handleTapUp(
+                    d,
+                    countdownBounds,
+                    drawingBounds,
+                    canvasW,
+                    canvasH,
+                  ),
                   child: content,
                 );
               },
@@ -1245,4 +1491,175 @@ class _CardlessBridgePainter extends CustomPainter {
   @override
   bool shouldRepaint(_CardlessBridgePainter oldDelegate) =>
       oldDelegate.lineColor != lineColor || oldDelegate.unit != unit;
+}
+
+class _LockScreenDrawingVisual extends StatelessWidget {
+  const _LockScreenDrawingVisual({
+    required this.bounds,
+    required this.strings,
+    required this.drawing,
+    required this.previewBytes,
+    required this.discreet,
+  });
+
+  final LockScreenCardBounds bounds;
+  final DeepSkyStrings strings;
+  final SharedDrawing? drawing;
+  final Uint8List? previewBytes;
+  final bool discreet;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isCardless = bounds.shape == LockScreenCardShape.cardless;
+    final double radius = bounds.cornerRadius;
+    final double pad = (bounds.width * 0.05).clamp(2.0, 10.0);
+    const List<Shadow> cardlessShadows = <Shadow>[
+      Shadow(color: Color(0xAA000000), offset: Offset(0, 1), blurRadius: 4),
+    ];
+
+    Widget inner;
+    if (discreet) {
+      final String title = drawing?.isMyTurn == true
+          ? '🎨 ${strings.lockEditorDrawingDiscreetTurn}'
+          : '🎨 ${strings.lockEditorDrawingDiscreetTitle}';
+      final bool showSubtitle = bounds.height >= 26.0;
+      inner = Center(
+        child: Padding(
+          padding: EdgeInsets.all(pad),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFFFFF1F2),
+                    fontSize: (bounds.width * 0.068).clamp(6.0, 14.0),
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                    shadows: isCardless ? cardlessShadows : null,
+                  ),
+                ),
+                if (showSubtitle) ...<Widget>[
+                  SizedBox(height: (bounds.height * 0.04).clamp(1.0, 4.0)),
+                  Text(
+                    strings.widgetDiscreetPreviewSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: const Color(0xFFDAC0C9),
+                      fontSize: (bounds.width * 0.052).clamp(5.0, 11.0),
+                      height: 1.1,
+                      shadows: isCardless ? cardlessShadows : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    } else if (drawing == null || drawing!.turns.isEmpty) {
+      inner = Center(
+        child: Padding(
+          padding: EdgeInsets.all(pad),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  Icons.brush_rounded,
+                  size: (bounds.width * 0.14).clamp(10.0, 24.0),
+                  color: const Color(0xFFFFAFD3),
+                ),
+                SizedBox(height: (bounds.height * 0.04).clamp(2.0, 6.0)),
+                Text(
+                  strings.lockEditorDrawingEmptyPreview,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFFFFF1F2),
+                    fontSize: (bounds.width * 0.062).clamp(6.0, 13.0),
+                    fontWeight: FontWeight.w600,
+                    height: 1.1,
+                    shadows: isCardless ? cardlessShadows : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      final String badgeText = drawing!.isMyTurn
+          ? strings.drawingYourTurnBadge
+          : strings.lockEditorDrawingLayer;
+      final String note = drawing!.latestTurn?.note?.trim() ?? '';
+      inner = Padding(
+        padding: EdgeInsets.all(pad),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              badgeText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xFFFFF1F2),
+                fontSize: (bounds.width * 0.062).clamp(5.5, 13.0),
+                fontWeight: FontWeight.w700,
+                shadows: isCardless ? cardlessShadows : null,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: previewBytes != null
+                    ? Image.memory(
+                        previewBytes!,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                      )
+                    : Icon(
+                        Icons.gesture_rounded,
+                        size: (bounds.width * 0.24).clamp(14.0, 36.0),
+                        color: const Color(0xCCFFAFD3),
+                      ),
+              ),
+            ),
+            if (note.isNotEmpty)
+              Text(
+                note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: const Color(0xFFDAC0C9),
+                  fontSize: (bounds.width * 0.052).clamp(5.0, 11.0),
+                  shadows: isCardless ? cardlessShadows : null,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (isCardless) {
+      return inner;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xE613091E),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: const Color(0x4DFFAFD3)),
+      ),
+      child: inner,
+    );
+  }
 }

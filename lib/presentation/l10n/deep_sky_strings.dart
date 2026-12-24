@@ -1147,25 +1147,57 @@ class DeepSkyStrings {
       isIt ? 'Widget e schermata di blocco' : 'Widgets & lock screen';
 
   String get settingsWidgetsSubtitle => isIt
-      ? 'Tieni il prossimo momento vicino, con privacy automatica sulla schermata di blocco.'
-      : 'Keep your next moment close, with discreet defaults on the lock screen.';
+      ? 'Porta i vostri momenti sulla schermata Home.'
+      : 'Keep your shared moments on your Home screen.';
 
   String settingsWidgetsActiveCount(int count) => isIt
       ? (count == 1
-            ? '1 widget Countdown attivo nella Home.'
-            : '$count widget Countdown attivi nella Home.')
+            ? '1 widget attivo nella Home.'
+            : '$count widget attivi nella Home.')
       : (count == 1
-            ? '1 Countdown widget active on your Home screen.'
-            : '$count Countdown widgets active on your Home screen.');
+            ? '1 widget active on your Home screen.'
+            : '$count widgets active on your Home screen.');
 
   String get settingsWidgetsNoneActive =>
       isIt ? 'Nessun widget posizionato al momento.' : 'No widget placed yet.';
 
-  String get settingsWidgetsAddButton =>
-      isIt ? 'Aggiungi widget Countdown' : 'Add Countdown widget';
+  String get settingsWidgetsAddCta => isIt ? 'Aggiungi widget' : 'Add widget';
 
-  String get settingsWidgetsAddCardlessButton =>
-      isIt ? 'Aggiungi widget senza scheda' : 'Add slim cardless widget';
+  String get widgetGalleryTitle => isIt ? 'Aggiungi un widget' : 'Add a widget';
+
+  String get widgetGallerySubtitle => isIt
+      ? 'Scegli il widget e lo stile da portare sulla schermata Home.'
+      : 'Choose a widget and style to add to your Home screen.';
+
+  String get widgetGalleryTypeLabel => isIt ? 'Widget' : 'Widget';
+
+  String get widgetGalleryStyleLabel => isIt ? 'Stile' : 'Style';
+
+  String get widgetGalleryAddToHomeCta =>
+      isIt ? 'Aggiungi alla Home' : 'Add to Home screen';
+
+  String get widgetCatalogCountdownTitle => 'Countdown';
+
+  String get widgetCatalogCountdownDesc => isIt
+      ? 'Il conto alla rovescia al prossimo momento.'
+      : 'Countdown to your next shared moment.';
+
+  String get widgetCatalogDrawingTitle => isIt ? 'Disegno' : 'Drawing';
+
+  String get widgetCatalogDrawingDesc => isIt
+      ? 'L\'ultimo disegno a turni sulla lavagna.'
+      : 'Your latest turn-based sketch.';
+
+  String get widgetStyleCardLabel => isIt ? 'Con scheda' : 'Card';
+
+  String get widgetStyleCardDesc =>
+      isIt ? 'Riquadro morbido con sfondo.' : 'Soft framed card with backdrop.';
+
+  String get widgetStyleCardlessLabel => isIt ? 'Senza scheda' : 'Cardless';
+
+  String get widgetStyleCardlessDesc => isIt
+      ? 'Trasparente e leggero sullo sfondo.'
+      : 'Transparent floating overlay.';
 
   String get settingsWidgetsPinSent => isIt
       ? 'Richiesta inviata al launcher per aggiungere il widget.'
@@ -1175,27 +1207,35 @@ class DeepSkyStrings {
       ? 'Il launcher attuale richiede l\'aggiunta manuale dalla schermata Home (pressione prolungata -> Widget).'
       : 'Your launcher requires adding the widget manually from the Home screen (long press -> Widgets).';
 
+  String get settingsPrivacyCardTitle => 'Privacy';
+
   String get settingsWidgetsDiscreetHomeTitle =>
       isIt ? 'Widget discreti nella Home' : 'Discreet Home widgets';
 
   String get settingsWidgetsDiscreetHomeSubtitle => isIt
-      ? 'Nasconde titolo, luogo e foto sui widget della schermata Home, mostrando solo il tempo rimasto.'
-      : 'Hides title, place, and cover photo on Home screen widgets, showing only remaining time.';
+      ? 'Nasconde titoli, luoghi, foto e disegni sui widget della schermata Home.'
+      : 'Hides titles, places, photos, and sketches on Home screen widgets.';
 
-  String get settingsWidgetsLockFullTitle => isIt
-      ? 'Mostra dettagli completi su schermata di blocco'
-      : 'Show full details on lock screen';
+  String get settingsWidgetsDiscreetLockTitle =>
+      isIt ? 'Schermata di blocco discreta' : 'Discreet lock screen';
 
-  String get settingsWidgetsLockFullSubtitle => isIt
-      ? 'Disattivato per impostazione predefinita: su schermata di blocco resta visibile solo il conto alla rovescia discreto.'
-      : 'Off by default: only the discreet countdown appears before unlocking your phone.';
+  String get settingsWidgetsDiscreetLockSubtitle => isIt
+      ? 'Attiva per impostazione predefinita: nasconde dettagli intimi e disegni prima dello sblocco.'
+      : 'On by default: hides intimate details and sketches before unlocking your phone.';
 
-  String get settingsLockWallpaperTitle =>
-      isIt ? 'Sfondo schermata di blocco' : 'Lock-screen wallpaper';
+  String get settingsLockStatusActive => isIt ? 'Attivo' : 'Active';
+
+  String get settingsLockStatusInactive => isIt ? 'Non attivo' : 'Not set';
+
+  String get settingsLockApplyButton =>
+      isIt ? 'Imposta sfondo di blocco' : 'Apply to lock screen';
+
+  String get settingsLockRemoveButton =>
+      isIt ? 'Rimuovi sfondo di blocco' : 'Remove lock-screen wallpaper';
 
   String get settingsLockWallpaperSubtitle => isIt
-      ? 'Aggiorna solo lo sfondo di blocco con il vostro Countdown (funziona su Android 8–16+ senza drenare batteria).'
-      : 'Updates only your lock-screen wallpaper with your Countdown (works across Android 8–16+ with zero idle drain).';
+      ? 'Personalizza solo lo sfondo di blocco con i vostri widget (Android 8–16+, zero consumo in background).'
+      : 'Personalizes only your lock-screen wallpaper with your widgets (Android 8–16+, zero idle drain).';
 
   String get settingsLockBackdropLabel =>
       isIt ? 'Sfondo di base' : 'Base backdrop';
@@ -1231,9 +1271,6 @@ class DeepSkyStrings {
   String get settingsLockPreviewCaption =>
       isIt ? 'Anteprima schermata di blocco' : 'Lock-screen preview';
 
-  String get settingsLockClearButton =>
-      isIt ? 'Metti in pausa / Ripristina sfondo' : 'Pause / Clear wallpaper';
-
   String get settingsLockWallpaperAppliedFeedback => isIt
       ? 'Sfondo della schermata di blocco aggiornato.'
       : 'Lock-screen wallpaper updated.';
@@ -1254,14 +1291,28 @@ class DeepSkyStrings {
       ? 'Non è stato possibile rimuovere lo sfondo della schermata di blocco.'
       : 'Could not clear the lock-screen wallpaper.';
 
-  String get settingsLockCustomizeButton =>
-      isIt ? 'Personalizza forma e posizione' : 'Customize shape & position';
-
-  String get settingsLockPreviewTapHint =>
-      isIt ? 'Tocca per modificare' : 'Tap to edit';
+  String get settingsLockPreviewTapHint => isIt ? 'Personalizza' : 'Customize';
 
   String get lockEditorTitle =>
-      isIt ? 'Modifica widget di blocco' : 'Edit lock-screen widget';
+      isIt ? 'Personalizza schermata di blocco' : 'Customize lock screen';
+
+  String get lockEditorTabWidgets => 'Widget';
+
+  String get lockEditorTabBackground => isIt ? 'Sfondo' : 'Background';
+
+  String get lockEditorEnableLayerLabel =>
+      isIt ? 'Mostra sulla schermata di blocco' : 'Show on lock screen';
+
+  String get lockEditorNoWidgetsHint => isIt
+      ? 'Nessun widget attivo: verrà mostrato solo lo sfondo scelto.'
+      : 'No widgets enabled: only your chosen background will appear.';
+
+  String get lockEditorPhotoHint => isIt
+      ? 'La foto resta sul tuo telefono, con metadati EXIF rimossi.'
+      : 'Your photo stays private on this phone, with EXIF metadata stripped.';
+
+  String get lockEditorBackgroundOnlySummary =>
+      isIt ? 'Solo sfondo' : 'Background only';
 
   String get lockEditorDragHint => isIt
       ? 'Trascina il widget ovunque nell\'anteprima per posizionarlo.'
@@ -1509,8 +1560,7 @@ class DeepSkyStrings {
       ? 'Il disegno e tutti i suoi turni saranno rimossi per entrambi.'
       : 'This drawing and all its turns will be removed for both of you.';
 
-  String get drawingEmptyActiveTitle =>
-      isIt ? 'Foglio bianco' : 'Blank canvas';
+  String get drawingEmptyActiveTitle => isIt ? 'Foglio bianco' : 'Blank canvas';
 
   String drawingEmptyActiveSubtitle(String partnerName) => isIt
       ? 'Lascia il primo tratto per $partnerName'
@@ -1534,8 +1584,9 @@ class DeepSkyStrings {
   String get drawingBoardAddStrokeSubtitle =>
       isIt ? 'Aggiungi un tratto • Senza fretta' : 'Add a stroke • No rush';
 
-  String drawingPartnerStartedSubtitle(String partnerName) =>
-      isIt ? '$partnerName ha iniziato lo schizzo' : '$partnerName started this sketch';
+  String drawingPartnerStartedSubtitle(String partnerName) => isIt
+      ? '$partnerName ha iniziato lo schizzo'
+      : '$partnerName started this sketch';
 
   String drawingPartnerAddedTurnSubtitle(String partnerName) => isIt
       ? '$partnerName ha aggiunto un tratto'
@@ -1606,27 +1657,20 @@ class DeepSkyStrings {
   String get drawingPhotoAddedToast =>
       isIt ? 'Foto aggiunta (EXIF rimossi)' : 'Photo added (EXIF stripped)';
 
-  String get drawingPhotoInvalidError => isIt
-      ? 'Immagine non supportata.'
-      : 'Unsupported image format.';
+  String get drawingPhotoInvalidError =>
+      isIt ? 'Immagine non supportata.' : 'Unsupported image format.';
 
-  String get settingsAddDrawingCardWidget =>
-      isIt ? 'Aggiungi widget Disegno (Card)' : 'Add Drawing widget (Card)';
-
-  String get settingsAddDrawingCardlessWidget => isIt
-      ? 'Aggiungi widget Disegno (Senza scheda)'
-      : 'Add Drawing widget (Cardless)';
-
-  String get lockEditorCountdownLayer => isIt ? 'Countdown' : 'Countdown';
+  String get lockEditorCountdownLayer => 'Countdown';
   String get lockEditorDrawingLayer => isIt ? 'Disegno' : 'Drawing';
   String get lockEditorDiscreetPreview =>
       isIt ? 'Anteprima discreta' : 'Discreet preview';
   String get lockEditorShowCountdown =>
       isIt ? 'Mostra Countdown' : 'Show Countdown';
-  String get lockEditorShowDrawing =>
-      isIt ? 'Mostra Disegno' : 'Show Drawing';
+  String get lockEditorShowDrawing => isIt ? 'Mostra Disegno' : 'Show Drawing';
   String get lockEditorDrawingDiscreetTitle =>
       isIt ? 'Lavagna condivisa' : 'Shared canvas';
   String get lockEditorDrawingDiscreetTurn =>
       isIt ? 'Nuovo tratto' : 'New sketch';
+  String get lockEditorDrawingEmptyPreview =>
+      isIt ? 'Il vostro prossimo disegno' : 'Your next sketch';
 }

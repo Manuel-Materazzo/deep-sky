@@ -795,6 +795,16 @@ class DeepSkyController extends ChangeNotifier {
     }
   }
 
+  /// Returns already-composited preview PNG bytes for the latest active drawing,
+  /// if cached in memory (`ADR-0016`).
+  Uint8List? peekActiveDrawingPreviewBytes() {
+    final SharedDrawing? active = sceneState.latestActiveDrawing;
+    if (active == null || active.turns.isEmpty) {
+      return null;
+    }
+    return _drawingPreviewPngCache['${active.drawingId}_${active.turnCount}'];
+  }
+
   /// Queries native Android widget & lock-screen capabilities (`S5b-APP-01`).
   Future<void> refreshWidgetCapabilities() async {
     if (!_canQueryNativeChannels) {
@@ -910,6 +920,14 @@ class DeepSkyController extends ChangeNotifier {
               localSceneViewState.lockScreenHorizontalOffsetPercent,
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
+          countdownEnabled: localSceneViewState.lockCountdownEnabled,
+          drawingEnabled: localSceneViewState.lockDrawingEnabled,
+          drawingShape: localSceneViewState.lockDrawingShape,
+          drawingScalePercent: localSceneViewState.lockDrawingScalePercent,
+          drawingHorizontalOffsetPercent:
+              localSceneViewState.lockDrawingHorizontalOffsetPercent,
+          drawingVerticalOffsetPercent:
+              localSceneViewState.lockDrawingVerticalOffsetPercent,
         );
         if (!applied) {
           localSceneViewState = localSceneViewState.copyWith(
@@ -976,6 +994,14 @@ class DeepSkyController extends ChangeNotifier {
               localSceneViewState.lockScreenHorizontalOffsetPercent,
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
+          countdownEnabled: localSceneViewState.lockCountdownEnabled,
+          drawingEnabled: localSceneViewState.lockDrawingEnabled,
+          drawingShape: localSceneViewState.lockDrawingShape,
+          drawingScalePercent: localSceneViewState.lockDrawingScalePercent,
+          drawingHorizontalOffsetPercent:
+              localSceneViewState.lockDrawingHorizontalOffsetPercent,
+          drawingVerticalOffsetPercent:
+              localSceneViewState.lockDrawingVerticalOffsetPercent,
         );
         if (applied) {
           widgetFeedback = s.settingsLockWallpaperAppliedFeedback;
@@ -1050,6 +1076,19 @@ class DeepSkyController extends ChangeNotifier {
       showFullDetailsOnLockScreen:
           showFullDetailsOnLockScreen ??
           localSceneViewState.showFullDetailsOnLockScreen,
+      lockCountdownEnabled:
+          countdownEnabled ?? localSceneViewState.lockCountdownEnabled,
+      lockDrawingEnabled:
+          drawingEnabled ?? localSceneViewState.lockDrawingEnabled,
+      lockDrawingShape: drawingShape ?? localSceneViewState.lockDrawingShape,
+      lockDrawingScalePercent:
+          drawingScalePercent ?? localSceneViewState.lockDrawingScalePercent,
+      lockDrawingHorizontalOffsetPercent:
+          drawingHorizontalOffsetPercent ??
+          localSceneViewState.lockDrawingHorizontalOffsetPercent,
+      lockDrawingVerticalOffsetPercent:
+          drawingVerticalOffsetPercent ??
+          localSceneViewState.lockDrawingVerticalOffsetPercent,
     );
     await _localSceneStore.save(localSceneViewState);
 
@@ -1070,12 +1109,14 @@ class DeepSkyController extends ChangeNotifier {
               localSceneViewState.lockScreenHorizontalOffsetPercent,
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
-          countdownEnabled: countdownEnabled,
-          drawingEnabled: drawingEnabled,
-          drawingShape: drawingShape,
-          drawingScalePercent: drawingScalePercent,
-          drawingHorizontalOffsetPercent: drawingHorizontalOffsetPercent,
-          drawingVerticalOffsetPercent: drawingVerticalOffsetPercent,
+          countdownEnabled: localSceneViewState.lockCountdownEnabled,
+          drawingEnabled: localSceneViewState.lockDrawingEnabled,
+          drawingShape: localSceneViewState.lockDrawingShape,
+          drawingScalePercent: localSceneViewState.lockDrawingScalePercent,
+          drawingHorizontalOffsetPercent:
+              localSceneViewState.lockDrawingHorizontalOffsetPercent,
+          drawingVerticalOffsetPercent:
+              localSceneViewState.lockDrawingVerticalOffsetPercent,
         );
         if (!applied) {
           widgetFeedback = s.settingsLockWallpaperApplyError;
@@ -1123,6 +1164,14 @@ class DeepSkyController extends ChangeNotifier {
               localSceneViewState.lockScreenHorizontalOffsetPercent,
           cardShape: localSceneViewState.lockScreenCardShape,
           scalePercent: localSceneViewState.lockScreenScalePercent,
+          countdownEnabled: localSceneViewState.lockCountdownEnabled,
+          drawingEnabled: localSceneViewState.lockDrawingEnabled,
+          drawingShape: localSceneViewState.lockDrawingShape,
+          drawingScalePercent: localSceneViewState.lockDrawingScalePercent,
+          drawingHorizontalOffsetPercent:
+              localSceneViewState.lockDrawingHorizontalOffsetPercent,
+          drawingVerticalOffsetPercent:
+              localSceneViewState.lockDrawingVerticalOffsetPercent,
         );
       }
       widgetFeedback = s.settingsLockPhotoReadyFeedback;
@@ -2796,7 +2845,9 @@ class DeepSkyController extends ChangeNotifier {
     await _runGuarded(() async {
       final LocalDeviceIdentity? current = identity;
       if (current == null || !current.recoverySavedConfirmed) {
-        throw StateError('Conferma prima di aver salvato la chiave di recupero.');
+        throw StateError(
+          'Conferma prima di aver salvato la chiave di recupero.',
+        );
       }
       if (isOffline) {
         throw StateError('Modalità offline attiva: sola lettura.');
@@ -2819,14 +2870,16 @@ class DeepSkyController extends ChangeNotifier {
       final String? cleanTitle = SharedDrawing.clampTitle(title);
       final String? cleanNote = DrawingTurn.clampNote(note);
 
-      final EncryptedBlobRef layerBlob = await _getBlobService(current.serverUrl)
-          .uploadEncryptedBlob(
+      final EncryptedBlobRef layerBlob =
+          await _getBlobService(current.serverUrl).uploadEncryptedBlob(
             identity: current,
             plaintext: layerPngBytes,
             mimeType: 'image/png',
           );
       _drawingTurnBytesCache[layerBlob.blobId] = layerPngBytes;
-      _drawingPreviewPngCache.removeWhere((String key, _) => key.startsWith(drawingId));
+      _drawingPreviewPngCache.removeWhere(
+        (String key, _) => key.startsWith(drawingId),
+      );
 
       final DateTime nowUtc = _clockUtc();
       try {
@@ -3036,6 +3089,15 @@ class DeepSkyController extends ChangeNotifier {
           LocalSceneViewState.defaultLockScreenHorizontalOffsetPercent,
       lockScreenCardShape: LockScreenCardShape.card,
       lockScreenScalePercent: LocalSceneViewState.defaultLockScreenScalePercent,
+      lockCountdownEnabled: true,
+      lockDrawingEnabled: false,
+      lockDrawingShape: LockScreenCardShape.card,
+      lockDrawingScalePercent:
+          LocalSceneViewState.defaultLockScreenScalePercent,
+      lockDrawingHorizontalOffsetPercent:
+          LocalSceneViewState.defaultLockScreenHorizontalOffsetPercent,
+      lockDrawingVerticalOffsetPercent:
+          LocalSceneViewState.defaultLockDrawingVerticalOffsetPercent,
     );
     try {
       await _localSceneStore.save(localSceneViewState);

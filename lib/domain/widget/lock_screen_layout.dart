@@ -269,4 +269,70 @@ class LockScreenLayoutCalculator {
       safeBottom: safeBottom,
     );
   }
+
+  /// Exact inverse of [computeDrawingBounds]: converts a dragged `(left, top)` on
+  /// `(canvasWidth, canvasHeight)` into clamped `(horizontalPercent, verticalPercent)` (`ADR-0016`).
+  static ({int horizontalPercent, int verticalPercent, bool snappedCenterX})
+  computeDrawingOffsetsFromTopLeft({
+    required double canvasWidth,
+    required double canvasHeight,
+    required double desiredLeft,
+    required double desiredTop,
+    required bool discreet,
+    required LockScreenCardShape shape,
+    required int scalePercent,
+    bool snapHorizontalCenter = true,
+  }) {
+    final LockScreenCardBounds ref = computeDrawingBounds(
+      canvasWidth: canvasWidth,
+      canvasHeight: canvasHeight,
+      verticalOffsetPercent: 0,
+      horizontalOffsetPercent: 0,
+      discreet: discreet,
+      shape: shape,
+      scalePercent: scalePercent,
+    );
+    final double usableW = math.max(
+      0.0,
+      (ref.safeRight - ref.safeLeft) - ref.width,
+    );
+    final double usableH = math.max(
+      0.0,
+      (ref.safeBottom - ref.safeTop) - ref.height,
+    );
+
+    int xPct;
+    if (usableW <= 0.001) {
+      xPct = defaultHorizontalPercent;
+    } else {
+      xPct = (((desiredLeft - ref.safeLeft) / usableW) * 100.0).round().clamp(
+        minOffsetPercent,
+        maxOffsetPercent,
+      );
+    }
+
+    int yPct;
+    if (usableH <= 0.001) {
+      yPct = 76;
+    } else {
+      yPct = (((desiredTop - ref.safeTop) / usableH) * 100.0).round().clamp(
+        minOffsetPercent,
+        maxOffsetPercent,
+      );
+    }
+
+    bool snapped = false;
+    if (snapHorizontalCenter &&
+        (xPct - defaultHorizontalPercent).abs() <=
+            horizontalCenterSnapThreshold) {
+      xPct = defaultHorizontalPercent;
+      snapped = true;
+    }
+
+    return (
+      horizontalPercent: xPct,
+      verticalPercent: yPct,
+      snappedCenterX: snapped,
+    );
+  }
 }
